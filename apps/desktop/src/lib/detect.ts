@@ -14,8 +14,10 @@ export type Detected = {
   note: string;
   /** 站点代号，给 SiteIcon 用 */
   site?: string;
-  /** 这一次还不支持（视频号），不让提交 */
+  /** 这一次还不支持，不让提交 */
   unsupported?: boolean;
+  /** 微信视频号的分享链接：第一次下之前要看一遍说明（会用元宝账号、画质是预览档） */
+  channels?: boolean;
 };
 
 /** [域名, 显示名, 站点代号]。显示名是存下来的原文（中文站点名在 i18n/sites.ts 里标了），显示时 tAny */
@@ -56,8 +58,9 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
-/** 视频号：用户决定这次先提示暂不支持 */
-const isChannels = (u: URL) => u.hostname === "channels.weixin.qq.com" || (u.hostname.endsWith("weixin.qq.com") && u.pathname.startsWith("/sph"));
+/** 视频号的地址：分享链接 weixin.qq.com/sph/…，网页版 channels.weixin.qq.com（和 core 的 errors::is_wechat_channels 一致） */
+const isChannels = (u: URL) =>
+  u.hostname === "channels.weixin.qq.com" || u.hostname.endsWith(".channels.weixin.qq.com") || (u.hostname === "weixin.qq.com" && u.pathname.startsWith("/sph/"));
 
 export function detect(input: string): Detected | null {
   const url = normalizeUrl(input);
@@ -65,13 +68,65 @@ export function detect(input: string): Detected | null {
   const u = new URL(url);
   const h = u.hostname.replace(/^www\./, "");
   const p = u.pathname.toLowerCase();
-  if (isChannels(u)) return { url, host: h, kind: "page", label: t("微信视频号"), note: t("暂不支持，这次还下不了"), unsupported: true };
+  // 视频号：只认分享链接 weixin.qq.com/sph/…（借元宝的登录解析，core channels.rs）；channels.weixin.qq.com 的网页版地址拿不到视频
+  if (isChannels(u))
+    return u.hostname === "weixin.qq.com" && u.pathname.length > 5
+      ? { url, host: h, kind: "page", label: t("微信视频号"), note: t("用你登录的腾讯元宝解析，画质是预览档"), channels: true }
+      : { url, host: h, kind: "page", label: t("微信视频号"), note: t("只认分享出来的链接（weixin.qq.com/sph/…）"), unsupported: true };
   const s = siteOf(h);
   if (s) return { url, host: h, kind: "page", label: t("{site} 视频", { site: tAny(s[1]) }), note: t("会自动选最清晰的版本"), site: s[2] };
   if (p.endsWith(".m3u8")) return { url, host: h, kind: "hls", label: t("在线视频（M3U8）"), note: t("读到以后可以选清晰度，下完存成 MP4") };
   const m = p.match(/\.(mp4|mov|webm|mkv|mp3|m4a|flac|wav|png|jpe?g|webp|avif|gif)$/);
   if (m) return { url, host: h, kind: "file", label: t("{fmt} 文件", { fmt: m[1].toUpperCase() }), note: t("直接下载，暂停后可以继续") };
   return { url, host: h, kind: "page", label: t("网页"), note: t("会找出网页里的视频") };
+}
+
+/** 一段文字里的链接（抖音、小红书、B 站、快手、微博这些 App 的「分享」复制出来的是「3.85 复制打开抖音，看看【某某的作品】… https://v.douyin.com/abc/ …」）。
+ *  规则和后端 detect.rs 的 extract_links 一样：只认 http(s)://，链接到第一个空白或全角字符为止，去掉结尾的英文标点；重复的只留一个。
+ *  一个 http 链接都没有、整段本身像链接（youtube.com/watch?v=… 不带 https://）时返回它自己 */
+export function extractLinks(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/gi)) {
+    let u = m[0].replace(/[.,;:!?'"\])]+$/, "");
+    // 括号是配对的（维基百科的 …_(film)）时把右括号还回去
+    if ((u.match(/\(/g) ?? []).length > (u.match(/\)/g) ?? []).length && m[0].slice(u.length).startsWith(")")) u += ")";
+    if (normalizeUrl(u) && !out.includes(u)) out.push(u);
+  }
+  if (!out.length) {
+    const one = text.trim();
+    if (normalizeUrl(one)) out.push(one);
+  }
+  return out;
+}
+
+/** 用户给的一段文字里要下载的链接：一整段就是一条干净的链接（没有空白、http(s):// 开头、没有中文标点）时原样就是它（路径里本来有中文的不截断）；
+ *  否则从里面取（extractLinks）。和后端 detect.rs 的 pick_links、插件 sniff.js 的 mediaLinkIn 同一个规则 */
+const CJK_PUNCT = /[\u3000-\u303f\uff00-\uff65\u2018-\u201f\u2026]/;
+export function pickLinks(text: string): string[] {
+  const t = text.trim();
+  if (t && !/\s/.test(t) && /^https?:\/\//i.test(t) && !CJK_PUNCT.test(t)) return normalizeUrl(t) ? [t] : [];
+  return extractLinks(t);
+}
+
+/** 链接里带的开始时间（秒）：YouTube 的 t= / start=（83、83s、1m23s、1h2m3s）、B 站的 t=83.5、Vimeo 等 #t=1m23s。没有或者是 0 时 null。
+ *  只认平台视频页（上面那张表里的网站）：直链、M3U8 上的 t= 常是时间戳、start= 常是字节偏移；超过一天的也不算 */
+export function linkTime(url: string): number | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!siteOf(u.hostname.replace(/^www\./, "")) && !/(^|\.)vimeo\.com$/.test(u.hostname)) return null;
+  const raw = u.searchParams.get("t") ?? u.searchParams.get("start") ?? new URLSearchParams(u.hash.slice(1)).get("t");
+  if (!raw) return null;
+  let s: number | null = null;
+  if (/^\d+(\.\d+)?s?$/.test(raw)) s = parseFloat(raw);
+  else {
+    const m = raw.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    if (m && (m[1] || m[2] || m[3])) s = (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + +(m[3] ?? 0);
+  }
+  return s && s > 0 && s < 86400 ? Math.floor(s) : null;
 }
 
 /** 后端 errors.rs 的 site_name 认得、上面那张表里没有的网站（只给 siteLabel 用：不改输入框的识别和网站图标） */

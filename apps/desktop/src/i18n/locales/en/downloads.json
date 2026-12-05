@@ -197,7 +197,6 @@
   "Sintel 预告片": "Sintel trailer",
   "M3U8 测试流": "M3U8 test stream",
   "已取消": "Canceled",
-  "剪贴板里不是链接": "The clipboard doesn't have a link",
   "已加入排队": "Added to the queue",
   "取消这次录制？": "Cancel this recording?",
   "取消这个下载？": "Cancel this download?",
@@ -262,5 +261,67 @@
   "结尾": "To the end",
   "精确到帧，要重新编码，慢一些；不开时按关键帧切，开头可能早一点": "Frame-accurate, but it re-encodes and takes longer. When off, it cuts at keyframes and may start a little early",
   "改回整个下载": "Download the whole video",
-  "{start}–结尾": "{start}–end"
+  "{start}–结尾": "{start}–end",
+  "剪贴板里没有链接": "No link on the clipboard",
+  "加了{n}个下载": {
+    "one": "Added {n} download",
+    "other": "Added {n} downloads"
+  },
+  "{n}个链接认不出或者暂不支持，跳过了": {
+    "one": "Skipped {n} link that isn't recognized or supported yet",
+    "other": "Skipped {n} links that aren't recognized or supported yet"
+  },
+  "{n}个链接": {
+    "one": "{n} link",
+    "other": "{n} links"
+  },
+  "回车开始下载其中{n}个，其余的认不出": {
+    "one": "Press Return to download {n} of them. The rest aren't recognized",
+    "other": "Press Return to download {n} of them. The rest aren't recognized"
+  },
+  "回车全部开始下载": "Press Return to download them all",
+  "素材库里已有": "Already in your library",
+  "链接从{time}开始": "Link starts at {time}",
+  "只下这一段": "Download just this part",
+  "从分享的文字里取出了链接": "Took the link out of the shared text",
+  "{n}个没加上：{reason}": {
+    "one": "{n} wasn't added: {reason}",
+    "other": "{n} weren't added: {reason}"
+  },
+  "读取帖子": "Read the post",
+  "下载原图": "Download original images",
+  "{n}张": {
+    "one": "{n} image",
+    "other": "{n} images"
+  },
+  "{n}张，其中{live}张实况": {
+    "one": "{n} image · Live Photos: {live}",
+    "other": "{n} images · Live Photos: {live}"
+  },
+  "{n}张没下成": {
+    "one": "{n} image didn't download",
+    "other": "{n} images didn't download"
+  },
+  "重试这{n}张": {
+    "one": "Retry this {n}",
+    "other": "Retry these {n}"
+  },
+  "第{i}/{n}张": "Image {i} of {n}",
+  "图片 › Captae": "Pictures › Captae",
+  "下载微信视频号之前": "Before you download from WeChat Channels",
+  "我知道了，继续": "Got it, continue",
+  "先不下": "Not now",
+  "会用你的腾讯元宝账号": "Your Tencent Yuanbao account is used",
+  "视频号只能借元宝来解析分享链接。元宝账号有被封的先例，建议在 Captae 里登录一个不常用的元宝账号。": "Channels share links can only be read through Yuanbao. Yuanbao accounts have been banned for this before, so sign in to Yuanbao in Captae with an account you don't use much.",
+  "画质是预览档，不是原画": "Preview quality, not the original",
+  "能拿到的是视频号给分享预览用的那一档，常见 720p。": "What's available is the version Channels uses for share previews, usually 720p.",
+  "只下你有权保存的视频": "Only download videos you have the right to keep",
+  "视频号的视频是加密的，Captae 下完在这台电脑上解开。微信改了做法时可能突然下不了。": "Channels videos are encrypted. Captae decrypts them on this computer after downloading. It may stop working without warning if WeChat changes how this works.",
+  "订阅这个频道": "Subscribe to this channel",
+  "订阅这个播放列表": "Subscribe to this playlist",
+  "订阅了": "Subscribed",
+  "{name}出新视频时，在「订阅」里告诉你": "When {name} posts a new video, you'll see it in Subscriptions",
+  "没订阅上": "Couldn't subscribe",
+  "订阅这个播客": "Subscribe to this podcast",
+  "已暂停 · 已下载的部分会保留": "Paused · What's downloaded so far is kept"
 }

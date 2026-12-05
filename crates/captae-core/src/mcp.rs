@@ -30,6 +30,10 @@ pub type CallFut = Pin<Box<dyn Future<Output = Result<Value>> + Send>>;
 pub trait Backend: Send + Sync + 'static {
     fn call(&self, client: String, name: String, args: Value) -> CallFut;
     fn settings(&self) -> crate::config::Settings;
+    /// 数据目录（资源里「发给 AI」的材料从这里读）。没有就不列这种资源
+    fn paths(&self) -> Option<crate::config::Paths> {
+        None
+    }
 }
 
 /// 当前设置下 AI 能看到的工具（按 agent::TOOLS 的顺序）。AI 访问关掉时一个都没有。
@@ -58,8 +62,7 @@ pub fn tools_list(s: &crate::config::Settings) -> Value {
         })
         .collect();
     // Yohoho：工具说明和参数说明里的 Captae 统一换成品牌名
-    let v = json!({"tools": tools});
-    serde_json::from_str(&crate::brand::brandify(v.to_string())).unwrap_or(v)
+    crate::brand::brandify_json(json!({"tools": tools}))
 }
 
 /// 给 AI 看的固定说明：只用英文，不跟界面语言（docs/I18N.md 第 1 节）
@@ -168,7 +171,7 @@ pub async fn handle(backend: &Arc<dyn Backend>, session: &Session, msg: Value) -
             session.touch(|_| {});
             Ok(json!({
                 "protocolVersion": ver,
-                "capabilities": {"tools": {"listChanged": true}},
+                "capabilities": {"tools": {"listChanged": true}, "prompts": {"listChanged": true}, "resources": {"listChanged": true}},
                 "serverInfo": {"name": crate::brand::MCP_KEY, "title": crate::brand::NAME, "version": env!("CARGO_PKG_VERSION")},
                 "instructions": crate::brand::brandify(INSTRUCTIONS.to_string())
             }))
@@ -196,8 +199,32 @@ pub async fn handle(backend: &Arc<dyn Backend>, session: &Session, msg: Value) -
                 Err(e) => Ok(error_content(&e)),
             }
         }
-        "resources/list" => Ok(json!({"resources": []})),
-        "prompts/list" => Ok(json!({"prompts": []})),
+        // 提示词模板和资源（mcp_prompts.rs，2026-11-30）
+        "prompts/list" => Ok(crate::brand::brandify_json(crate::mcp_prompts::prompts_list(&backend.settings()))),
+        "prompts/get" => crate::mcp_prompts::prompt_get(&backend.settings(), &params).map(crate::brand::brandify_json).map_err(|(c, m)| (c, crate::brand::brandify(m))),
+        "resources/list" => Ok(crate::brand::brandify_json(crate::mcp_prompts::resources_list(&backend.settings(), backend.paths().as_ref()))),
+        "resources/templates/list" => Ok(crate::mcp_prompts::templates_list(&backend.settings())),
+        "resources/read" => {
+            let uri = params.get("uri").and_then(Value::as_str).unwrap_or("").to_string();
+            let s = backend.settings();
+            if let Some(r) = crate::mcp_prompts::read_share(&s, backend.paths().as_ref(), &uri) {
+                r
+            } else if let Some(id) = crate::mcp_prompts::cues_call(&uri) {
+                // 逐句字幕走 get_cues 工具：单独关掉了就读不了，调用记录里也有这一次
+                match id {
+                    Err(e) => Err(e),
+                    Ok(id) => {
+                        let who = session.client.lock().unwrap().clone();
+                        match backend.call(who, "get_cues".into(), json!({"asset_id": id})).await {
+                            Ok(v) => Ok(json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": v.to_string()}]})),
+                            Err(e) => Err((-32603, format!("{e:#}"))),
+                        }
+                    }
+                }
+            } else {
+                Err((-32002, format!("Resource not found: {uri}")))
+            }
+        }
         m if m.starts_with("notifications/") => return None,
         _ => Err((-32601, format!("Method not found: {method}"))),
     };
@@ -282,6 +309,9 @@ where
                     crate::i18n::apply(&fresh.language);
                     if s.tools_changed(&fresh) {
                         let _ = tx.send(serde_json::from_str(LIST_CHANGED).unwrap());
+                        // 模板和资源跟着工具开关（AI 访问、share_video、get_cues、trim）变：一起说一声，客户端再取一次
+                        let _ = tx.send(json!({"jsonrpc": "2.0", "method": "notifications/prompts/list_changed"}));
+                        let _ = tx.send(json!({"jsonrpc": "2.0", "method": "notifications/resources/list_changed"}));
                     }
                 }
                 if last_beat.elapsed() >= beat {
@@ -569,6 +599,84 @@ mod tests {
         r["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect()
     }
 
+    /// 带数据目录的后端（资源里「发给 AI」的材料要读文件）
+    struct WithPaths(Mutex<Settings>, crate::config::Paths);
+    impl Backend for WithPaths {
+        fn call(&self, client: String, name: String, args: Value) -> CallFut {
+            Box::pin(async move { Ok(json!({"client": client, "name": name, "args": args, "cues": [{"start": 1.0, "end": 2.0, "text": "hi"}]})) })
+        }
+        fn settings(&self) -> Settings {
+            self.0.lock().unwrap().clone()
+        }
+        fn paths(&self) -> Option<crate::config::Paths> {
+            Some(self.1.clone())
+        }
+    }
+
+    #[tokio::test]
+    async fn prompts_and_resources() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::config::Paths::portable(dir.path());
+        paths.ensure().unwrap();
+        let share = paths.shares.join("1732950000000-Big Buck Bunny");
+        std::fs::create_dir_all(&share).unwrap();
+        std::fs::write(share.join("context.md"), "# Big Buck Bunny\n").unwrap();
+        std::fs::write(share.join("transcript.srt"), "1\n00:00:01,000 --> 00:00:02,000\nhi\n").unwrap();
+        std::fs::write(paths.data.join("control.json"), "{\"token\": \"secret\"}").unwrap();
+        let be = Arc::new(WithPaths(Mutex::new(Settings::default()), paths.clone()));
+        let b: Arc<dyn Backend> = be.clone();
+        let s = Session::new(Some(dir.path()));
+        let call = |m: &str, p: Value| {
+            let (b, s) = (b.clone(), &s);
+            let msg = json!({"jsonrpc":"2.0","id":1,"method":m,"params":p});
+            async move { handle(&b, s, msg).await.unwrap() }
+        };
+        let r = call("initialize", json!({"protocolVersion":"2025-06-18"})).await;
+        assert_eq!(r["result"]["capabilities"]["prompts"]["listChanged"], true);
+        // 模板：4 个，取一个要给 asset_id 或 url
+        let r = call("prompts/list", json!({})).await;
+        let names: Vec<&str> = r["result"]["prompts"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+        assert_eq!(names, vec!["analyze_shots", "structure", "key_points", "find_clips"]);
+        let r = call("prompts/get", json!({"name": "find_clips", "arguments": {"asset_id": "12", "goal": "funny moments"}})).await;
+        let text = r["result"]["messages"][0]["content"]["text"].as_str().unwrap();
+        assert!(text.contains("asset_id 12") && text.contains("(funny moments)") && text.contains("get_cues") && !text.contains("{target}"), "{text}");
+        assert_eq!(call("prompts/get", json!({"name": "structure", "arguments": {}})).await["error"]["code"], -32602);
+        assert_eq!(call("prompts/get", json!({"name": "nope", "arguments": {"url": "https://x"}})).await["error"]["code"], -32602);
+        // 资源：「发给 AI」的材料两个文件 + 逐句字幕的模板
+        let r = call("resources/list", json!({})).await;
+        let uris: Vec<&str> = r["result"]["resources"].as_array().unwrap().iter().map(|x| x["uri"].as_str().unwrap()).collect();
+        assert_eq!(uris, vec!["captae://share/1732950000000-Big%20Buck%20Bunny/context.md", "captae://share/1732950000000-Big%20Buck%20Bunny/transcript.srt"]);
+        assert_eq!(call("resources/templates/list", json!({})).await["result"]["resourceTemplates"][0]["uriTemplate"], "captae://asset/{asset_id}/cues");
+        let r = call("resources/read", json!({"uri": uris[0]})).await;
+        assert_eq!(r["result"]["contents"][0]["text"], "# Big Buck Bunny\n");
+        // 越出 shares 目录、不认识的文件：一律不认
+        // 没编码的原样地址也认（解码以后一样）
+        assert_eq!(call("resources/read", json!({"uri": "captae://share/1732950000000-Big Buck Bunny/context.md"})).await["result"]["contents"][0]["text"], "# Big Buck Bunny\n");
+        for bad in ["captae://share/../control.json", "captae://share/..%2F/context.md", "captae://share/%2E%2E/context.md", "captae://share/C:/context.md", "captae://share/1732950000000-Big%20Buck%20Bunny/meta.json", "captae://share/x/../../control.json", "captae://other"] {
+            assert_eq!(call("resources/read", json!({"uri": bad})).await["error"]["code"], -32002, "{bad}");
+        }
+        // 关掉 get_cues、trim：模板正文不让 AI 调它们
+        *be.0.lock().unwrap() = Settings { tools_off: vec!["captae.get_cues".into(), "captae.trim".into()], ..Default::default() };
+        let r = call("prompts/get", json!({"name": "find_clips", "arguments": {"asset_id": 3}})).await;
+        let text = r["result"]["messages"][0]["content"]["text"].as_str().unwrap();
+        assert!(!text.contains("get_cues") && !text.contains("trim") && text.contains("which ones they want"), "{text}");
+        assert_eq!(call("resources/templates/list", json!({})).await["result"]["resourceTemplates"].as_array().unwrap().len(), 0);
+        *be.0.lock().unwrap() = Settings::default();
+        // 逐句字幕：走 get_cues 工具
+        let r = call("resources/read", json!({"uri": "captae://asset/7/cues"})).await;
+        let v: Value = serde_json::from_str(r["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!((v["name"].as_str(), v["args"]["asset_id"].as_i64()), (Some("get_cues"), Some(7)));
+        // AI 访问关掉：都是空的、读不了；只关 share_video：不列材料、没有模板
+        *be.0.lock().unwrap() = Settings { mcp_on: false, ..Default::default() };
+        assert_eq!(call("prompts/list", json!({})).await["result"]["prompts"].as_array().unwrap().len(), 0);
+        assert_eq!(call("resources/list", json!({})).await["result"]["resources"].as_array().unwrap().len(), 0);
+        assert_eq!(call("resources/templates/list", json!({})).await["result"]["resourceTemplates"].as_array().unwrap().len(), 0);
+        assert!(call("resources/read", json!({"uri": uris[0]})).await["error"].is_object());
+        *be.0.lock().unwrap() = Settings { tools_off: vec!["captae.share_video".into()], ..Default::default() };
+        assert_eq!(call("prompts/list", json!({})).await["result"]["prompts"].as_array().unwrap().len(), 0);
+        assert_eq!(call("resources/list", json!({})).await["result"]["resources"].as_array().unwrap().len(), 0);
+    }
+
     #[tokio::test]
     async fn protocol() {
         let dir = tempfile::tempdir().unwrap();
@@ -681,6 +789,11 @@ mod tests {
         let n: Value = tokio::time::timeout(Duration::from_secs(5), lines.next_line()).await.unwrap().unwrap().map(|l| serde_json::from_str(&l).unwrap()).unwrap();
         assert_eq!(n["method"], "notifications/tools/list_changed");
         assert!(n.get("id").is_none());
+        // 模板和资源跟着一起说一声
+        for m in ["notifications/prompts/list_changed", "notifications/resources/list_changed"] {
+            let n: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+            assert_eq!(n["method"], m);
+        }
         cw.write_all(&send(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}))).await.unwrap();
         let r: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
         assert!(names(&r).is_empty());

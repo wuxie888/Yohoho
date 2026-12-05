@@ -1,0 +1,49 @@
+{
+  "Captae 开着时每{n}小时查一次；关着时不查，打开后补查": {
+    "one": "Captae comprueba cada {n} hora mientras está abierto. Si está cerrado, comprueba al abrirlo",
+    "other": "Captae comprueba cada {n} horas mientras está abierto. Si está cerrado, comprueba al abrirlo"
+  },
+  "YouTube、哔哩哔哩的频道和播放列表，播客的 RSS 都可以。Captae 开着时每 6 小时查一次": "Funciona con canales y listas de reproducción de YouTube y Bilibili, y con RSS de pódcasts. Captae comprueba cada 6 horas mientras está abierto",
+  "{n}个 · {when}查过": {
+    "one": "{n} · Comprobado {when}",
+    "other": "{n} · Comprobado {when}"
+  },
+  "今天": "Hoy",
+  "昨天": "Ayer",
+  "更早": "Antes",
+  "从「新的」里拿掉": "Lo quita de Nuevos",
+  "取消订阅": "Cancelar suscripción",
+  "取消订阅了": "Suscripción cancelada",
+  "只提醒": "Solo avisarme",
+  "只看它的": "Ver solo este",
+  "已加进下载": "Añadido a Descargas",
+  "打开网页": "Abrir página",
+  "播客": "Pódcast",
+  "改回新的": "Marcar como nuevo",
+  "新出的": "Nuevo",
+  "新的": "Nuevos",
+  "新的 · {n}": "Nuevos · {n}",
+  "有新的时": "Cuando haya algo nuevo",
+  "有新视频时这里会列出来，侧栏「订阅」旁边也会写几个": "Los vídeos nuevos aparecen aquí, y el número se muestra junto a Suscripciones en la barra lateral",
+  "查不了": "No se puede comprobar",
+  "没有新的": "Nada nuevo",
+  "现在已经有的算看过，以后出的才提醒你": "Lo que ya existe cuenta como visto. Solo te avisaremos de lo que salga a partir de ahora",
+  "现在查一遍": "Comprobar ahora",
+  "看全部": "Ver todo",
+  "看哪些": "Mostrar",
+  "自动下载": "Descargar automáticamente",
+  "自动下载 · {fmt}": "Descargar automáticamente · {fmt}",
+  "订阅一个频道": "Suscribirse a un canal",
+  "订阅一个频道…": "Suscribirse a un canal…",
+  "订阅的频道": "Suscripciones",
+  "订阅频道，有新视频时告诉你": "Suscríbete a canales y te avisaremos de los vídeos nuevos",
+  "这一条的更多操作": "Más acciones para este elemento",
+  "频道、播放列表或播客 RSS 的链接": "Enlace a un canal, lista de reproducción o RSS de pódcast",
+  "没下成": "No se descargó",
+  "不要了§订阅里不想下的那一条": "No me interesa",
+  "{n}个订阅没查成": {
+    "one": "No se pudo comprobar {n} suscripción",
+    "other": "No se pudieron comprobar {n} suscripciones"
+  },
+  "订阅§订阅页「订阅一个频道…」弹层里的提交按钮，动词": "Suscribirse"
+}

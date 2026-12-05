@@ -12,7 +12,6 @@
   "芒果TV": "Mango TV",
   "网易云音乐": "NetEase Cloud Music",
   "喜马拉雅": "Ximalaya",
-  "微信视频号暂不支持": "WeChat Channels isn't supported yet",
   "这是图片帖，用浏览器插件在网页里下图片": "This is an image post. Download the images on the web page with the browser extension",
   "这是图片帖": "This is an image post",
   "这是电台的直播流，会一直播下去": "This is a live radio stream. It plays continuously",
@@ -374,5 +373,60 @@
   "这个文件不知道有多长，没法截一段，整个保存": "Can't tell how long this file is, so it can't be cut. Saving the whole file",
   "下载完了整个文件，正在截出 {range} 这一段": "Downloaded the whole file, now cutting out {range}",
   "结束时间超过了视频的长度，就是整个视频，整个下载": "The end time is past the end of the video, so this is the whole video. Downloading all of it",
-  "截不出 {range} 这一段（{err}），整个保存": "Couldn't cut out {range} ({err}). Saving the whole file"
+  "截不出 {range} 这一段（{err}），整个保存": "Couldn't cut out {range} ({err}). Saving the whole file",
+  "这段文字里有{n}个链接，一次给一个": {
+    "one": "This text has {n} link. Pass one at a time",
+    "other": "This text has {n} links. Pass one at a time"
+  },
+  "{site} 的 {n} 张图": {
+    "one": "{n} image from {site}",
+    "other": "{n} images from {site}"
+  },
+  "这是图集，一共 {n} 张，其中 {live} 张是实况": {
+    "one": "This is an image post with {n} image. Live Photos: {live}",
+    "other": "This is an image post with {n} images. Live Photos: {live}"
+  },
+  "这是图集，一共 {n} 张": {
+    "one": "This is an image post with {n} image",
+    "other": "This is an image post with {n} images"
+  },
+  "这条帖子现在读出来不是图集了，重新粘一次链接试试": "This post no longer reads as an image post. Try pasting the link again",
+  "重新下没下成的 {n} 张": {
+    "one": "Downloading the {n} image that didn't download",
+    "other": "Downloading the {n} images that didn't download"
+  },
+  "这条帖子的图一张都没下成，过一会儿再试": "None of the images in this post downloaded. Try again in a while",
+  "{n} 张没下成，可以点「重试」只下这几张": {
+    "one": "{n} image didn't download. Click Retry to download just that one",
+    "other": "{n} images didn't download. Click Retry to download just those"
+  },
+  "这是图集，没有视频，用不着试看片段": "This is an image post with no video, so there's nothing to preview",
+  "图集 · {n} 张": {
+    "one": "Image post · {n} image",
+    "other": "Image post · {n} images"
+  },
+  "这是图集，预设里下载之后的步骤不做": "This is an image post, so the preset's after-download steps are skipped",
+  "小红书说这条笔记暂时看不了：可能已经删了，或者链接不完整，用 App 里「分享」复制的完整链接试试": "RedNote says this note can't be viewed right now. It may have been deleted, or the link is incomplete. Try the full link from Share in the app",
+  "元宝的解析方式变了，暂时下不了微信视频号": "Yuanbao changed how it reads these links, so WeChat Channels can't be downloaded for now",
+  "下载微信视频号要先在 Captae 里登录腾讯元宝": "To download from WeChat Channels, sign in to Tencent Yuanbao in Captae first",
+  "视频号说：{reason}": "WeChat Channels says: {reason}",
+  "微信视频号的视频": "WeChat Channels video",
+  "视频号解析得慢一点（元宝账号有被封的先例），等 {n} 秒": "Reading Channels links slowly (Yuanbao accounts have been banned before): waiting {n} s",
+  "微信视频号只认分享出来的链接（weixin.qq.com/sph/…），在微信里点「分享」复制链接": "WeChat Channels only works with share links (weixin.qq.com/sph/…). Use Share in WeChat to copy one",
+  "下载微信视频号之前，先在 Captae 的下载页里粘一次视频号链接，看完说明": "Before downloading from WeChat Channels, paste a Channels link on the Downloads page in Captae once and read the notice",
+  "用你登录的腾讯元宝解析到了预览档（{spec}），下完在这台电脑上解开": "Read the preview version ({spec}) through your Tencent Yuanbao sign-in. It's decrypted on this computer after downloading",
+  "解开了视频号的加密": "Decrypted the Channels video",
+  "视频号的视频解开以后不是视频，可能是加密的做法变了，暂时下不了": "The Channels video isn't a video after decrypting. The encryption may have changed, so it can't be downloaded for now",
+  "微信视频号不能先试看一段，直接下载": "WeChat Channels can't be previewed first. Download it directly",
+  "元宝说：{reason}": "Yuanbao says: {reason}",
+  "前面还有一条视频号在解析，等它好了再解析这条": "Another Channels link is being read first. This one is next",
+  "微信视频号照原样存成 MP4：不转格式、不只下一段，预设里下载之后的步骤也不做": "WeChat Channels videos are saved as-is in MP4: no format conversion, no partial download, and no preset steps after the download",
+  "用你登录的腾讯元宝解析到了视频，下完在这台电脑上解开": "Read the video with your Tencent Yuanbao sign-in. It's decrypted on this computer after downloading",
+  "视频号的视频地址过期了，点「重试」会重新解析": "The Channels video link has expired. Click Retry to read it again",
+  "这是视频号直播，下不了": "This is a Channels livestream and can't be downloaded",
+  "这条视频号是图文，现在只能下视频": "This Channels post is images and text. Only videos can be downloaded for now",
+  "{title} · 实况": "{title} · Live Photo",
+  "用你登录的腾讯元宝解析到了视频（{spec}）": "Read the video ({spec}) through your Tencent Yuanbao sign-in",
+  "用你登录的腾讯元宝解析到了视频": "Read the video through your Tencent Yuanbao sign-in",
+  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "This file is already in the save folder from an earlier download, so it wasn't downloaded again"
 }

@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "captae-cli"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "captae-core",
@@ -759,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "captae-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "anyhow",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "captae-desktop"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -836,7 +836,7 @@ dependencies = [
 
 [[package]]
 name = "captae-mobile"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "captae-core",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "captae-remote"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "axum",

@@ -255,5 +255,7 @@
   },
   "移动到{dir}": "Move to {dir}",
   "保存到{dir}": "Save to {dir}",
-  "命令行": "Command line"
+  "命令行": "Command line",
+  "搜字幕里说的话": "Search what's said in subtitles",
+  "读一条素材的逐句字幕": "Read an item's timed subtitles"
 }

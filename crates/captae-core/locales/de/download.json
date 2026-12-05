@@ -12,7 +12,6 @@
   "芒果TV": "Mango TV",
   "网易云音乐": "NetEase Cloud Music",
   "喜马拉雅": "Ximalaya",
-  "微信视频号暂不支持": "WeChat Channels wird noch nicht unterstützt",
   "这是图片帖，用浏览器插件在网页里下图片": "Das ist ein Bildbeitrag. Lade die Bilder mit der Browsererweiterung auf der Webseite herunter",
   "这是图片帖": "Das ist ein Bildbeitrag",
   "这是电台的直播流，会一直播下去": "Das ist ein Radiostream, der ohne Ende weiterläuft",
@@ -374,5 +373,60 @@
   "这个文件不知道有多长，没法截一段，整个保存": "Die Länge der Datei ist unbekannt, daher kann nicht gekürzt werden – sie wird ganz gespeichert",
   "下载完了整个文件，正在截出 {range} 这一段": "Ganze Datei heruntergeladen, {range} wird herausgeschnitten",
   "结束时间超过了视频的长度，就是整个视频，整个下载": "Die Endzeit liegt hinter dem Ende des Videos – das ist das ganze Video, es wird ganz heruntergeladen",
-  "截不出 {range} 这一段（{err}），整个保存": "{range} konnte nicht ausgeschnitten werden ({err}) – die Datei wird ganz gespeichert"
+  "截不出 {range} 这一段（{err}），整个保存": "{range} konnte nicht ausgeschnitten werden ({err}) – die Datei wird ganz gespeichert",
+  "这段文字里有{n}个链接，一次给一个": {
+    "one": "Dieser Text enthält {n} Link. Gib einen nach dem anderen an",
+    "other": "Dieser Text enthält {n} Links. Gib einen nach dem anderen an"
+  },
+  "{site} 的 {n} 张图": {
+    "one": "{n} Bild von {site}",
+    "other": "{n} Bilder von {site}"
+  },
+  "这是图集，一共 {n} 张，其中 {live} 张是实况": {
+    "one": "Das ist ein Bildbeitrag mit {n} Bild. Live Photos: {live}",
+    "other": "Das ist ein Bildbeitrag mit {n} Bildern. Live Photos: {live}"
+  },
+  "这是图集，一共 {n} 张": {
+    "one": "Das ist ein Bildbeitrag mit {n} Bild",
+    "other": "Das ist ein Bildbeitrag mit {n} Bildern"
+  },
+  "这条帖子现在读出来不是图集了，重新粘一次链接试试": "Dieser Beitrag wird nicht mehr als Bildbeitrag erkannt. Füge den Link noch einmal ein",
+  "重新下没下成的 {n} 张": {
+    "one": "{n} fehlendes Bild wird erneut heruntergeladen",
+    "other": "{n} fehlende Bilder werden erneut heruntergeladen"
+  },
+  "这条帖子的图一张都没下成，过一会儿再试": "Kein Bild dieses Beitrags wurde heruntergeladen. Versuch es später noch einmal",
+  "{n} 张没下成，可以点「重试」只下这几张": {
+    "one": "{n} Bild wurde nicht heruntergeladen. Mit „Erneut versuchen“ lädst du nur dieses",
+    "other": "{n} Bilder wurden nicht heruntergeladen. Mit „Erneut versuchen“ lädst du nur diese"
+  },
+  "这是图集，没有视频，用不着试看片段": "Das ist ein Bildbeitrag ohne Video, daher gibt es keine Vorschau",
+  "图集 · {n} 张": {
+    "one": "Bildbeitrag · {n} Bild",
+    "other": "Bildbeitrag · {n} Bilder"
+  },
+  "这是图集，预设里下载之后的步骤不做": "Das ist ein Bildbeitrag, daher werden die Schritte der Voreinstellung nach dem Download übersprungen",
+  "小红书说这条笔记暂时看不了：可能已经删了，或者链接不完整，用 App 里「分享」复制的完整链接试试": "RedNote meldet, dass diese Notiz gerade nicht angezeigt werden kann. Sie wurde vielleicht gelöscht oder der Link ist unvollständig. Versuch den vollständigen Link aus „Teilen“ in der App",
+  "元宝的解析方式变了，暂时下不了微信视频号": "Yuanbao liest diese Links jetzt anders, daher lässt sich WeChat Channels gerade nicht herunterladen",
+  "下载微信视频号要先在 Captae 里登录腾讯元宝": "Um von WeChat Channels herunterzuladen, melde dich zuerst in Captae bei Tencent Yuanbao an",
+  "视频号说：{reason}": "WeChat Channels meldet: {reason}",
+  "微信视频号的视频": "WeChat-Channels-Video",
+  "视频号解析得慢一点（元宝账号有被封的先例），等 {n} 秒": "Channels wird langsam gelesen (Yuanbao-Konten wurden schon gesperrt): {n} s warten",
+  "微信视频号只认分享出来的链接（weixin.qq.com/sph/…），在微信里点「分享」复制链接": "WeChat Channels funktioniert nur mit Freigabelinks (weixin.qq.com/sph/…). Kopiere einen über „Teilen“ in WeChat",
+  "下载微信视频号之前，先在 Captae 的下载页里粘一次视频号链接，看完说明": "Bevor du von WeChat Channels herunterlädst, füge einmal einen Channels-Link auf der Download-Seite von Captae ein und lies den Hinweis",
+  "用你登录的腾讯元宝解析到了预览档（{spec}），下完在这台电脑上解开": "Vorschauversion ({spec}) über deine Tencent-Yuanbao-Anmeldung gelesen. Sie wird nach dem Download auf diesem Computer entschlüsselt",
+  "解开了视频号的加密": "Channels-Video entschlüsselt",
+  "视频号的视频解开以后不是视频，可能是加密的做法变了，暂时下不了": "Das Channels-Video ist nach dem Entschlüsseln kein Video. Die Verschlüsselung hat sich vielleicht geändert, daher geht es gerade nicht",
+  "微信视频号不能先试看一段，直接下载": "WeChat Channels lässt sich nicht vorab ansehen. Lade direkt herunter",
+  "元宝说：{reason}": "Yuanbao meldet: {reason}",
+  "前面还有一条视频号在解析，等它好了再解析这条": "Ein anderer Channels-Link wird gerade gelesen. Dieser ist als Nächstes dran",
+  "微信视频号照原样存成 MP4：不转格式、不只下一段，预设里下载之后的步骤也不做": "WeChat-Channels-Videos werden unverändert als MP4 gespeichert: keine Formatumwandlung, kein Teil-Download und keine Schritte der Voreinstellung nach dem Download",
+  "用你登录的腾讯元宝解析到了视频，下完在这台电脑上解开": "Video über deine Tencent-Yuanbao-Anmeldung gelesen. Es wird nach dem Download auf diesem Computer entschlüsselt",
+  "视频号的视频地址过期了，点「重试」会重新解析": "Der Link zum Channels-Video ist abgelaufen. Mit „Erneut versuchen“ wird er neu gelesen",
+  "这是视频号直播，下不了": "Das ist ein Channels-Livestream und lässt sich nicht herunterladen",
+  "这条视频号是图文，现在只能下视频": "Dieser Channels-Beitrag besteht aus Bildern und Text. Derzeit lassen sich nur Videos herunterladen",
+  "{title} · 实况": "{title} · Live Photo",
+  "用你登录的腾讯元宝解析到了视频（{spec}）": "Video ({spec}) über deine Tencent-Yuanbao-Anmeldung gelesen",
+  "用你登录的腾讯元宝解析到了视频": "Video über deine Tencent-Yuanbao-Anmeldung gelesen",
+  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "Diese Datei liegt schon im Speicherort (früher heruntergeladen) und wurde nicht erneut geladen"
 }

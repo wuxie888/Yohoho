@@ -40,9 +40,10 @@ const PLAT: &[(&str, &str, Option<&str>)] = &[
     ("vimeo.com", "Vimeo", None),
 ];
 
-const VIDEO: &[&str] = &["mp4", "mov", "webm", "mkv", "m4v", "flv", "ts", "ogv"];
-const AUDIO: &[&str] = &["mp3", "m4a", "flac", "wav", "aac", "ogg", "opus", "oga"];
-const IMAGE: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "gif"];
+// 后面几个是本机常见、网上少见的（拖进窗口的文件，2026-11-30）：老格式、摄像机的 MTS、iPhone 的 HEIC、扫描的 TIFF
+const VIDEO: &[&str] = &["mp4", "mov", "webm", "mkv", "m4v", "flv", "ts", "ogv", "avi", "wmv", "mpg", "mpeg", "3gp", "mts", "m2ts"];
+const AUDIO: &[&str] = &["mp3", "m4a", "flac", "wav", "aac", "ogg", "opus", "oga", "aif", "aiff", "wma"];
+const IMAGE: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "gif", "heic", "heif", "tif", "tiff", "bmp"];
 
 // ------------------------------------------------------------------ 交给下载引擎之前把链接理顺
 
@@ -231,6 +232,54 @@ pub fn known_site(input: &str) -> Option<&'static str> {
     PLAT.iter().find(|(k, _, _)| host == *k || host.ends_with(&format!(".{k}"))).map(|(_, name, _)| *name)
 }
 
+/// 一段文字里的链接（抖音、小红书、B 站、快手、微博这些 App「分享」复制出来的是
+/// 「3.85 复制打开抖音，看看【某某的作品】… https://v.douyin.com/abc/ …」）。规则和界面 `lib/detect.ts` 的 `extractLinks` 一样：
+/// 只认 http(s)://，链接到第一个空白或全角字符（不是这些 ASCII 字符的）为止，去掉结尾的英文标点（括号配对时还回去），重复的只留一个。
+/// 一个 http 链接都没有时返回空（不带 https:// 的整段地址由调用方自己看，`canonical` 会补）
+pub fn extract_links(text: &str) -> Vec<String> {
+    const OK: &str = "-._~:/?#[]@!$&'()*+,;=%";
+    let mut out: Vec<String> = Vec::new();
+    let lower = text.to_ascii_lowercase();
+    let mut i = 0;
+    while i < text.len() {
+        let rest = &lower[i..];
+        let at = match (rest.find("http://"), rest.find("https://")) {
+            (Some(a), Some(b)) => a.min(b),
+            (Some(a), None) | (None, Some(a)) => a,
+            (None, None) => break,
+        };
+        let start = i + at;
+        let end = text[start..].char_indices().find(|&(_, c)| !(c.is_ascii_alphanumeric() || OK.contains(c))).map(|(k, _)| start + k).unwrap_or(text.len());
+        let raw = &text[start..end];
+        let mut u = raw.trim_end_matches(|c: char| ".,;:!?'\")]".contains(c)).to_string();
+        // 括号是配对的（维基百科的 …_(film)）时把右括号还回去
+        if u.matches('(').count() > u.matches(')').count() && raw[u.len()..].starts_with(')') {
+            u.push(')');
+        }
+        if Url::parse(&u).ok().and_then(|x| x.host_str().map(|h| h.contains('.'))).unwrap_or(false) && !out.contains(&u) {
+            out.push(u);
+        }
+        i = end.max(start + 1);
+    }
+    out
+}
+
+/// 全角标点、中文标点（「，」「。」「【」……）：分享文字里常紧跟在链接后面，链接里不会有
+fn is_cjk_punct(c: char) -> bool {
+    matches!(c as u32, 0x3000..=0x303F | 0xFF00..=0xFF65 | 0x2018..=0x201F | 0x2026)
+}
+
+/// 用户给的一段文字里要下载的链接：一整段就是一条干净的链接（没有空白、http(s):// 开头、没有中文标点）时原样就是它
+/// （路径里本来有中文的链接不截断）；否则从里面取（`extract_links`）。界面 `lib/detect.ts` 的 `pickLinks`、插件 `sniff.js` 同一个规则
+pub fn pick_links(text: &str) -> Vec<String> {
+    let t = text.trim();
+    let lower = t.to_ascii_lowercase();
+    if !t.is_empty() && !t.contains(char::is_whitespace) && (lower.starts_with("http://") || lower.starts_with("https://")) && !t.chars().any(is_cjk_punct) {
+        return vec![t.to_string()];
+    }
+    extract_links(t)
+}
+
 pub fn detect(input: &str) -> Option<Detected> {
     let url = Url::parse(input.trim()).ok()?;
     if !matches!(url.scheme(), "http" | "https" | "ftp") {
@@ -285,6 +334,42 @@ pub fn short_src(u: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn links_in_shared_text() {
+        // 抖音：链接前后都是文字和空格
+        assert_eq!(extract_links("3.85 复制打开抖音，看看【某某的作品】大兔子 # 开放电影 https://v.douyin.com/iRNBho6u/ 07/18 a@B.gO kcN:/ "), vec!["https://v.douyin.com/iRNBho6u/"]);
+        // 小红书：链接后面直接跟全角逗号
+        assert_eq!(extract_links("40 某某发布了一篇小红书笔记，快来看吧！ 😆 Abc123 😆 http://xhslink.com/a/AbCdEf，复制本条信息，打开【小红书】App查看精彩内容！"), vec!["http://xhslink.com/a/AbCdEf"]);
+        // B 站：标题在前
+        assert_eq!(extract_links("【开放电影幕后-哔哩哔哩】 https://b23.tv/AbC12xy"), vec!["https://b23.tv/AbC12xy"]);
+        // 快手
+        assert_eq!(extract_links("https://v.kuaishou.com/AbcDe 某某的作品 复制此消息，打开【快手】直接观看！"), vec!["https://v.kuaishou.com/AbcDe"]);
+        // 英文句子：结尾的句号、括号去掉，配对的括号留着
+        assert_eq!(extract_links("Watch this: https://www.youtube.com/watch?v=aqz-KE-bpKQ."), vec!["https://www.youtube.com/watch?v=aqz-KE-bpKQ"]);
+        assert_eq!(extract_links("(see https://en.wikipedia.org/wiki/Sintel_(film))"), vec!["https://en.wikipedia.org/wiki/Sintel_(film)"]);
+        // 几条，重复的只留一个；换行隔开
+        assert_eq!(
+            extract_links("https://youtu.be/a\nhttps://www.bilibili.com/video/BV1GJ411x7h7\nhttps://youtu.be/a"),
+            vec!["https://youtu.be/a", "https://www.bilibili.com/video/BV1GJ411x7h7"]
+        );
+        // 没有 http 链接、不像链接的
+        assert!(extract_links("复制打开抖音，看看").is_empty());
+        assert!(extract_links("https://localhost 不算").is_empty());
+        // 大写的协议也认
+        assert_eq!(extract_links("HTTPS://X.COM/a/status/1 看看"), vec!["HTTPS://X.COM/a/status/1"]);
+    }
+
+    #[test]
+    fn pick_links_rules() {
+        // 一整段干净的链接：原样（路径里有中文也不截断）
+        assert_eq!(pick_links(" https://zh.wikipedia.org/wiki/兔子 "), vec!["https://zh.wikipedia.org/wiki/兔子"]);
+        // 前面贴着中文、后面紧跟全角逗号：取出链接
+        assert_eq!(pick_links("看这个https://youtu.be/abc"), vec!["https://youtu.be/abc"]);
+        assert_eq!(pick_links("https://youtu.be/abc，好看"), vec!["https://youtu.be/abc"]);
+        // 不带 https:// 的整段地址：这里不管（canonical 补）
+        assert!(pick_links("youtube.com/watch?v=1").is_empty());
+    }
+
     use super::*;
     #[test]
     fn known_sites() {

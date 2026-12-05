@@ -56,7 +56,7 @@ impl FocusTarget {
             return Some("/downloads?paste".into());
         }
         match self.page.as_deref() {
-            Some(p @ ("downloads" | "library" | "agent" | "extension")) => Some(format!("/{p}")),
+            Some(p @ ("downloads" | "library" | "subs" | "agent" | "extension")) => Some(format!("/{p}")),
             _ => None,
         }
     }
@@ -641,8 +641,9 @@ mod tests {
         assert_eq!((j["error"].as_str(), j["code"].as_str(), j["action"].as_str()), (Some("DOWNLOAD_FAILED"), Some("blocked"), Some("retry")));
         assert!(j["next"].as_str().is_some_and(|n| n.contains("proxy")));
         // 没有大写代码：还原成 Failure 本身
-        let e = api_error(&json!({"error": "微信视频号暂不支持", "fail": crate::errors::wechat_channels("https://weixin.qq.com/sph/x").to_json()}));
-        assert_eq!(e.to_string(), "微信视频号暂不支持");
+        let wx = crate::errors::wechat_channels("https://channels.weixin.qq.com/web/pages/feed");
+        let e = api_error(&json!({"error": wx.message, "fail": wx.to_json()}));
+        assert_eq!(e.to_string(), wx.message);
         assert_eq!(failure_in(&e).map(|x| x.code), Some(ErrorCode::Unsupported));
         // 普通错误照旧
         let e = api_error(&json!({"error": "没有这个任务"}));

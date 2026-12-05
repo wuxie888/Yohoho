@@ -101,6 +101,8 @@ async fn end_to_end() {
     // 界面语言设成中文：下面的断言是按中文写的，不管这台电脑是什么语言（i18n.rs）
     Settings { pick_seconds: 1, threads: 4, language: "zh-CN".into(), ..Default::default() }.save(&paths.settings()).unwrap();
     let core = Core::open(Options { paths: paths.clone(), sidecar_dir: None, restore: false }).await.unwrap();
+    // 显卡编码有自己的测试（ffmpeg.rs）；这里走 libx264，换回普通编码时进度会回到 0，下面「进度只增不减」的断言才对
+    core.patch_settings(&json!({"hwEncode": false})).unwrap();
     let mut events = core.subscribe();
 
     // 1. aria2 直链，MOV → MP4
@@ -235,8 +237,12 @@ async fn end_to_end() {
     assert!(ffmpeg::burn_subtitles(&core.toolbox(), &a.path, &txt, |_| {}).await.is_err());
     if ffmpeg::has_filter(&core.toolbox(), "subtitles").await {
         let cues = vec![subtitle::Cue { start: 0.5, end: 2.0, text: "你好".into() }];
-        let b = subtitle::burn(&core, &a.path, &cues, |_| {}).await.unwrap();
-        assert!(b.exists());
+        match subtitle::burn(&core, &a.path, &cues, |_| {}).await {
+            Ok(b) => assert!(b.exists()),
+            // Linux 上没装中日韩字体（Docker 的 Ubuntu 镜像）：不烧出满屏方框，先说清楚（issue #5）
+            Err(e) if cfg!(target_os = "linux") && e.to_string().contains("fonts-noto-cjk") => {}
+            Err(e) => panic!("{e:#}"),
+        }
     }
 
     // 6. 预设「参考片段」：下载 1080p → 只留前 30 秒 → 去掉声音 → 转为 WebM（对本地文件跑下载后的步骤）
@@ -297,6 +303,8 @@ async fn section_download() {
     paths.ensure().unwrap();
     Settings { pick_seconds: 1, threads: 4, language: "zh-CN".into(), ..Default::default() }.save(&paths.settings()).unwrap();
     let core = Core::open(Options { paths: paths.clone(), sidecar_dir: None, restore: false }).await.unwrap();
+    // 显卡编码有自己的测试（ffmpeg.rs）；这里走 libx264，换回普通编码时进度会回到 0，下面「进度只增不减」的断言才对
+    core.patch_settings(&json!({"hwEncode": false})).unwrap();
     let dur = |p: PathBuf| {
         let c = core.clone();
         async move { ffmpeg::probe(&c.toolbox(), &p).await.unwrap().duration.unwrap() }

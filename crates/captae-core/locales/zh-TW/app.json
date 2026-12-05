@@ -52,7 +52,7 @@
   "yt-dlp 来自：{source}": "yt-dlp 來自：{source}",
   "直连§命令行 status 里没有用代理": "直接連線",
   "代理：{via}（{mode}）": "代理伺服器：{via}（{mode}）",
-  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <連結> [--json]\n  captae download <連結> [--audio] [--format F] [--resolution 1080p] [--preset 名稱] [--out 目錄] [--items 1,3|all] [--json]\n  captae download <連結> --section 1:23-4:56 [--precise] [--json]   只下載一段\n  captae download <連結> --record-live [--max-minutes N] [--json]   錄直播：錄滿 N 分鐘自動停止並儲存；不寫就按 Ctrl-C 停止並儲存，再按一次直接結束\n  captae download <連結> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [關鍵字]\n  captae status\n\n結束代碼：0 成功，1 失敗，2 用法不對，3 要選項目（播放清單、多影片貼文）",
+  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae cues search <词>\n  captae cues get <编号> [--lang 语言]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <連結> [--json]\n  captae download <連結> [--audio] [--format F] [--resolution 1080p] [--preset 名稱] [--out 目錄] [--items 1,3|all] [--json]\n  captae download <連結> --section 1:23-4:56 [--precise] [--json]   只下載一段\n  captae download <連結> --record-live [--max-minutes N] [--json]   錄直播：錄滿 N 分鐘自動停止並儲存；不寫就按 Ctrl-C 停止並儲存，再按一次直接結束\n  captae download <連結> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [關鍵字]\n  captae cues search <詞>\n  captae cues get <編號> [--lang 語言]\n  captae status\n\n結束代碼：0 成功，1 失敗，2 用法不對，3 要選項目（播放清單、多影片貼文）",
   "不认识的命令「{cmd}」，运行 captae help 看用法": "不認識的指令「{cmd}」，執行 captae help 看用法",
   "没整理完就退出了，录到的原始数据留在：{path}，{n} 天后会自动删掉（想留着就先挪到别处）": "沒整理完就結束了，錄到的原始資料留在：{path}，{n} 天後會自動刪掉（想留著就先移到別的地方）",
   "没整理完就退出了，录到的部分留在：{path}（没有整理过，有的播放器拖不了进度条；不要了可以直接删掉）": "沒整理完就結束了，錄到的部分留在：{path}（沒有整理過，有的播放器沒辦法拖進度列；不要了可以直接刪掉）",
@@ -181,5 +181,14 @@
   "--section 后面写要下的一段，比如 --section 1:23-4:56": "--section 後面寫要下載的一段，例如 --section 1:23-4:56",
   "--section 后面写「开始-结束」，比如 --section 1:23-4:56 或 --section 90-120；结束不写就下到最后": "--section 後面寫「開始-結束」，例如 --section 1:23-4:56 或 --section 90-120；結束不寫就下載到最後",
   "--precise 要和 --section 一起用（只下一段时精确剪切）": "--precise 要和 --section 一起用（只下載一段時精確剪切）",
-  "写登录存储超时": "寫入登入資料逾時"
+  "写登录存储超时": "寫入登入資料逾時",
+  "要写搜什么：captae cues search <词>": "要寫搜尋什麼：captae cues search <詞>",
+  "还有 {n} 句": "還有 {n} 句",
+  "{n} 句，在 {m} 个素材里": "{n} 句，在 {m} 個素材裡",
+  "要写素材编号：captae cues get <编号>": "要寫素材編號：captae cues get <編號>",
+  "这条素材还没有逐句字幕，先在素材库里生成字幕": "這個素材還沒有逐句字幕，先在素材庫裡產生字幕",
+  "用法：captae cues search <词> 或 captae cues get <编号> [--lang 语言]": "用法：captae cues search <詞> 或 captae cues get <編號> [--lang 語言]",
+  "拼成一段（{n} 句）": "拼成一段（{n} 句）",
+  "剪出这一句": "剪出這一句",
+  "文件已经不在了": "檔案已經不在了"
 }

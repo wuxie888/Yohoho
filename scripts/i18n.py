@@ -354,8 +354,57 @@ def check(args):
                     print(f"    没用到「{k}」（{where[k]}）")
                 for x in misplaced:
                     print("    分册不对", x)
+    if not args.area:
+        bad = release_notes(args.strict, args.lang) or bad
     print("\n" + ("有要修的问题" if bad else "通过"))
     return 1 if bad else 0
+
+
+def release_notes(strict, only=None):
+    """更新说明 apps/desktop/release-notes/<版本>.json（docs/DESIGN.md 15.3）：格式对、每种语言的条数和简体中文一样；
+    简体中文、英文一定要有，--strict 时 8 种都要有，而且要有 tauri.conf.json 当前版本的那一份（发版时 release-sign-updates.sh 把它写进 latest.json）"""
+    d = os.path.join(ROOT, "apps/desktop/release-notes")
+    files = sorted(f for f in os.listdir(d) if f.endswith(".json")) if os.path.isdir(d) else []
+    ver = json.load(open(os.path.join(ROOT, "apps/desktop/src-tauri/tauri.conf.json"), encoding="utf-8"))["version"]
+    print(f"\n== 更新说明：{len(files)} 个版本（apps/desktop/release-notes/），当前版本 {ver}")
+    bad = False
+    if strict and f"{ver}.json" not in files:
+        print(f"  ✗ 没有当前版本的说明 {ver}.json（发版要用）")
+        bad = True
+    for f in files:
+        errs = []
+        try:
+            x = json.load(open(os.path.join(d, f), encoding="utf-8"))
+        except ValueError as e:
+            print(f"  ✗ {f}：不是 JSON（{e}）")
+            bad = True
+            continue
+        notes = x.get("notes") if isinstance(x, dict) else None
+        if not isinstance(x, dict) or x.get("version") != f[:-5] or not isinstance(notes, dict):
+            print(f"  ✗ {f}：要写成 {{\"version\": \"{f[:-5]}\", \"notes\": {{语言: [一条条]}}}}")
+            bad = True
+            continue
+        zh = notes.get("zh-CN")
+        want = ["zh-CN"] + (LANGS if strict else ["en"])
+        if only:
+            want = ["zh-CN", only]
+        for lang in want:
+            v = notes.get(lang)
+            if not isinstance(v, list) or not v or not all(isinstance(i, str) and i.strip() for i in v):
+                errs.append(f"缺 {lang}（或者是空的）")
+            elif isinstance(zh, list) and len(v) != len(zh):
+                errs.append(f"{lang} 有 {len(v)} 条，简体中文 {len(zh)} 条")
+            elif any(i.count("**") % 2 for i in v):
+                errs.append(f"{lang} 有没配对的 **")
+        for lang in notes:
+            if lang not in ["zh-CN"] + LANGS:
+                errs.append(f"不认识的语言 {lang}")
+        for e in errs:
+            print(f"  ✗ {f}：{e}")
+        bad = bad or bool(errs)
+        if not errs:
+            print(f"  {f[:-5]:<8} 齐：{len(zh)} 条" + ("，8 种语言" if all(isinstance(notes.get(l), list) for l in LANGS) else ""))
+    return bad
 
 
 # ------------------------------------------------------------------ export / import

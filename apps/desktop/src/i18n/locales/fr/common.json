@@ -35,7 +35,6 @@
   "还要约{n}分钟": "Encore environ {n} min",
   "还要 1 小时以上": "Encore plus d’une heure",
   "微信视频号": "WeChat Channels",
-  "暂不支持，这次还下不了": "Pas encore pris en charge",
   "{site} 视频": "Vidéo {site}",
   "会自动选最清晰的版本": "Choisit automatiquement la meilleure qualité",
   "在线视频（M3U8）": "Vidéo en ligne (M3U8)",
@@ -193,5 +192,41 @@
   },
   "没有检查成": "Vérification impossible",
   "已经是最新的": "Déjà à jour",
-  "打开": "Ouvrir"
+  "打开": "Ouvrir",
+  "这一版有什么新内容": "Nouveautés de cette version",
+  "从 {from} 到 {to} 的新内容": "Nouveautés de {from} à {to}",
+  "在网页上看完整说明": "Notes complètes sur le web",
+  "好的": "OK",
+  "松手放进素材库": "Déposez pour ajouter à la bibliothèque",
+  "松手开始下载": "Déposez pour télécharger",
+  "视频、声音和图片；文件留在原来的位置": "Vidéos, audio et images. Les fichiers restent où ils sont",
+  "放进素材库{n}个": {
+    "one": "{n} élément ajouté à la bibliothèque",
+    "other": "{n} éléments ajoutés à la bibliothèque"
+  },
+  "{n}个已经在素材库里了": {
+    "one": "{n} était déjà dans la bibliothèque",
+    "other": "{n} étaient déjà dans la bibliothèque"
+  },
+  "{n}个不是视频、声音或图片，跳过了": {
+    "one": "{n} fichier ignoré : ce n’est ni une vidéo, ni de l’audio, ni une image",
+    "other": "{n} fichiers ignorés : ce ne sont ni des vidéos, ni de l’audio, ni des images"
+  },
+  "已经在素材库里了": "Déjà dans la bibliothèque",
+  "没有放进素材库": "Rien n’a été ajouté à la bibliothèque",
+  "正在放进素材库": "Ajout à la bibliothèque",
+  "{n}个文件夹打不开": {
+    "one": "Impossible d’ouvrir {n} dossier",
+    "other": "Impossible d’ouvrir {n} dossiers"
+  },
+  "一次最多放 500 个，剩下的再拖一次": "500 au maximum à la fois. Déposez à nouveau pour le reste",
+  "拖进来的东西里没有视频、声音或图片": "Ce que vous avez déposé ne contient ni vidéos, ni audio, ni images",
+  "用你登录的腾讯元宝解析，画质是预览档": "Lu via votre connexion Tencent Yuanbao, en qualité d’aperçu",
+  "只认分享出来的链接（weixin.qq.com/sph/…）": "Un autre lien Channels est en cours de lecture. Celui-ci suit",
+  "订阅": "Abonnements",
+  "{title}有{n}个新视频": {
+    "one": "{title} a {n} nouvelle vidéo",
+    "other": "{title} a {n} nouvelles vidéos"
+  },
+  "一次太多，没有自动下载，去「订阅」里挑着下": "Trop nombreuses pour un téléchargement automatique. Choisissez celles que vous voulez dans Abonnements"
 }

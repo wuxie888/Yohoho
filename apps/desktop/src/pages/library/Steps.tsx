@@ -29,13 +29,13 @@ export function OpSteps({ op }: { op: Op }) {
     return (
       <div className="cp-tprog lib-oprog" aria-live="polite">
         <ProgressBar p={op.p / 100} tone={op.st === "err" ? "err" : undefined} tick={250} label={t("进度")} />
-        <span className="num">{op.st === "err" ? t("没有成功") : op.st === "ok" ? t("好了") : `${Math.round(op.p)}%`}</span>
+        <span className="num">{op.st === "err" ? t("没有成功") : op.st === "ok" ? t("好了") : op.note ? `${Math.round(op.p)}% · ${op.note}` : `${Math.round(op.p)}%`}</span>
       </div>
     );
   const list: Step[] = steps.map((label, i) => ({
     label,
     s: i < k ? "done" : i === k ? (op.st === "err" ? "err" : "now") : "todo",
-    sub: i === k ? (op.st === "err" ? op.err || t("没有成功") : op.st === "queued" ? t("排队中") : `${Math.round(op.p)}%`) : undefined,
+    sub: i === k ? (op.st === "err" ? op.err || t("没有成功") : op.st === "queued" ? t("排队中") : op.note ? `${Math.round(op.p)}% · ${op.note}` : `${Math.round(op.p)}%`) : undefined,
     fresh: !!fresh && i >= fresh[0] && i < fresh[1],
   }));
   return (

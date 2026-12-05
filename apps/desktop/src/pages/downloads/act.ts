@@ -1,5 +1,5 @@
 // 下载页的操作：任务行的「更多」菜单、失败时的主按钮、移除。行和右侧详情共用，行为一致。
-import { Album02Icon, ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, Copy01Icon, Delete02Icon, Folder01Icon, Globe02Icon, PlayIcon, RepeatIcon, StopIcon } from "@hugeicons/core-free-icons";
+import { Album02Icon, ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, Copy01Icon, Delete02Icon, Folder01Icon, Globe02Icon, PlayIcon, RepeatIcon, StopIcon, SubtitleIcon } from "@hugeicons/core-free-icons";
 import type { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
 import { errText, invoke, openUrl, reveal } from "@/lib/bridge";
@@ -63,6 +63,11 @@ export function runFail(j: Job, a: FailAction) {
   }
 }
 
+/** 下好的能生成字幕：进了素材库、不是图片、不是录直播（录的直播一般很长，要的话去素材库里做） */
+export function canSubtitle(j: Job) {
+  return j.assetId != null && !j.rec && !j.gallery && !/\.(png|jpe?g|webp|avif|gif|heic|heif|bmp|tiff?|svg|ico)$/i.test(j.path ?? "");
+}
+
 /** 任务行右边「更多」菜单的内容 */
 export function rowMenu(j: Job, view: View, askCancel: (j: Job) => void): DropdownMenuItem[] {
   const copyLink: DropdownMenuItem = { label: t("复制链接"), icon: Copy01Icon, onSelect: () => copyWithToast(j.url, t("链接已复制")) };
@@ -71,6 +76,7 @@ export function rowMenu(j: Job, view: View, askCancel: (j: Job) => void): Dropdo
     return [
       { label: t(REVEAL), icon: Folder01Icon, onSelect: () => revealJob(j) },
       ...(j.assetId != null ? [{ label: t("在素材库查看"), icon: Album02Icon, onSelect: () => go("library", { asset: j.assetId! }) }] : []),
+      ...(canSubtitle(j) ? [{ label: t("生成字幕"), icon: SubtitleIcon, onSelect: () => go("library", { asset: j.assetId!, tool: "subtitle" }) }] : []),
       { ...copyLink, divider: true },
       openPage,
       { label: t("从列表里移除"), icon: Delete02Icon, divider: true, onSelect: () => removeJob(j, t("已从列表里移除"), t("文件还在，素材库里也还有")) },

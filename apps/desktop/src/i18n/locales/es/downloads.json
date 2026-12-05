@@ -197,7 +197,6 @@
   "Sintel 预告片": "Tráiler de Sintel",
   "M3U8 测试流": "Transmisión de prueba M3U8",
   "已取消": "Descarga cancelada",
-  "剪贴板里不是链接": "El portapapeles no contiene un enlace",
   "已加入排队": "Añadido a la cola",
   "取消这次录制？": "¿Cancelar esta grabación?",
   "取消这个下载？": "¿Cancelar esta descarga?",
@@ -265,5 +264,67 @@
   "结尾": "Hasta el final",
   "精确到帧，要重新编码，慢一些；不开时按关键帧切，开头可能早一点": "Corta en el fotograma exacto, pero recodifica y tarda más. Si está desactivado, corta en fotogramas clave y puede empezar un poco antes",
   "改回整个下载": "Volver a descargar todo",
-  "{start}–结尾": "{start}–final"
+  "{start}–结尾": "{start}–final",
+  "剪贴板里没有链接": "No hay ningún enlace en el portapapeles",
+  "加了{n}个下载": {
+    "one": "Se añadió {n} descarga",
+    "other": "Se añadieron {n} descargas"
+  },
+  "{n}个链接认不出或者暂不支持，跳过了": {
+    "one": "Se omitió {n} enlace que no se reconoce o aún no es compatible",
+    "other": "Se omitieron {n} enlaces que no se reconocen o aún no son compatibles"
+  },
+  "{n}个链接": {
+    "one": "{n} enlace",
+    "other": "{n} enlaces"
+  },
+  "回车开始下载其中{n}个，其余的认不出": {
+    "one": "Pulsa Retorno para descargar {n} de ellos. El resto no se reconoce",
+    "other": "Pulsa Retorno para descargar {n} de ellos. El resto no se reconoce"
+  },
+  "回车全部开始下载": "Pulsa Retorno para descargarlos todos",
+  "素材库里已有": "Ya está en tu biblioteca",
+  "链接从{time}开始": "El enlace empieza en {time}",
+  "只下这一段": "Descargar solo esta parte",
+  "从分享的文字里取出了链接": "Enlace sacado del texto compartido",
+  "{n}个没加上：{reason}": {
+    "one": "{n} no se añadió: {reason}",
+    "other": "{n} no se añadieron: {reason}"
+  },
+  "读取帖子": "Leer la publicación",
+  "下载原图": "Descargar las imágenes originales",
+  "{n}张": {
+    "one": "{n} imagen",
+    "other": "{n} imágenes"
+  },
+  "{n}张，其中{live}张实况": {
+    "one": "{n} imagen · Live Photos: {live}",
+    "other": "{n} imágenes · Live Photos: {live}"
+  },
+  "{n}张没下成": {
+    "one": "{n} imagen no se descargó",
+    "other": "{n} imágenes no se descargaron"
+  },
+  "重试这{n}张": {
+    "one": "Reintentar esta {n}",
+    "other": "Reintentar estas {n}"
+  },
+  "第{i}/{n}张": "Imagen {i} de {n}",
+  "图片 › Captae": "Imágenes › Captae",
+  "下载微信视频号之前": "Los vídeos de WeChat Channels se guardan tal cual en MP4: sin convertir el formato, sin descargar solo una parte y sin los pasos del preajuste posteriores a la descarga",
+  "我知道了，继续": "Se obtuvo el vídeo con tu sesión de Tencent Yuanbao. Se descifra en este ordenador después de descargarlo",
+  "先不下": "El enlace del vídeo de Channels caducó. Pulsa Reintentar para leerlo de nuevo",
+  "会用你的腾讯元宝账号": "Es una emisión en directo de Channels y no se puede descargar",
+  "视频号只能借元宝来解析分享链接。元宝账号有被封的先例，建议在 Captae 里登录一个不常用的元宝账号。": "Esta publicación de Channels es de imágenes y texto. Por ahora solo se pueden descargar vídeos",
+  "画质是预览档，不是原画": "Calidad de vista previa, no la original",
+  "能拿到的是视频号给分享预览用的那一档，常见 720p。": "Lo que se obtiene es la versión que Channels usa para las vistas previas al compartir, normalmente 720p.",
+  "只下你有权保存的视频": "Descarga solo vídeos que tengas derecho a guardar",
+  "视频号的视频是加密的，Captae 下完在这台电脑上解开。微信改了做法时可能突然下不了。": "Los vídeos de Channels están cifrados; Captae los descifra en este ordenador después de descargarlos. Puede dejar de funcionar sin aviso si WeChat cambia su funcionamiento.",
+  "订阅这个频道": "Suscribirse a este canal",
+  "订阅这个播放列表": "Suscribirse a esta lista de reproducción",
+  "订阅了": "Suscrito",
+  "{name}出新视频时，在「订阅」里告诉你": "Cuando {name} publique un vídeo nuevo, lo verás en Suscripciones",
+  "没订阅上": "No se pudo suscribir",
+  "订阅这个播客": "Suscribirse a este pódcast",
+  "已暂停 · 已下载的部分会保留": "En pausa · Se conserva lo ya descargado"
 }

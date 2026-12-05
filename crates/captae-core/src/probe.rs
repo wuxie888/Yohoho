@@ -155,6 +155,18 @@ async fn ytdlp(tools: &Toolbox, http: &reqwest::Client, url: &str, headers: &BTr
     Ok(match probe_url(tools, http, &r).await? {
         Probed::Video { raw, playlist, .. } => ProbeInfo { playlist, ..from_ytdlp(&raw) },
         Probed::List { title, entries, id } => ProbeInfo { kind: "page".into(), id, title, thumbnail: entries.iter().find_map(|e| e.thumb.clone()), choose: true, entries, ..Default::default() },
+        // 图集：没有清晰度可选，桌面端直接下（插件在网页里自己下图，不走这里）
+        Probed::Channels(v) => ProbeInfo {
+            kind: "page".into(),
+            title: Some(v.title.clone()),
+            thumbnail: v.cover.clone(),
+            site: Some(crate::i18n::dynamic("微信视频号")),
+            width: v.width,
+            height: v.height,
+            duration: v.duration,
+            ..Default::default()
+        },
+        Probed::Gallery(g) => ProbeInfo { kind: "gallery".into(), title: Some(g.title.clone()), thumbnail: g.items.first().map(|i| i.url.clone()), site: Some(crate::i18n::dynamic(&g.site)), ..Default::default() },
     })
 }
 

@@ -44,6 +44,11 @@ fi
 [[ -n "$BASE" ]] || BASE="https://github.com/$REPO/releases/download/$TAG"
 BASE="${BASE%/}"
 
+# 这一版的更新说明（docs/DESIGN.md 15.3）：写进 latest.json 的 notes，老版本的 Captae 查到新版时显示；发版一定要写，没有就停
+NOTES_FILE="$ROOT/apps/desktop/release-notes/$VER.json"
+[[ -f "$NOTES_FILE" ]] || { echo "没有这一版的更新说明 apps/desktop/release-notes/$VER.json（照着上一版的写，8 种语言；python3 scripts/i18n.py check --strict 会查）" >&2; exit 1; }
+python3 "$ROOT/scripts/i18n.py" check --strict >/dev/null || { echo "python3 scripts/i18n.py check --strict 没过（词表或者更新说明不齐）：先补齐再发版" >&2; exit 1; }
+
 MAC_PKG="Captae_${VER}_aarch64.app.tar.gz"
 WIN_PKG="Captae_${VER}_x64-setup.exe"
 DEB_PKG="Captae_${VER}_amd64.deb"
@@ -105,9 +110,14 @@ for f in "$WIN_PKG" "$DEB_PKG" "$APPIMAGE_PKG"; do
 done
 
 # ---------- 4. latest.json ----------
-python3 -I - "$DIR" "$VER" "$TAG" "$BASE" "$MAC_PKG" "$WIN_PKG" "$APPIMAGE_PKG" "$DEB_PKG" <<'PY'
+python3 -I - "$DIR" "$VER" "$TAG" "$BASE" "$MAC_PKG" "$WIN_PKG" "$APPIMAGE_PKG" "$DEB_PKG" "$NOTES_FILE" <<'PY'
 import datetime, json, os, sys
-d, ver, tag, base, mac, win, appimage, deb = sys.argv[1:]
+d, ver, tag, base, mac, win, appimage, deb, notes_file = sys.argv[1:]
+# notes：这一版的说明压成一行 JSON（语言 → 一条条），界面（apps/desktop/src/lib/releaseNotes.ts）解析、按语言挑；
+# 0.4.0 及以前的 Captae 不认，只显示版本号
+notes = json.load(open(notes_file, encoding="utf-8"))
+if notes.get("version") != ver or not notes["notes"].get("zh-CN") or not notes["notes"].get("en"):
+    sys.exit("更新说明的版本号不对，或者没有简体中文、英文")
 plats = {
     "darwin-aarch64-app": mac,
     "windows-x86_64-nsis": win,
@@ -116,7 +126,7 @@ plats = {
 }
 out = {
     "version": ver,
-    "notes": f"Captae {ver}: https://github.com/sol1560/Captae/releases/tag/{tag}",
+    "notes": json.dumps(notes["notes"], ensure_ascii=False, separators=(",", ":")),
     "pub_date": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     "platforms": {},
 }

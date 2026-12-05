@@ -361,5 +361,19 @@
   "语音识别没有完成：{reason}": "La reconnaissance vocale ne s’est pas terminée : {reason}",
   "语音识别没有完成（退出码 {code}）": "La reconnaissance vocale ne s’est pas terminée (code de sortie {code})",
   "建 Python 环境失败：环境里没有 pip。再点一次安装会重新建": "Impossible de créer l’environnement Python : pip est absent. Cliquez de nouveau sur Installer pour le recréer",
-  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Les composants de reconnaissance vocale ne peuvent pas démarrer : il manque le runtime Visual C++ de Microsoft sur cet ordinateur. Installez-le, rouvrez Captae, puis réessayez : {url}"
+  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Les composants de reconnaissance vocale ne peuvent pas démarrer : il manque le runtime Visual C++ de Microsoft sur cet ordinateur. Installez-le, rouvrez Captae, puis réessayez : {url}",
+  "这台电脑上没有中日韩文字的字体，烧进画面会是方框。先装上 Noto CJK 字体（Ubuntu、Debian：sudo apt install fonts-noto-cjk），再试": "Cet ordinateur n’a pas de police chinoise, japonaise ou coréenne : les sous-titres incrustés s’afficheraient sous forme de carrés. Installez d’abord les polices Noto CJK (Ubuntu, Debian : sudo apt install fonts-noto-cjk), puis réessayez",
+  "搜字幕里说的话": "Rechercher ce qui est dit dans les sous-titres",
+  "读一条素材的逐句字幕": "Lire les sous-titres d’un élément ligne par ligne",
+  "没有选句子": "Aucune ligne sélectionnée",
+  "找不到这个素材，可能已经从素材库里移除了": "Élément introuvable. Il a peut-être été retiré de la bibliothèque",
+  "「{title}」的文件已经不在了": "Le fichier de « {title} » n’est plus là",
+  "拼成一段只支持视频；声音可以一句一句剪": "Seules les vidéos peuvent être assemblées. L’audio peut être découpé ligne par ligne",
+  "找不到 ffprobe，没法读文件信息。重新安装 Captae 可以修好": "ffprobe est introuvable, les informations du fichier ne peuvent pas être lues. Réinstallez Captae pour corriger cela",
+  "换成普通编码重来": "Passage à l’encodage normal, reprise depuis le début",
+  "腾讯元宝": "Tencent Yuanbao",
+  "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号": "Sert à télécharger depuis WeChat Channels. Des comptes Yuanbao ont déjà été bloqués : utilisez-en un dont vous n’avez pas besoin",
+  "这是一个视频，不是频道、播放列表或播客，订阅不了": "C’est une seule vidéo, pas une chaîne, une playlist ni un podcast : impossible de s’y abonner",
+  "已经订阅过了": "Vous êtes déjà abonné",
+  "这是一条帖子，不是频道、播放列表或播客，订阅不了": "C’est une seule publication, pas une chaîne, une playlist ni un podcast : impossible de s’y abonner"
 }

@@ -373,15 +373,17 @@ pub fn site_name(url: &str) -> Option<&'static str> {
     SITES.iter().find(|(d, _)| host == *d || host.ends_with(&format!(".{d}"))).map(|(_, n)| *n)
 }
 
-/// 微信视频号：yt-dlp 不支持，视频还加密，这一轮只给「暂不支持」。
+/// 微信视频号的地址（分享链接和网页版都算）。分享链接借元宝解析（channels.rs，读取时先走那边）；
+/// 网页版地址、走到这里的分享链接只给「只认分享出来的链接」那句说明。
 pub fn is_wechat_channels(url: &str) -> bool {
     let Ok(u) = url::Url::parse(url.trim()) else { return false };
     let host = u.host_str().unwrap_or("").to_ascii_lowercase();
     (host == "weixin.qq.com" && u.path().starts_with("/sph/")) || host == "channels.weixin.qq.com" || host.ends_with(".channels.weixin.qq.com")
 }
 
+/// 微信视频号的网页版地址（channels.weixin.qq.com）：拿不到视频，只认分享出来的链接（channels.rs）
 pub fn wechat_channels(url: &str) -> Failure {
-    Failure::new(ErrorCode::Unsupported, tr!("微信视频号暂不支持"), format!("Unsupported URL: {url}"))
+    Failure::new(ErrorCode::Unsupported, tr!("微信视频号只认分享出来的链接（weixin.qq.com/sph/…），在微信里点「分享」复制链接"), format!("Unsupported URL: {url}"))
 }
 
 /// 图片帖（小红书图文、抖音和 TikTok 图集、Instagram 多图、9GAG、Flickr、pixiv……）：Captae 只下视频和音频，图片交给插件。
@@ -513,7 +515,7 @@ fn full_support(url: &str) -> bool {
 fn unsupported_url(text: &str, all: &str, url: &str) -> Detail {
     use ErrorCode::*;
     if is_wechat_channels(url) {
-        return Detail::says(Unsupported, tr!("微信视频号暂不支持"));
+        return Detail::says(Unsupported, wechat_channels(url).message);
     }
     let landed = landed_url(text).unwrap_or_else(|| url.to_string());
     let lu = url::Url::parse(&landed).ok();
@@ -1581,11 +1583,13 @@ mod tests {
         // 实测：视频号
         let wx = "ERROR: Unsupported URL: https://weixin.qq.com/sph/AdaU8QsrjC";
         let f = classify(wx, "https://weixin.qq.com/sph/AdaU8QsrjC");
-        assert_eq!((f.code, f.message.as_str(), f.code.action()), (ErrorCode::Unsupported, "微信视频号暂不支持", "use_extension"));
+        // 分享链接平常不会走到 yt-dlp（channels.rs 先接住）；走到了也照「只认分享链接」说
+        assert_eq!((f.code, f.code.action()), (ErrorCode::Unsupported, "use_extension"));
+        assert!(f.message.contains("weixin.qq.com/sph"), "{}", f.message);
         assert!(is_wechat_channels("https://weixin.qq.com/sph/AdaU8QsrjC"));
         assert!(is_wechat_channels("https://channels.weixin.qq.com/web/pages/feed?oid=1"));
         assert!(!is_wechat_channels("https://weixin.qq.com/"));
-        assert_eq!(wechat_channels("https://weixin.qq.com/sph/x").message, "微信视频号暂不支持");
+        assert!(wechat_channels("https://channels.weixin.qq.com/web/pages/feed").message.contains("weixin.qq.com/sph"));
         let f = classify("ERROR: Unsupported URL: https://example.com/some/page", "https://example.com/some/page");
         assert_eq!((f.code, f.message.as_str()), (ErrorCode::Unsupported, "Yohoho 还不认识这个网站，可以用浏览器插件在网页里下"));
     }

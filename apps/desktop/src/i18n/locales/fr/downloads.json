@@ -197,7 +197,6 @@
   "Sintel 预告片": "Bande-annonce de Sintel",
   "M3U8 测试流": "Flux de test M3U8",
   "已取消": "Annulé",
-  "剪贴板里不是链接": "Le presse-papiers ne contient pas de lien",
   "已加入排队": "Ajouté à la file d’attente",
   "取消这次录制？": "Annuler cet enregistrement ?",
   "取消这个下载？": "Annuler ce téléchargement ?",
@@ -262,5 +261,67 @@
   "结尾": "Jusqu’à la fin",
   "精确到帧，要重新编码，慢一些；不开时按关键帧切，开头可能早一点": "Coupe à l’image près, mais réencode et prend plus de temps. Désactivé, la coupe se fait sur les images clés et peut commencer un peu plus tôt",
   "改回整个下载": "Revenir au téléchargement complet",
-  "{start}–结尾": "{start}–fin"
+  "{start}–结尾": "{start}–fin",
+  "剪贴板里没有链接": "Aucun lien dans le presse-papiers",
+  "加了{n}个下载": {
+    "one": "{n} téléchargement ajouté",
+    "other": "{n} téléchargements ajoutés"
+  },
+  "{n}个链接认不出或者暂不支持，跳过了": {
+    "one": "{n} lien non reconnu ou pas encore pris en charge a été ignoré",
+    "other": "{n} liens non reconnus ou pas encore pris en charge ont été ignorés"
+  },
+  "{n}个链接": {
+    "one": "{n} lien",
+    "other": "{n} liens"
+  },
+  "回车开始下载其中{n}个，其余的认不出": {
+    "one": "Appuyez sur Retour pour en télécharger {n}. Les autres ne sont pas reconnus",
+    "other": "Appuyez sur Retour pour en télécharger {n}. Les autres ne sont pas reconnus"
+  },
+  "回车全部开始下载": "Appuyez sur Retour pour tout télécharger",
+  "素材库里已有": "Déjà dans la bibliothèque",
+  "链接从{time}开始": "Le lien commence à {time}",
+  "只下这一段": "Télécharger seulement cette partie",
+  "从分享的文字里取出了链接": "Lien extrait du texte partagé",
+  "{n}个没加上：{reason}": {
+    "one": "{n} n’a pas été ajouté : {reason}",
+    "other": "{n} n’ont pas été ajoutés : {reason}"
+  },
+  "读取帖子": "Lire la publication",
+  "下载原图": "Télécharger les images originales",
+  "{n}张": {
+    "one": "{n} image",
+    "other": "{n} images"
+  },
+  "{n}张，其中{live}张实况": {
+    "one": "{n} image · Live Photos : {live}",
+    "other": "{n} images · Live Photos : {live}"
+  },
+  "{n}张没下成": {
+    "one": "{n} image n’a pas été téléchargée",
+    "other": "{n} images n’ont pas été téléchargées"
+  },
+  "重试这{n}张": {
+    "one": "Réessayer cette {n}",
+    "other": "Réessayer ces {n}"
+  },
+  "第{i}/{n}张": "Image {i} sur {n}",
+  "图片 › Captae": "Images › Captae",
+  "下载微信视频号之前": "Les vidéos WeChat Channels sont enregistrées telles quelles en MP4 : pas de conversion, pas de téléchargement partiel, ni les étapes du préréglage après le téléchargement",
+  "我知道了，继续": "Vidéo obtenue via votre connexion Tencent Yuanbao. Elle est déchiffrée sur cet ordinateur après le téléchargement",
+  "先不下": "Le lien de la vidéo Channels a expiré. Cliquez sur Réessayer pour le relire",
+  "会用你的腾讯元宝账号": "C’est un direct Channels, impossible de le télécharger",
+  "视频号只能借元宝来解析分享链接。元宝账号有被封的先例，建议在 Captae 里登录一个不常用的元宝账号。": "Cette publication Channels contient des images et du texte. Seules les vidéos sont téléchargeables pour l’instant",
+  "画质是预览档，不是原画": "Qualité d’aperçu, pas l’original",
+  "能拿到的是视频号给分享预览用的那一档，常见 720p。": "Vous obtenez la version utilisée par Channels pour les aperçus de partage, souvent en 720p.",
+  "只下你有权保存的视频": "Ne téléchargez que des vidéos que vous avez le droit de garder",
+  "视频号的视频是加密的，Captae 下完在这台电脑上解开。微信改了做法时可能突然下不了。": "Les vidéos Channels sont chiffrées ; Captae les déchiffre sur cet ordinateur après le téléchargement. Cela peut cesser de fonctionner sans prévenir si WeChat change sa méthode.",
+  "订阅这个频道": "S’abonner à cette chaîne",
+  "订阅这个播放列表": "S’abonner à cette playlist",
+  "订阅了": "Abonné",
+  "{name}出新视频时，在「订阅」里告诉你": "Quand {name} publie une nouvelle vidéo, vous la verrez dans Abonnements",
+  "没订阅上": "Impossible de s’abonner",
+  "订阅这个播客": "S’abonner à ce podcast",
+  "已暂停 · 已下载的部分会保留": "En pause · Ce qui a été téléchargé est conservé"
 }

@@ -134,6 +134,10 @@ pub struct Settings {
     pub threads: u32,
     /// 剪贴板监听
     pub clipboard: bool,
+    /// 看过「下载微信视频号之前」的说明（会用元宝账号、画质是预览档）：看过才下视频号（channels.rs），插件、AI 助手交来的也一样
+    pub channels_ack: bool,
+    /// 重新编码成 H.264 时先用显卡（转换、嵌字幕、精确剪、拼接、剪出这一句；ffmpeg.rs 的 `video_encoder`），编不了自动换回 libx264。默认开
+    pub hw_encode: bool,
     /// 允许 AI 助手使用 Captae（MCP 总开关）
     pub mcp_on: bool,
     /// 高级模式：agent 可以直接传 ffmpeg / yt-dlp / aria2 参数
@@ -196,6 +200,8 @@ impl Default for Settings {
             concurrency: 3,
             threads: 16,
             clipboard: true,
+            channels_ack: false,
+            hw_encode: true,
             mcp_on: true,
             adv: false,
             tools_off: vec![],

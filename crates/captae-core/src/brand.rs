@@ -27,3 +27,8 @@ pub fn brandify(s: String) -> String {
         s
     }
 }
+
+/// JSON 里所有字符串的 Captae 换成品牌名（只用在写给 AI 看的固定说明上，不要用在带用户文件路径的结果上）
+pub fn brandify_json(v: serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&brandify(v.to_string())).unwrap_or(v)
+}

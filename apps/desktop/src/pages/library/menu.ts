@@ -17,7 +17,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
-import { copyLink, copyPath, moveToTrash, openFile, openSource, redownload, REVEAL, revealFile, shareToAI } from "./act";
+import { COPY_FILES_TIP } from "@/lib/os";
+import { copyFiles, copyLink, copyPath, moveToTrash, openFile, openSource, redownload, REVEAL, revealFile, shareToAI } from "./act";
 import { isImage, isMedia, isWeb, sourceUrl, type Asset } from "./model";
 
 export type Tool = "convert" | "subtitle" | "trim";
@@ -66,6 +67,8 @@ export function assetMenu(a: Asset, h: MenuHandlers): DropdownMenuItem[] {
   return [
     { label: isWeb(a) ? t("在浏览器中打开") : t("用默认程序打开"), icon: SquareArrowUpRight02Icon, onSelect: () => openFile(a) },
     { label: t(REVEAL), icon: Folder01Icon, onSelect: () => revealFile(a) },
+    // 复制文件本身（像在访达里 ⌘C）：可以粘贴到剪映、Final Cut、访达、微信里
+    ...(!isWeb(a) && a.exists ? [{ label: t("复制文件"), description: t(COPY_FILES_TIP), icon: Copy01Icon, onSelect: () => copyFiles([a]) }] : []),
     ...(!isImage(a) && !isWeb(a) ? [{ label: t("发给 AI"), description: t("文字稿和关键帧放进剪贴板"), icon: AiBrain01Icon, onSelect: () => shareToAI(a) }] : []),
     ...tools,
     ...src,

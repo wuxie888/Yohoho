@@ -255,5 +255,7 @@
   },
   "移动到{dir}": "In {dir} verschieben",
   "保存到{dir}": "In {dir} speichern",
-  "命令行": "Befehlszeile"
+  "命令行": "Befehlszeile",
+  "搜字幕里说的话": "In Untertiteln Gesagtes suchen",
+  "读一条素材的逐句字幕": "Untertitel eines Eintrags Zeile für Zeile lesen"
 }

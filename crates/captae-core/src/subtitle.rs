@@ -36,11 +36,13 @@ pub struct SubOpts {
     /// 翻译成哪种语言（要在设置里填「AI 模型」）
     pub translate_to: Option<String>,
     pub model: Option<String>,
+    /// 翻译了的话，字幕里原文、译文都写（双语，2026-11-30）：SRT / VTT 一句两行（译文在上），TXT 两行一组，嵌进画面时译文在上、原文在下小一号
+    pub bilingual: bool,
 }
 
 impl Default for SubOpts {
     fn default() -> Self {
-        SubOpts { source: Source::Auto, language: None, format: "srt".into(), translate_to: None, model: None }
+        SubOpts { source: Source::Auto, language: None, format: "srt".into(), translate_to: None, model: None, bilingual: false }
     }
 }
 
@@ -57,9 +59,12 @@ pub struct SubResult {
     pub source: &'static str,
     pub language: Option<String>,
     pub cues: usize,
-    /// 字幕内容本身（烧录时用，不管导出的是什么格式）
+    /// 字幕内容本身（烧录时用，不管导出的是什么格式）。双语时每句是「译文\n原文」
     #[serde(skip)]
     pub list: Vec<Cue>,
+    /// 双语时的原文、译文两份（时间一样），嵌进画面时用两种样式（burn_result）
+    #[serde(skip)]
+    pub pair: Option<(Vec<Cue>, Vec<Cue>)>,
 }
 
 /// 网站上能下载的一条字幕。
@@ -150,6 +155,95 @@ pub async fn whisper_available(tools: &crate::tools::Toolbox) -> bool {
         Ok(mut c) => crate::tools::output(c.args(["-c", "import faster_whisper"])).await.map(|o| o.status.success()).unwrap_or(false),
         Err(_) => false,
     }
+}
+
+/// 把 run 的结果烧进画面：双语的用两种样式（bilingual_ass），别的照旧（burn）
+pub async fn burn_result(core: &Core, video: &Path, r: &SubResult, on: impl FnMut(f64)) -> Result<PathBuf> {
+    match &r.pair {
+        Some((orig, trans)) => burn_pair(core, video, orig, trans, on).await,
+        None => burn(core, video, &r.list, on).await,
+    }
+}
+
+/// 双语字幕烧进画面：按视频转正以后的宽高写一份 ASS（bilingual_ass）
+pub async fn burn_pair(core: &Core, video: &Path, orig: &[Cue], trans: &[Cue], on: impl FnMut(f64)) -> Result<PathBuf> {
+    if trans.is_empty() {
+        bail!(tr!("没有字幕内容，没法嵌进画面"));
+    }
+    let tools = core.toolbox();
+    // 读不出画面大小：不猜（竖屏按横屏写会被压扁），照平常的一句两行烧
+    let Some((w, h)) = crate::ffmpeg::display_size(&tools, video).await else {
+        tracing::warn!("读不出 {} 的画面大小，双语字幕照一句两行烧", video.display());
+        return burn(core, video, &pair_cues(orig, trans), on).await;
+    };
+    tokio::fs::create_dir_all(&core.paths.work).await?;
+    crate::tasks::sweep_scratch(&core.paths.work);
+    let tmp = core.paths.work.join(format!("burn-{}.ass", crate::util::now_ms()));
+    let _tmp = crate::tasks::Scratch::new(&tmp);
+    tokio::fs::write(&tmp, bilingual_ass(orig, trans, w, h)).await?;
+    crate::ffmpeg::burn_subtitles(&tools, video, &tmp, on).await
+}
+
+/// ASS 正文里的文字：换行写成 \N；花括号是样式标记、反斜杠是转义，原样放进去会被当成命令，换成全角的
+fn ass_text(s: &str) -> String {
+    s.trim().replace('\\', "＼").replace('{', "｛").replace('}', "｝").replace("\r\n", "\\N").replace('\n', "\\N")
+}
+
+/// ASS 的时间：0:00:00.00（百分之一秒）
+fn ass_ts(t: f64) -> String {
+    let cs = (t.max(0.0) * 100.0).round() as u64;
+    format!("{}:{:02}:{:02}.{:02}", cs / 360_000, cs / 6000 % 60, cs / 100 % 60, cs % 100)
+}
+
+/// 双语字幕的 ASS（2026-11-30）：画布就是视频画面的大小（w×h），字号、边距按短边算（竖屏视频也对：1080 宽的竖屏和 1080p 横屏字一样大）。
+/// 译文在上、粗一点；原文在下、小一号、颜色淡一点。一句一条：「译文\N{\rOrig}原文」，两行总在一起
+/// （分成两条事件时 libass 按碰撞摆，长句折行以后上下顺序会乱）。字体按各自的文字选（ffmpeg::cjk_font，issue #5 那次的做法），西文用系统自带的无衬线字体
+pub fn bilingual_ass(orig: &[Cue], trans: &[Cue], w: u32, h: u32) -> String {
+    let base = w.min(h).max(1) as f64;
+    let px = |k: f64| (base * k).round().max(1.0);
+    let all = |c: &[Cue]| c.iter().map(|c| c.text.as_str()).collect::<Vec<_>>().join("\n");
+    let tfont = crate::ffmpeg::cjk_font(&all(trans)).unwrap_or(crate::ffmpeg::latin_font());
+    let ofont = crate::ffmpeg::cjk_font(&all(orig)).unwrap_or(crate::ffmpeg::latin_font());
+    let (ml, mv) = (((w as f64) * 0.0625).round(), px(0.06));
+    let mut s = format!(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n\
+[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+Style: Trans,{tfont},{},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,{:.1},{:.1},2,{ml},{ml},{mv},1\n\
+Style: Orig,{ofont},{},&H00E6E6E6,&H00E6E6E6,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,{:.1},{:.1},2,{ml},{ml},{mv},1\n\n\
+[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
+        px(0.056),
+        base * 2.6 / 1080.0,
+        base * 0.8 / 1080.0,
+        px(0.039),
+        base * 2.2 / 1080.0,
+        base * 0.8 / 1080.0,
+    );
+    for (o, t) in orig.iter().zip(trans) {
+        let (tt, ot) = (ass_text(&t.text), ass_text(&o.text));
+        let text = if ot.is_empty() || ot == tt { tt } else { format!("{tt}\\N{{\\rOrig}}{ot}") };
+        s.push_str(&format!("Dialogue: 0,{},{},Trans,,0,0,0,,{text}\n", ass_ts(t.start), ass_ts(t.end)));
+    }
+    s
+}
+
+/// 双语的 SRT / VTT / TXT：一句两行，译文在上、原文在下（原文和译文一样时只写一行）；TXT 每句之间空一行
+pub fn render_pair(orig: &[Cue], trans: &[Cue], fmt: &str) -> Result<(String, &'static str)> {
+    let both = pair_cues(orig, trans);
+    if fmt.eq_ignore_ascii_case("txt") {
+        return Ok((both.iter().map(|c| c.text.as_str()).collect::<Vec<_>>().join("\n\n"), "txt"));
+    }
+    render(&both, fmt)
+}
+
+/// 原文、译文合成一句两行
+fn pair_cues(orig: &[Cue], trans: &[Cue]) -> Vec<Cue> {
+    orig.iter()
+        .zip(trans)
+        .map(|(o, t)| {
+            let (ot, tt) = (o.text.trim(), t.text.trim());
+            Cue { start: t.start, end: t.end, text: if ot.is_empty() || ot == tt { tt.to_string() } else { format!("{tt}\n{ot}") } }
+        })
+        .collect()
 }
 
 /// 把字幕烧进画面。不管导出的是 SRT、VTT 还是 TXT，都先写一份临时 SRT 给 ffmpeg 用。
@@ -384,6 +478,7 @@ pub async fn from_url(core: &Core, o: UrlSubs, on: impl Fn(f64, &str)) -> Result
         bail!(tr!("网站字幕是空的"));
     }
     let mut lang = o.code.clone();
+    let orig = (lang.clone(), cues.clone());
     if o.translate {
         on(0.3, &tr!("正在翻译字幕…"));
         cues = translate(core, &cues, translate_target()).await?;
@@ -409,6 +504,11 @@ pub async fn from_url(core: &Core, o: UrlSubs, on: impl Fn(f64, &str)) -> Result
     let txt = to_txt(&cues);
     if let Some(a) = &asset {
         core.lib.set_transcript(a.id, &txt)?;
+        // 逐句字幕：原文一份；翻译了的话译文另一份
+        store_cues(core, a.id, &orig.0, "platform", &orig.1);
+        if o.translate {
+            store_cues(core, a.id, &lang, "translated", &cues);
+        }
         core.emit(crate::model::Event::Library);
     }
     let short: String = txt.chars().take(200_000).collect();
@@ -573,13 +673,29 @@ pub async fn run(core: &Core, asset_id: i64, url: &str, media: &Path, o: &SubOpt
             }
         },
     };
-    let cues = match &o.translate_to {
-        Some(to) => translate(core, &cues, to).await?,
-        None => cues,
+    // 逐句字幕（搜台词）：原文存一份；翻译了的话译文另存一份（语言是翻译的目标）
+    store_cues(core, asset_id, &lang, if source == "platform" { "platform" } else { "whisper" }, &cues);
+    let (cues, pair) = match &o.translate_to {
+        Some(to) => {
+            let t = translate(core, &cues, to).await?;
+            store_cues(core, asset_id, to, "translated", &t);
+            // 双语：文件里一句两行，烧进画面时用两种样式（pair）
+            if o.bilingual {
+                (pair_cues(&cues, &t), Some((cues, t)))
+            } else {
+                (t, None)
+            }
+        }
+        None => (cues, None),
     };
-    let (body, ext) = render(&cues, &o.format)?;
+    let (body, ext) = match &pair {
+        Some((orig, t)) => render_pair(orig, t, &o.format)?,
+        None => render(&cues, &o.format)?,
+    };
     // 语言代码来自 AI 助手的参数、识别结果：当文件名的一部分用，先清理（不许带 / \ 这类，免得写到别的目录去）
     let suffix = match &o.translate_to {
+        // 双语：「视频.zh-en.srt」（译文、原文两种语言）
+        Some(t) if pair.is_some() && !lang.is_empty() => format!(".{}", crate::util::cut_bytes(&crate::util::safe_name(&format!("{t}-{lang}")), 32)),
         Some(t) => format!(".{}", crate::util::cut_bytes(&crate::util::safe_name(t), 32)),
         None if !lang.is_empty() => format!(".{}", crate::util::cut_bytes(&crate::util::safe_name(&lang), 32)),
         None => String::new(),
@@ -587,14 +703,306 @@ pub async fn run(core: &Core, asset_id: i64, url: &str, media: &Path, o: &SubOpt
     let stem = media.file_stem().unwrap_or_default().to_string_lossy().to_string();
     let out = crate::util::unique_path(media.with_file_name(crate::util::fit_name(&stem, &format!("{suffix}.{ext}"))));
     tokio::fs::write(&out, body).await?;
-    core.lib.set_transcript(asset_id, &to_txt(&cues))?;
+    // 文字稿（搜索、发给 AI、分类时附上的字幕开头）：双语时只放译文，不两种语言交替
+    core.lib.set_transcript(asset_id, &to_txt(pair.as_ref().map(|p| &p.1[..]).unwrap_or(&cues)))?;
     core.emit(crate::model::Event::Library);
-    Ok(SubResult { path: out, source, language: Some(lang).filter(|l| !l.is_empty()), cues: cues.len(), list: cues })
+    Ok(SubResult { path: out, source, language: Some(lang).filter(|l| !l.is_empty()), cues: cues.len(), list: cues, pair })
+}
+
+/// 逐句字幕写进素材库（搜台词用，library.rs 的 cues 表）。写不进去只记一行日志：字幕文件已经写好了，不因为这个算失败
+pub fn store_cues(core: &Core, asset_id: i64, lang: &str, src: &str, cues: &[Cue]) {
+    if let Err(e) = core.lib.set_cues(asset_id, lang, src, cues) {
+        tracing::warn!("逐句字幕没写进素材库（素材 {asset_id}）：{e:#}");
+    }
+}
+
+/// 搜台词时选的一句：哪条素材、这一句的起止（秒）
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct LineCut {
+    pub id: i64,
+    pub start: f64,
+    pub end: f64,
+}
+
+/// 剪出这一句 / 几句拼成一段（搜台词，2026-11-30）。每句前后各多留 1 秒；精确剪（重新编码）：句子只有几秒，按关键帧切会差好几秒。
+/// 一句：剪出来放在原素材旁边（和「剪辑」一样）。几句：每句先剪进临时目录，再按给的先后拼成一条，放在第一句的素材旁边；
+/// 拼接只支持视频（声音一句一句剪）。临时的片段做完就删。回结果文件
+pub async fn cut_lines(core: &Core, lines: &[LineCut], mut on: impl FnMut(f64)) -> Result<PathBuf> {
+    if lines.is_empty() {
+        bail!(tr!("没有选句子"));
+    }
+    let tools = core.toolbox();
+    let mut srcs = vec![];
+    for l in lines {
+        let a = core.lib.get(l.id)?.ok_or_else(|| anyhow!(tr!("找不到这个素材，可能已经从素材库里移除了")))?;
+        if !a.exists {
+            bail!(tr!("「{title}」的文件已经不在了", title = a.title));
+        }
+        if l.end <= l.start {
+            bail!(tr!("结束时间要晚于开始时间"));
+        }
+        srcs.push((a, l.clone()));
+    }
+    let opts = |l: &LineCut| crate::ffmpeg::TrimOpts { start: (l.start - 1.0).max(0.0), end: l.end + 1.0, mute: false, precise: true, scale_height: None, bitrate_kbps: None, replace_audio: None };
+    if srcs.len() == 1 {
+        let (a, l) = &srcs[0];
+        return crate::ffmpeg::trim(&tools, &a.path, &opts(l), None, vec![], on).await;
+    }
+    if srcs.iter().any(|(a, _)| a.kind != "video") {
+        bail!(tr!("拼成一段只支持视频；声音可以一句一句剪"));
+    }
+    let work = core.paths.work.join(format!("cut-lines-{}", crate::util::now_ms()));
+    tokio::fs::create_dir_all(&work).await?;
+    // 任务被取消（future 被丢掉）时下面的 remove_dir_all 走不到：守卫离开作用域时删
+    let _g = crate::tasks::Scratch::new(&work);
+    let n = srcs.len() as f64;
+    let res = async {
+        let mut parts = vec![];
+        for (k, (a, l)) in srcs.iter().enumerate() {
+            let p = crate::ffmpeg::trim(&tools, &a.path, &opts(l), Some(&work), vec![], |x| on((k as f64 + x) / n * 0.7)).await?;
+            parts.push(p);
+        }
+        let dir = srcs[0].0.path.parent().map(Path::to_path_buf).unwrap_or_else(|| core.paths.movies.clone());
+        crate::ffmpeg::concat(&tools, &parts, Some(&dir), |x| on(0.7 + x * 0.3)).await
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&work).await;
+    res
+}
+
+/// 旧素材回填逐句字幕（2026-11-30）：有文字稿、还没有逐句的素材，找它旁边已有的「名.语言.srt / .vtt」读进来。
+/// 不联网、不跑识别；一次最多 limit 条；试过的记一笔（asset_cache 的 cues_backfill），找不到字幕文件的下次也不再找。回填了几条
+pub async fn backfill_cues(core: &Core, limit: usize) -> usize {
+    let list = match core.lib.without_cues(limit) {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::warn!("逐句字幕回填：读素材库失败：{e:#}");
+            return 0;
+        }
+    };
+    let mut n = 0;
+    for a in list {
+        let _ = core.lib.cache_set(a.id, "cues_backfill", "1");
+        let (Some(dir), Some(stem)) = (a.path.parent(), a.path.file_stem().map(|s| s.to_string_lossy().to_string())) else { continue };
+        let Ok(mut rd) = tokio::fs::read_dir(dir).await else { continue };
+        let mut found: Vec<(String, PathBuf)> = vec![];
+        while let Ok(Some(e)) = rd.next_entry().await {
+            let name = e.file_name().to_string_lossy().to_string();
+            let lower = name.to_ascii_lowercase();
+            if !(lower.ends_with(".srt") || lower.ends_with(".vtt")) || !name.starts_with(&format!("{stem}.")) {
+                continue;
+            }
+            // 「名.语言.srt」里的语言；「名.srt」没有语言
+            let mid = name.get(stem.len() + 1..name.len().saturating_sub(4)).unwrap_or("");
+            // 「名.en (2).srt」（重名时的第二份）算 en；中间那段不像语言代码（「Ep.1.5.en.srt」配「Ep.1.mp4」）的不认
+            let mid = mid.split(" (").next().unwrap_or("").trim();
+            let looks_lang = mid.is_empty() || (mid.len() <= 16 && mid.split(['-', '_']).all(|p| !p.is_empty() && p.len() <= 8 && p.chars().all(|c| c.is_ascii_alphanumeric())) && mid.chars().next().is_some_and(|c| c.is_ascii_alphabetic()));
+            if !looks_lang || found.iter().any(|(l, _)| l == mid) {
+                continue;
+            }
+            found.push((mid.to_string(), e.path()));
+        }
+        found.sort();
+        let mut any = false;
+        for (lang, path) in found {
+            let Ok(text) = tokio::fs::read_to_string(&path).await else { continue };
+            let cues = parse(&text);
+            if cues.is_empty() {
+                continue;
+            }
+            store_cues(core, a.id, &lang, "file", &cues);
+            any = true;
+        }
+        if any {
+            n += 1;
+        }
+    }
+    if n > 0 {
+        tracing::info!("逐句字幕回填了 {n} 条素材");
+    }
+    n
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cue(a: f64, b: f64, t: &str) -> Cue {
+        Cue { start: a, end: b, text: t.into() }
+    }
+
+    /// 双语的 SRT / TXT：一句两行，译文在上；原文和译文一样的只写一行
+    #[test]
+    fn bilingual_files() {
+        let orig = [cue(1.0, 2.5, "The big rabbit wakes up."), cue(3.0, 4.0, "OK")];
+        let trans = [cue(1.0, 2.5, "大兔子醒了。"), cue(3.0, 4.0, "OK")];
+        let (srt, ext) = render_pair(&orig, &trans, "srt").unwrap();
+        assert_eq!(ext, "srt");
+        assert_eq!(srt, "1\n00:00:01,000 --> 00:00:02,500\n大兔子醒了。\nThe big rabbit wakes up.\n\n2\n00:00:03,000 --> 00:00:04,000\nOK\n\n");
+        let (txt, _) = render_pair(&orig, &trans, "TXT").unwrap();
+        assert_eq!(txt, "大兔子醒了。\nThe big rabbit wakes up.\n\nOK");
+        assert!(render_pair(&orig, &trans, "vtt").unwrap().0.starts_with("WEBVTT\n\n00:00:01.000 --> 00:00:02.500\n大兔子醒了。\nThe big rabbit wakes up."));
+    }
+
+    /// 双语 ASS：画布是视频的宽高，字号按短边（竖屏 1080×1920 和横屏 1920×1080 字一样大），字体按各自的文字选，花括号、反斜杠不当成命令
+    #[test]
+    fn bilingual_ass_layout() {
+        let orig = [cue(1.0, 2.5, "Hello {world}\\n"), cue(61.25, 62.0, "Bye")];
+        let trans = [cue(1.0, 2.5, "你好\n世界"), cue(61.25, 62.0, "再见")];
+        let land = bilingual_ass(&orig, &trans, 1920, 1080);
+        assert!(land.contains("PlayResX: 1920\nPlayResY: 1080"));
+        let trans_style = |s: &str| s.lines().find(|l| l.starts_with("Style: Trans,")).unwrap().split(',').nth(2).unwrap().to_string();
+        let orig_style = |s: &str| s.lines().find(|l| l.starts_with("Style: Orig,")).unwrap().split(',').nth(2).unwrap().to_string();
+        assert_eq!((trans_style(&land), orig_style(&land)), ("60".to_string(), "42".to_string()));
+        let port = bilingual_ass(&orig, &trans, 1080, 1920);
+        assert!(port.contains("PlayResX: 1080\nPlayResY: 1920"));
+        assert_eq!((trans_style(&port), orig_style(&port)), ("60".to_string(), "42".to_string()));
+        assert_eq!(trans_style(&bilingual_ass(&orig, &trans, 1280, 720)), "40");
+        // 字体：译文是中文 → 中文字体；原文是英文 → 西文字体
+        let tl = land.lines().find(|l| l.starts_with("Style: Trans,")).unwrap();
+        assert_eq!(tl.split(',').nth(1), crate::ffmpeg::cjk_font("你好"));
+        assert!(land.lines().any(|l| l.starts_with(&format!("Style: Orig,{},", crate::ffmpeg::latin_font()))));
+        // 一句一条：译文（换行写成 \N）→ 换成原文的样式 → 原文
+        let ev: Vec<&str> = land.lines().filter(|l| l.starts_with("Dialogue:")).collect();
+        assert_eq!(ev[0], "Dialogue: 0,0:00:01.00,0:00:02.50,Trans,,0,0,0,,你好\\N世界\\N{\\rOrig}Hello ｛world｝＼n");
+        assert_eq!(ev[1], "Dialogue: 0,0:01:01.25,0:01:02.00,Trans,,0,0,0,,再见\\N{\\rOrig}Bye");
+    }
+
+    /// 竖屏视频（存成横的、带转 90 度的标记）：按转正以后的宽高
+    #[test]
+    fn display_size_rotation() {
+        use serde_json::json;
+        let f = |v: serde_json::Value| crate::ffmpeg::display_size_of_for_test(&v);
+        assert_eq!(f(json!({"width": 1920, "height": 1080})), Some((1920, 1080)));
+        assert_eq!(f(json!({"width": 1920, "height": 1080, "side_data_list": [{"side_data_type": "Display Matrix", "rotation": -90}]})), Some((1080, 1920)));
+        assert_eq!(f(json!({"width": 1920, "height": 1080, "tags": {"rotate": "270"}})), Some((1080, 1920)));
+        assert_eq!(f(json!({"width": 1920, "height": 1080, "side_data_list": [{"rotation": 180}]})), Some((1920, 1080)));
+    }
+
+    /// 真的烧一次双语字幕（要带 libass 的 ffmpeg：CAPTAE_TEST_FFMPEG=<路径>，比如装好的 Captae 里附带的；没给就跳过）。
+    /// 横屏、竖屏各烧一帧，图存在 CAPTAE_TEST_OUT（给人看排版），没给就只核对做出来了
+    #[tokio::test]
+    async fn burn_bilingual_for_real() {
+        let Ok(ff) = std::env::var("CAPTAE_TEST_FFMPEG") else { return eprintln!("skip: 没给 CAPTAE_TEST_FFMPEG") };
+        let ffprobe = std::path::Path::new(&ff).with_file_name("ffprobe");
+        let tools = crate::tools::Toolbox { overrides: vec![("ffmpeg".into(), ff.clone().into()), ("ffprobe".into(), ffprobe)], ..Default::default() };
+        let dir = tempfile::tempdir().unwrap();
+        let out_dir = std::env::var("CAPTAE_TEST_OUT").ok().map(std::path::PathBuf::from);
+        let orig = [cue(0.0, 3.0, "The big rabbit crawls out of the hollow tree and takes a long stretch.")];
+        let trans = [cue(0.0, 3.0, "大兔子从树洞里钻出来，伸了一个很长的懒腰。")];
+        for (name, size, rotate) in [("land", "1920x1080", None), ("port", "1080x1920", None), ("rot", "1920x1080", Some("90"))] {
+            let v = dir.path().join(format!("{name}.mp4"));
+            let raw = dir.path().join(format!("{name}-raw.mp4"));
+            assert!(std::process::Command::new(&ff)
+                .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", &format!("testsrc2=d=1:size={size}"), "-pix_fmt", "yuv420p"])
+                .arg(&raw)
+                .status()
+                .unwrap()
+                .success());
+            // 手机竖着拍的：存成横的，带「转 90 度」的显示矩阵（ffmpeg 7 起 rotate 标签不写进文件，要用 -display_rotation）
+            let mut c = std::process::Command::new(&ff);
+            c.args(["-hide_banner", "-loglevel", "error", "-y"]);
+            if let Some(r) = rotate {
+                c.args(["-display_rotation:v:0", r]);
+            }
+            assert!(c.arg("-i").arg(&raw).args(["-c", "copy"]).arg(&v).status().unwrap().success());
+            let (w, h) = crate::ffmpeg::display_size(&tools, &v).await.unwrap();
+            if rotate.is_some() {
+                assert_eq!((w, h), (1080, 1920), "转 90 度的按转正以后的宽高");
+            }
+            let ass = dir.path().join(format!("{name}.ass"));
+            std::fs::write(&ass, bilingual_ass(&orig, &trans, w, h)).unwrap();
+            let burned = crate::ffmpeg::burn_subtitles(&tools, &v, &ass, |_| {}).await.unwrap();
+            if let Some(o) = &out_dir {
+                std::fs::create_dir_all(o).unwrap();
+                let png = o.join(format!("bilingual-{name}.png"));
+                assert!(std::process::Command::new(&ff).args(["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.5", "-i"]).arg(&burned).args(["-frames:v", "1"]).arg(&png).status().unwrap().success());
+                eprintln!("{name}: {w}x{h} → {}", png.display());
+            }
+        }
+    }
+
+    /// 剪出这一句、几句拼成一段（本机有 ffmpeg 时真的剪；没有就跳过）
+    #[tokio::test]
+    async fn cut_one_line_and_join_lines() {
+        if std::process::Command::new("ffmpeg").arg("-version").output().is_err() {
+            eprintln!("没有 ffmpeg，跳过");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::config::Paths::portable(&dir.path().join("home"));
+        paths.ensure().unwrap();
+        let core = Core::open(crate::queue::Options { paths, sidecar_dir: None, restore: false }).await.unwrap();
+        let mk = |name: &str, color: &str| {
+            let p = dir.path().join(name);
+            let ok = std::process::Command::new("ffmpeg")
+                .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", &format!("color=c={color}:s=320x180:r=25:d=8"), "-f", "lavfi", "-i", "sine=f=440:d=8"])
+                .args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"])
+                .arg(&p)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok);
+            p
+        };
+        let a = mk("a.mp4", "red");
+        let b = mk("b.mp4", "blue");
+        let ia = core.lib.add(&crate::library::NewAsset { kind: "video".into(), title: "a".into(), path: a.clone(), ..Default::default() }).unwrap();
+        let ib = core.lib.add(&crate::library::NewAsset { kind: "video".into(), title: "b".into(), path: b, ..Default::default() }).unwrap();
+        let tools = core.toolbox();
+        // 一句 2–3 秒：前后各多 1 秒，剪出 1–4 秒，放在原素材旁边
+        let one = cut_lines(&core, &[LineCut { id: ia, start: 2.0, end: 3.0 }], |_| {}).await.unwrap();
+        assert_eq!(one.parent(), a.parent());
+        let d = crate::ffmpeg::probe(&tools, &one).await.unwrap().duration.unwrap_or(0.0);
+        assert!((d - 3.0).abs() < 0.3, "一句剪出来 {d} 秒");
+        // 两句拼成一段：3 + 3 秒，临时片段删掉
+        let two = cut_lines(&core, &[LineCut { id: ib, start: 5.0, end: 6.0 }, LineCut { id: ia, start: 2.0, end: 3.0 }], |_| {}).await.unwrap();
+        let d = crate::ffmpeg::probe(&tools, &two).await.unwrap().duration.unwrap_or(0.0);
+        assert!((d - 6.0).abs() < 0.5, "两句拼起来 {d} 秒");
+        assert!(std::fs::read_dir(&core.paths.work).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with("cut-lines-")));
+        // 结束早于开始、找不到的素材：报错
+        assert!(cut_lines(&core, &[LineCut { id: ia, start: 3.0, end: 2.0 }], |_| {}).await.is_err());
+        assert!(cut_lines(&core, &[LineCut { id: 999, start: 1.0, end: 2.0 }], |_| {}).await.is_err());
+    }
+
+    /// 旧素材回填逐句字幕：旁边的「名.语言.srt」读进来；找不到字幕文件的也记一笔，下次不再找
+    #[tokio::test]
+    async fn backfill_from_sidecar_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::config::Paths::portable(&dir.path().join("home"));
+        paths.ensure().unwrap();
+        let core = Core::open(crate::queue::Options { paths, sidecar_dir: None, restore: false }).await.unwrap();
+        let media = dir.path().join("clip.mp4");
+        std::fs::write(&media, b"x").unwrap();
+        std::fs::write(dir.path().join("clip.en.srt"), "1\n00:00:01,000 --> 00:00:02,500\nhello rabbit\n\n2\n00:00:05,000 --> 00:00:06,000\nbye\n").unwrap();
+        std::fs::write(dir.path().join("clip-other.zh.srt"), "1\n00:00:01,000 --> 00:00:02,000\n别的文件\n").unwrap();
+        // 重名时的第二份「名.en (2).srt」算 en、不再读一份；「名.1.5.en.srt」（别的视频）不认
+        std::fs::write(dir.path().join("clip.en (2).srt"), "1\n00:00:01,000 --> 00:00:02,000\nduplicate\n").unwrap();
+        std::fs::write(dir.path().join("clip.1.5.en.srt"), "1\n00:00:01,000 --> 00:00:02,000\nother episode\n").unwrap();
+        let id = core.lib.add(&crate::library::NewAsset { kind: "video".into(), title: "clip".into(), path: media.clone(), ..Default::default() }).unwrap();
+        core.lib.set_transcript(id, "hello rabbit bye").unwrap();
+        // 「名.srt」（没有语言那一段）也认，语言是空的
+        let plain = dir.path().join("plain.mp4");
+        std::fs::write(&plain, b"x").unwrap();
+        std::fs::write(dir.path().join("plain.srt"), "1\n00:00:03,000 --> 00:00:04,000\nplain line\n").unwrap();
+        let id3 = core.lib.add(&crate::library::NewAsset { kind: "video".into(), title: "plain".into(), path: plain, ..Default::default() }).unwrap();
+        core.lib.set_transcript(id3, "plain line").unwrap();
+        let lonely = dir.path().join("lonely.mp4");
+        std::fs::write(&lonely, b"x").unwrap();
+        let id2 = core.lib.add(&crate::library::NewAsset { kind: "video".into(), title: "lonely".into(), path: lonely, ..Default::default() }).unwrap();
+        core.lib.set_transcript(id2, "没有字幕文件").unwrap();
+        assert_eq!(backfill_cues(&core, 10).await, 2);
+        assert_eq!(core.lib.cues(id3, None).unwrap().1[0].text, "plain line");
+        let (lang, cues) = core.lib.cues(id, None).unwrap();
+        assert_eq!((lang.as_str(), cues.len(), cues[0].start, cues[0].end), ("en", 2, 1.0, 2.5));
+        assert_eq!(core.lib.search_cues("rabbit", 3, 10).unwrap().total, 1);
+        assert_eq!(core.lib.cue_langs(id).unwrap().len(), 1);
+        assert_eq!(core.lib.search_cues("duplicate", 3, 10).unwrap().total + core.lib.search_cues("episode", 3, 10).unwrap().total, 0);
+        // 别人的字幕文件（名字前缀不一样）不算；第二次什么都不做
+        assert_eq!(core.lib.cues(id2, None).unwrap().1.len(), 0);
+        assert_eq!(backfill_cues(&core, 10).await, 0);
+        assert!(core.lib.without_cues(10).unwrap().is_empty());
+    }
 
     /// 集成和收尾第 3 项：语音识别跑到一半取消，Python 和它起的子进程（faster-whisper 的工作进程）都要结束，转出来的音频也删掉
     #[tokio::test]

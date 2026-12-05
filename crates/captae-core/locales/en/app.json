@@ -61,7 +61,7 @@
   "yt-dlp 来自：{source}": "yt-dlp source: {source}",
   "直连§命令行 status 里没有用代理": "direct",
   "代理：{via}（{mode}）": "Proxy: {via} ({mode})",
-  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <url> [--json]\n  captae download <url> [--audio] [--format F] [--resolution 1080p] [--preset name] [--out dir] [--items 1,3|all] [--json]\n  captae download <url> --section 1:23-4:56 [--precise] [--json]   Download only part\n  captae download <url> --record-live [--max-minutes N] [--json]   Record a live stream: stops and saves after N minutes. Without --max-minutes, Ctrl-C stops and saves, a second Ctrl-C quits right away\n  captae download <url> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [keywords]\n  captae status\n\nExit codes: 0 success, 1 failed, 2 wrong usage, 3 choose items (playlist, multi-video post)",
+  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae cues search <词>\n  captae cues get <编号> [--lang 语言]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <url> [--json]\n  captae download <url> [--audio] [--format F] [--resolution 1080p] [--preset name] [--out dir] [--items 1,3|all] [--json]\n  captae download <url> --section 1:23-4:56 [--precise] [--json]   Download only part\n  captae download <url> --record-live [--max-minutes N] [--json]   Record a live stream: stops and saves after N minutes. Without --max-minutes, Ctrl-C stops and saves, a second Ctrl-C quits right away\n  captae download <url> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [keywords]\n  captae cues search <words>\n  captae cues get <id> [--lang code]\n  captae status\n\nExit codes: 0 success, 1 failed, 2 wrong usage, 3 choose items (playlist, multi-video post)",
   "不认识的命令「{cmd}」，运行 captae help 看用法": "Unknown command “{cmd}”. Run captae help to see how to use it",
   "没整理完就退出了，录到的原始数据留在：{path}，{n} 天后会自动删掉（想留着就先挪到别处）": {
     "one": "Exited before the recording was processed. The raw data is in {path} and will be deleted automatically after {n} day (move it somewhere else to keep it)",
@@ -196,5 +196,20 @@
   "--section 后面写要下的一段，比如 --section 1:23-4:56": "After --section, give the part to download, such as --section 1:23-4:56",
   "--section 后面写「开始-结束」，比如 --section 1:23-4:56 或 --section 90-120；结束不写就下到最后": "After --section, write \"start-end\", such as --section 1:23-4:56 or --section 90-120. Leave out the end to go to the end",
   "--precise 要和 --section 一起用（只下一段时精确剪切）": "--precise only works together with --section (a precise cut when downloading part of a video)",
-  "写登录存储超时": "Timed out saving sign-in data"
+  "写登录存储超时": "Timed out saving sign-in data",
+  "要写搜什么：captae cues search <词>": "Say what to search for: captae cues search <words>",
+  "还有 {n} 句": {
+    "one": "{n} more line",
+    "other": "{n} more lines"
+  },
+  "{n} 句，在 {m} 个素材里": "Lines: {n} · Items: {m}",
+  "要写素材编号：captae cues get <编号>": "Give an item ID: captae cues get <id>",
+  "这条素材还没有逐句字幕，先在素材库里生成字幕": "This item doesn't have timed subtitles yet. Generate subtitles for it in the library first",
+  "用法：captae cues search <词> 或 captae cues get <编号> [--lang 语言]": "Usage: captae cues search <words> or captae cues get <id> [--lang code]",
+  "拼成一段（{n} 句）": {
+    "one": "Join into one clip ({n} line)",
+    "other": "Join into one clip ({n} lines)"
+  },
+  "剪出这一句": "Cut out this line",
+  "文件已经不在了": "File is missing"
 }

@@ -132,20 +132,61 @@ export const CARD_W = 600;
 function textHTML(segs) {
   return segs.map(x => x.link ? `<span class="lk">${esc(x.s)}</span>` : esc(x.s)).join('');
 }
-function mediaHTML(media, imgs) {
+const MAX_MEDIA = 20;
+
+function gridRows(items) {
+  const n = items.length;
+  // 5..20 张：前 0/1/2 行用 2 列，其余全 3 列，最多 3 列且每行填满不留缺角
+  const twoRows = n % 3 === 2 ? 1 : n % 3 === 1 ? 2 : 0;
+  const rows = [];
+  let i = 0;
+  for (let k = 0; k < twoRows && i + 2 <= n; k++, i += 2) rows.push(items.slice(i, i + 2));
+  for (; i < n; i += 3) rows.push(items.slice(i, i + 3));
+  return rows;
+}
+
+function origRowsHTML(rows, one, W) {
+  const gap = 3;
+  const ratioOf = m => (m.w && m.h ? m.w / m.h : 1);
+  return `<div class="md ng orig">${rows.map(row => {
+    const avail = W - gap * (row.length - 1);
+    const ratios = row.map(ratioOf);
+    const sum = ratios.reduce((a, b) => a + b, 0);
+    const rawH = avail / sum;
+    const minCell = Math.min(...ratios) * rawH;
+    // 比例差异不大时按比例分列宽，行高严格匹配原图比例（不裁切也不留黑边）；
+    // 若混入极端细长图导致单格过窄（< 68px），退回等宽列 + object-fit: contain 保底完整显示
+    if (minCell >= 68) {
+      const hh = Math.max(48, Math.round(rawH));
+      const cols = ratios.map(r => `${r.toFixed(4)}fr`).join(' ');
+      return `<div class="mr" style="grid-template-columns:${cols}">${row.map(m => one(m, hh)).join('')}</div>`;
+    }
+    const hh = Math.min(360, Math.max(100, Math.round(Math.max(...ratios.map(r => (avail / row.length) / r)))));
+    return `<div class="mr" style="grid-template-columns:repeat(${row.length},1fr)">${row.map(m => one(m, hh)).join('')}</div>`;
+  }).join('')}</div>`;
+}
+
+function mediaHTML(media, imgs, orig = false, W = CARD_W - 56) {
   if (!media.length) return '';
+  const items = media.slice(0, MAX_MEDIA);
   const src = m => esc(imgs[m.url] || '');
-  const one = (m, hh, cls = '') => `<div class="mi ${cls}" style="height:${hh}px"><img src="${src(m)}" alt=""/>${m.kind === 'video' ? `<span class="pl">${svg(PLAY, 26)}</span>` : ''}</div>`;
-  const W = CARD_W - 56;
-  const n = Math.min(media.length, 4);
+  const one = (m, hh, cls = '') => `<div class="mi ${cls}"${hh > 0 ? ` style="height:${hh}px"` : ''}><img src="${src(m)}" alt=""/>${m.kind === 'video' ? `<span class="pl">${svg(PLAY, 26)}</span>` : ''}</div>`;
+  const n = items.length;
+  if (orig) {
+    if (n === 1) return `<div class="md n1 orig">${one(items[0], 0)}</div>`;
+    const rows = n <= 3 ? [items] : n === 4 ? [items.slice(0, 2), items.slice(2, 4)] : gridRows(items);
+    return origRowsHTML(rows, one, W);
+  }
   if (n === 1) {
-    const m = media[0];
+    const m = items[0];
     const ratio = m.w && m.h ? m.h / m.w : 0.5625;
     return `<div class="md n1">${one(m, Math.round(W * Math.min(Math.max(ratio, 0.4), 1.25)))}</div>`;
   }
-  if (n === 2) return `<div class="md n2">${media.slice(0, 2).map(m => one(m, 300)).join('')}</div>`;
-  if (n === 3) return `<div class="md n3">${one(media[0], 320, 'tall')}<div class="col">${one(media[1], 158)}${one(media[2], 158)}</div></div>`;
-  return `<div class="md n4">${media.slice(0, 4).map(m => one(m, 170)).join('')}</div>`;
+  if (n === 2) return `<div class="md n2">${items.map(m => one(m, 300)).join('')}</div>`;
+  if (n === 3) return `<div class="md n3">${one(items[0], 320, 'tall')}<div class="col">${one(items[1], 158)}${one(items[2], 158)}</div></div>`;
+  if (n === 4) return `<div class="md n4">${items.map(m => one(m, 170)).join('')}</div>`;
+  const h2 = Math.round(W * 0.31), h3 = Math.round(W * 0.28);
+  return `<div class="md ng">${gridRows(items).map(row => `<div class="mr" style="grid-template-columns:repeat(${row.length},1fr)">${row.map(m => one(m, row.length === 2 ? h2 : h3)).join('')}</div>`).join('')}</div>`;
 }
 function headHTML(p, imgs, small) {
   const av = `<img class="av${p.square ? ' sq' : ''}" src="${esc(imgs[p.avatar] || '')}" alt=""/>`;
@@ -156,12 +197,14 @@ function headHTML(p, imgs, small) {
 /** 样式都挂在 .xc-root 下面：卡片先放进网页部件的 Shadow DOM 里排版、量尺寸，不加前缀会套到部件自己的 .nm、.st 上 */
 const scope = css => css.replace(/(^|})\s*([^{}]+)\{/g, (m, b, sel) => b + '\n' + sel.split(',').map(x => x.trim()).map(x => x.startsWith('.xc-root') ? x : '.xc-root ' + x).join(',') + '{');
 
-/** 卡片的 HTML（外层是背景，里面是卡片）。opts: {theme: 'light'|'dark', bg: true|false, stats: true|false, lang, text}
+/** 卡片的 HTML（外层是背景，里面是卡片）。opts: {theme: 'light'|'dark', bg: true|false, stats: true|false, lang, text, orig}
  *  text：'orig' 只写原文（默认），'trans' 只写译文，'both' 原文在上、译文在下。译文在 p.trans（{segs, label}，label 是 X 网页上的「翻译自 英语」），
- *  没有 p.trans 时都只写原文。译文上面一行小字写 label，和 X 网页上一样 */
+ *  没有 p.trans 时都只写原文。译文上面一行小字写 label，和 X 网页上一样
+ *  orig：true 按原始比例完整显示（不裁切），false 默认填满宫格 */
 export function cardHTML(p, imgs, opts = {}) {
   const th = THEMES[opts.theme] || THEMES.light;
   const lang = opts.lang || 'en';
+  const orig = !!opts.orig;
   const d = p.created ? new Date(p.created) : null;
   let when = '';
   if (d && !isNaN(d)) {
@@ -174,7 +217,7 @@ export function cardHTML(p, imgs, opts = {}) {
   const stat = (ico, n) => n ? `<span class="st">${svg(ico, 18)}${esc(nf.format(n))}</span>` : '';
   const stats = opts.stats !== false ? stat(HEART, p.likes) + stat(BUBBLE, p.replies) : '';
   const q = p.quote;
-  const quote = q ? `<div class="qt">${headHTML(q, imgs, true)}${q.segs.length ? `<div class="tx sm">${textHTML(q.segs)}</div>` : ''}${q.media.length ? mediaHTML(q.media.slice(0, 1), imgs).replace('class="md', 'class="md qm') : ''}</div>` : '';
+  const quote = q ? `<div class="qt">${headHTML(q, imgs, true)}${q.segs.length ? `<div class="tx sm">${textHTML(q.segs)}</div>` : ''}${q.media.length ? mediaHTML(q.media.slice(0, 1), imgs, orig, CARD_W - 90).replace('class="md', 'class="md qm') : ''}</div>` : '';
   const tr = p.trans && p.trans.segs.length ? p.trans : null;
   const mode = tr ? opts.text || 'orig' : 'orig';
   const tlabel = tr && tr.label ? `<div class="tl">${svg(TRANSLATE, 15)}<span>${esc(tr.label)}</span></div>` : '';
@@ -214,9 +257,13 @@ export function cardHTML(p, imgs, opts = {}) {
 .md{margin-top:16px;display:grid;gap:3px;border-radius:18px;overflow:hidden;border:1px solid ${th.line}}
 .md.n2,.md.n4{grid-template-columns:1fr 1fr}
 .md.n3{grid-template-columns:1fr 1fr}
+.md.ng{display:flex;flex-direction:column;gap:3px}
+.md .mr{display:grid;gap:3px}
 .md .col{display:grid;gap:3px}
 .mi{position:relative;overflow:hidden;background:${th.well}}
 .mi img{display:block;width:100%;height:100%;object-fit:cover}
+.md.orig .mi img{object-fit:contain}
+.md.n1.orig .mi img{height:auto}
 .pl{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(15,20,25,.62);display:flex;align-items:center;justify-content:center;padding-left:3px}
 .qt{margin-top:16px;padding:14px 16px;border:1px solid ${th.line};border-radius:18px}
 .qt .md{margin-top:10px;border-radius:12px}
@@ -228,20 +275,22 @@ export function cardHTML(p, imgs, opts = {}) {
 .ft{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid ${th.line};font-size:14.5px;color:${th.ink2};white-space:nowrap}
 .sts{display:flex;gap:18px}
 .st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}`;
-  return `<div class="xc-root"><style>${scope(css)}</style><div class="xc-card">${headHTML(p, imgs)}${body}${mediaHTML(p.media, imgs)}${link}${quote}<div class="ft"><span>${esc(when)}</span><span class="sts">${stats}</span></div></div></div>`;
+  return `<div class="xc-root"><style>${scope(css)}</style><div class="xc-card">${headHTML(p, imgs)}${body}${mediaHTML(p.media, imgs, orig)}${link}${quote}<div class="ft"><span>${esc(when)}</span><span class="sts">${stats}</span></div></div></div>`;
 }
 
 /** 量好尺寸的卡片元素（已经在页面里、排好版）→ PNG。scale 3：600 宽的卡片出 1800 宽 */
 export async function rasterize(el, scale = 3) {
   const w = Math.ceil(el.offsetWidth), hh = Math.ceil(el.offsetHeight);
+  const s = hh * scale > 16000 ? Math.max(1, 16000 / hh) : scale;
+  const cw = Math.round(w * s), ch = Math.round(hh * s);
   const xhtml = new XMLSerializer().serializeToString(el);
-  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${hh * scale}" viewBox="0 0 ${w} ${hh}"><foreignObject x="0" y="0" width="${w}" height="${hh}">${xhtml}</foreignObject></svg>`;
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="0 0 ${w} ${hh}"><foreignObject x="0" y="0" width="${w}" height="${hh}">${xhtml}</foreignObject></svg>`;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
   await img.decode();
   const c = document.createElement('canvas');
-  c.width = w * scale;
-  c.height = hh * scale;
+  c.width = cw;
+  c.height = ch;
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   if (!blob) throw new Error('canvas');

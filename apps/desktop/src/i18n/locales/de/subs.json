@@ -1,0 +1,49 @@
+{
+  "Captae 开着时每{n}小时查一次；关着时不查，打开后补查": {
+    "one": "Captae prüft alle {n} Std., solange es geöffnet ist. Ist es geschlossen, prüft es beim nächsten Öffnen",
+    "other": "Captae prüft alle {n} Std., solange es geöffnet ist. Ist es geschlossen, prüft es beim nächsten Öffnen"
+  },
+  "YouTube、哔哩哔哩的频道和播放列表，播客的 RSS 都可以。Captae 开着时每 6 小时查一次": "Kanäle und Playlists von YouTube und Bilibili sowie Podcast-RSS-Feeds funktionieren. Captae prüft alle 6 Stunden, solange es geöffnet ist",
+  "{n}个 · {when}查过": {
+    "one": "{n} · {when} geprüft",
+    "other": "{n} · {when} geprüft"
+  },
+  "今天": "Heute",
+  "昨天": "Gestern",
+  "更早": "Früher",
+  "从「新的」里拿掉": "Entfernt es aus „Neu“",
+  "取消订阅": "Abo beenden",
+  "取消订阅了": "Abo beendet",
+  "只提醒": "Nur benachrichtigen",
+  "只看它的": "Nur diesen zeigen",
+  "已加进下载": "Zu Downloads hinzugefügt",
+  "打开网页": "Seite öffnen",
+  "播客": "Podcast",
+  "改回新的": "Wieder als neu markieren",
+  "新出的": "Neu",
+  "新的": "Neu",
+  "新的 · {n}": "Neu · {n}",
+  "有新的时": "Wenn es Neues gibt",
+  "有新视频时这里会列出来，侧栏「订阅」旁边也会写几个": "Neue Videos erscheinen hier, und ihre Anzahl steht in der Seitenleiste neben „Abos“",
+  "查不了": "Prüfen nicht möglich",
+  "没有新的": "Nichts Neues",
+  "现在已经有的算看过，以后出的才提醒你": "Was es schon gibt, gilt als gesehen. Du erfährst nur, was ab jetzt erscheint",
+  "现在查一遍": "Jetzt prüfen",
+  "看全部": "Alle zeigen",
+  "看哪些": "Anzeigen",
+  "自动下载": "Automatisch herunterladen",
+  "自动下载 · {fmt}": "Automatisch herunterladen · {fmt}",
+  "订阅一个频道": "Kanal abonnieren",
+  "订阅一个频道…": "Kanal abonnieren…",
+  "订阅的频道": "Abos",
+  "订阅频道，有新视频时告诉你": "Abonniere Kanäle, dann erfährst du von neuen Videos",
+  "这一条的更多操作": "Weitere Aktionen für diesen Eintrag",
+  "频道、播放列表或播客 RSS 的链接": "Link zu einem Kanal, einer Playlist oder einem Podcast-RSS-Feed",
+  "没下成": "Nicht heruntergeladen",
+  "不要了§订阅里不想下的那一条": "Kein Interesse",
+  "{n}个订阅没查成": {
+    "one": "{n} Abo konnte nicht geprüft werden",
+    "other": "{n} Abos konnten nicht geprüft werden"
+  },
+  "订阅§订阅页「订阅一个频道…」弹层里的提交按钮，动词": "Abonnieren"
+}

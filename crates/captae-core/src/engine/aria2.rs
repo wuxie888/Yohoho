@@ -189,12 +189,16 @@ pub fn probe_info(h: &Head) -> MediaInfo {
     }
 }
 
-pub async fn download(ctx: &Ctx, url: &str, out_dir: &Path, name: &str) -> Result<Output> {
+/// `own`：保存位置里的这个文件是不是这个任务自己上次下到一半的（暂停、重开 Captae 以后接着下）。
+pub async fn download(ctx: &Ctx, url: &str, out_dir: &Path, name: &str, own: bool) -> Result<Output> {
     let req = ctx.h.snapshot().req;
     let threads = req.threads.unwrap_or(ctx.settings.threads);
     let target: PathBuf = out_dir.join(name);
-    // 已经下完的同名文件：aria2 不覆盖，这里换个名字
-    let target = if target.exists() && !out_dir.join(format!("{name}.aria2")).exists() { crate::util::unique_path(target) } else { target };
+    // 已经有同名的文件：只有这个任务自己上次下到一半的（旁边还有 .aria2 标记）才接着写，别的一律换个名字——
+    // 下完的不覆盖；别的任务正在写的不去碰（原来只看有没有 .aria2，同名的第二个任务会接着写第一个的半截文件，
+    // 两个 aria2c 写同一个文件，先完的那个入库以后另一个还在改它。0.5.0 发版前 Devin Linux N2 碰上，0.2.0 起就这样）
+    let resume = own && target.exists() && out_dir.join(format!("{name}.aria2")).exists();
+    let target = if target.exists() && !resume { crate::util::unique_path(target) } else { target };
     let final_name = target.file_name().unwrap().to_string_lossy().to_string();
     // 任务上记的是实际写的文件（换过名字时不是同名的旧文件），取消、失败时删的才是这个任务自己的。
     // 马上存进 queue.json：下载中退出、重新打开以后，继续时接着下、取消时知道删哪个

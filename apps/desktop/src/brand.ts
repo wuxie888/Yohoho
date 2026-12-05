@@ -9,7 +9,7 @@ const CLAY = import.meta.glob("./assets/brand/clay/*.png", { eager: true, import
 const MASCOT = import.meta.glob("./assets/brand/mascot/*.png", { eager: true, import: "default" }) as Record<string, string>;
 
 /** 彩色软陶图标：只用在代表「东西」的位置（侧栏导航、预设、文件类型），按钮里的操作符号照旧用单色图标 */
-export type ClayName = "download" | "library" | "agent" | "extension" | "preset" | "video" | "audio" | "image" | "web";
+export type ClayName = "download" | "library" | "subs" | "agent" | "extension" | "preset" | "video" | "audio" | "image" | "web";
 export const clay = (k: ClayName) => CLAY[`./assets/brand/clay/${k}.png`];
 
 /** 穿草帽船长行头的奶蛙：laugh 第一次打开、glance 失败、rider 进度条、sleep 空列表、box 素材库空 */

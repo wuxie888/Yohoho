@@ -16,11 +16,13 @@ import { bare, dayLabel, etaText, home, whenLabel } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { blockedText, checkUpdate, downloadUpdate, openRelease, requestRestart } from "@/lib/appUpdate";
 import { effectiveLang, getSystemLang, loadDeps, onEvent, setSettings, useApp } from "@/lib/store";
-import type { EngineReport, EngineStatus, LoginSite, ProxyStatus, Settings } from "@/lib/types";
+import { notesOf, upcomingNotes } from "@/lib/releaseNotes";
+import type { AppUpdateStatus, EngineReport, EngineStatus, LoginSite, ProxyStatus, Settings } from "@/lib/types";
 import { installWhisper, modelInfo, useWhisper, WHISPER_MODELS } from "@/lib/whisper";
 import { Collapse, Icon, ProgressBar, SiteIcon } from "@/parts";
 import { restartOnboarding } from "@/dialogs/Onboarding";
 import { Phones } from "@/dialogs/SettingsPhones";
+import { NoteList } from "@/shell/AppUpdate";
 import { openSiteLogin, takeSettingsAt } from "@/shell/actions";
 import "./settings-login.css";
 
@@ -98,6 +100,15 @@ function Body({ s, open }: { s: Settings; open: boolean }) {
           />
         </Row>
         <SaveDir s={s} />
+        <div className="cp-set-sw">
+          <Switch
+            placement="end"
+            label={t("用显卡加速转换")}
+            description={t("转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码")}
+            checked={s.hwEncode ?? true}
+            onChange={(e) => setSettings({ hwEncode: e.target.checked })}
+          />
+        </div>
       </div>
 
       <LoginSites s={s} open={open} />
@@ -456,6 +467,24 @@ function Proxy({ s, open }: { s: Settings; open: boolean }) {
 
 /* ---------------- 关于 Captae：版本和 Captae 自己的更新（lib/appUpdate.ts，后端 src-tauri/src/app_update.rs） ---------------- */
 
+/** 「关于 Captae」下面的说明：有新版（能下、下载中、下好了）时看新版本有什么，平时看这一版有什么。点了才展开（Collapse，低频，MOTION.md 1.2） */
+function AboutNotes({ st }: { st: AppUpdateStatus }) {
+  const [open, setOpen] = useState(false);
+  const next = !!st.latest && (st.state === "available" || st.state === "downloading" || st.state === "ready");
+  const items = next ? upcomingNotes(st.notes) : notesOf(st.current);
+  if (!items.length) return null;
+  return (
+    <div className="cp-set-notes">
+      <button className="cp-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? t("收起说明") : next ? t("{version} 有什么新内容", { version: st.latest ?? "" }) : t("这一版有什么新内容")}
+      </button>
+      <Collapse open={open}>
+        <NoteList items={items} />
+      </Collapse>
+    </div>
+  );
+}
+
 function AboutCaptae({ s }: { s: Settings }) {
   const st = useApp((x) => x.appUpdate);
   // 后端没有这个命令（演示数据没开、老版本）时整组不显示
@@ -515,6 +544,7 @@ function AboutCaptae({ s }: { s: Settings }) {
           </div>
           {action ?? <span />}
         </div>
+        <AboutNotes st={st} />
         {st.blocked !== "unsupported" && st.blocked !== "test" && (
           <div className="cp-set-sw">
             <Switch

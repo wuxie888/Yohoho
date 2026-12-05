@@ -7,6 +7,7 @@
 
 pub mod aria2;
 pub mod direct;
+pub mod gallery;
 pub mod hls;
 pub mod remux;
 pub mod ytdlp;

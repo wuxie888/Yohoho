@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { errText, invoke, openUrl } from "./bridge";
 import { notify } from "./notify";
+import { upcomingNotes } from "./releaseNotes";
 import { getState, isActive, setState } from "./store";
 import type { AppUpdateStatus, Job } from "./types";
 
@@ -125,10 +126,10 @@ export function setRestartAsk(v: boolean) {
   subs.forEach((f) => f());
 }
 
-/** 点「重新打开」：有会被打断的任务先问一句，没有就直接装 */
+/** 点「重新打开」：新版本有说明（先看看有什么再装）、有会被打断的任务时先弹窗，都没有就直接装 */
 export function requestRestart() {
   const { downloads, recordings } = interrupted();
-  if (downloads || recordings) setRestartAsk(true);
+  if (downloads || recordings || upcomingNotes(getState().appUpdate?.notes).length) setRestartAsk(true);
   else void restartNow();
 }
 
@@ -142,7 +143,7 @@ export async function restartNow(): Promise<void> {
   }
 }
 
-/** 更新后第一次打开：提示一次「已更新到 x.y.z」 */
+/** 更新后第一次打开：应用里没有这一版的说明时（不该发生）退回提示条「已更新到 x.y.z」；有说明时弹「已更新到 x.y.z」（shell/AppUpdate.tsx 的 WhatsNew） */
 let announced = false;
 export function announceUpdated(st: AppUpdateStatus | null) {
   if (announced || !st?.updatedFrom) return;

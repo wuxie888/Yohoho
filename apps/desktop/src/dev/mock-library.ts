@@ -658,7 +658,75 @@ function startDemoTask(ctx: MockCtx) {
 
 /* ---------------- 命令 ---------------- */
 
+/* ---------------- 逐句字幕（第 2 批「搜台词」的演示数据，句子是演示用的） ---------------- */
+
+/** 素材 id → 逐句字幕 [开始秒, 结束秒, 文字] */
+const LINES: Record<number, [number, number, string][]> = {
+  128: [
+    [12, 16, "清晨的草地上，露水还没有干。"],
+    [83, 88, "大兔子从树洞里钻出来，伸了一个很长的懒腰。"],
+    [131, 136, "一只蝴蝶落在他的鼻尖上，他屏住呼吸不敢动。"],
+    [185, 190, "三只捣蛋鬼躲在石头后面，拿松果瞄准了蝴蝶。"],
+    [305, 310, "兔子看着被打落的蝴蝶，终于生气了。"],
+    [402, 407, "他削好一根树枝，做成了一把弓。"],
+    [512, 517, "陷阱一个接一个，捣蛋鬼们被吊在了树上。"],
+    [601, 606, "最后，兔子又躺回草地上，蝴蝶飞了回来。"],
+  ],
+  117: [
+    [8, 12, "一只兔子，三个捣蛋鬼，和一只蝴蝶。"],
+    [24, 28, "这个夏天，兔子决定不再忍了。"],
+  ],
+  124: [
+    [40, 45, "我在找一条龙，小小的，翅膀上有一道伤。"],
+    [212, 217, "她背着刀穿过雪山，一路打听那条龙的下落。"],
+    [488, 493, "老人说，龙往北边的山谷飞去了。"],
+    [760, 766, "洞穴深处传来熟悉的叫声。"],
+  ],
+  122: [
+    [55, 60, "阿姆斯特丹的老教堂，现在是我们的实验室。"],
+    [301, 306, "如果机器人赢了，这座城市就没有明天。"],
+    [655, 660, "我们只有一次机会，把那段记忆找回来。"],
+  ],
+  113: [
+    [95, 101, "开放电影的素材全都公开，谁都可以拿去重新剪。"],
+    [420, 426, "兔子那一部是 Blender 基金会的第二部开放电影。"],
+  ],
+};
+
+/** 搜台词（真后端：library.rs 的 search_cues，FTS5 trigram，少于 3 个字退回 LIKE）：按素材分组，每组按时间排 */
+function searchCues(ctx: MockCtx, q: string, limitPer = 3) {
+  const text = q.trim().toLowerCase();
+  if (!text) return { total: 0, assets: 0, groups: [] };
+  const groups: { asset: Asset; lines: { start: number; end: number; text: string }[]; more: number }[] = [];
+  let total = 0;
+  for (const [id, L] of Object.entries(LINES)) {
+    const a = lib(ctx).get(Number(id));
+    if (!a) continue;
+    const hit = L.filter(([, , x]) => x.toLowerCase().includes(text)).map(([start, end, x]) => ({ start, end, text: x }));
+    if (!hit.length) continue;
+    total += hit.length;
+    groups.push({ asset: copy(a), lines: hit.slice(0, limitPer), more: Math.max(0, hit.length - limitPer) });
+  }
+  groups.sort((x, y) => y.asset.created_at - x.asset.created_at);
+  return { total, assets: groups.length, groups };
+}
+
 export const libraryHandlers: Record<string, MockHandler> = {
+  library_cues_search: ({ q, per }, ctx) => searchCues(ctx, String(q ?? ""), Number(per ?? 3)),
+  library_cues: ({ id }) => ({ lang: "zh", langs: LINES[Number(id)] ? ["zh"] : [], cues: (LINES[Number(id)] ?? []).map(([start, end, text]) => ({ start, end, text })) }),
+  task_cut_lines: async ({ lines }, ctx) => {
+    // 剪出这一句 / 几句拼成一段：演示里只走一遍进度
+    const id = ++taskSeq;
+    const n = (lines as unknown[]).length;
+    const title = n > 1 ? `拼成一段 · ${n} 句` : "剪出这一句";
+    for (const pct of [20, 60, 100]) {
+      const tk = { id, kind: "trim", title, pct, st: pct < 100 ? "run" : "ok" } as const;
+      ctx.state.tasks.set(id, tk as never);
+      ctx.emit({ type: "task", task: tk as never });
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return { id, assetId: 128 };
+  },
   // 取消后台任务（task_cmds.rs task_cancel）：跑着的下一步停下；停住的演示任务（&ltask、&still 时的试运行）直接算取消。已经结束的回 false
   task_cancel: ({ id }, ctx) => {
     if (live.has(id)) {

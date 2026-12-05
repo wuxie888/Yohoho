@@ -391,5 +391,8 @@
     "one": "This post has {n} video, and Captae couldn't tell which one is on the page, so nothing was sent to AI. Choose what to download in Captae, then send it to AI from your Library once it's downloaded.",
     "other": "This post has {n} videos, and Captae couldn't tell which one is on the page, so nothing was sent to AI. Choose what to download in Captae, then send it to AI from your Library once it's downloaded."
   },
-  "视频还在切换，等它开始播放再点下载。": "The video is still changing. Wait until it starts playing, then download."
+  "视频还在切换，等它开始播放再点下载。": "The video is still changing. Wait until it starts playing, then download.",
+  "图片比例": "Image aspect",
+  "填满": "Fill",
+  "原比例": "Original"
 }

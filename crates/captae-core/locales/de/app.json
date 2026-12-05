@@ -61,7 +61,7 @@
   "yt-dlp 来自：{source}": "yt-dlp-Quelle: {source}",
   "直连§命令行 status 里没有用代理": "Direktverbindung",
   "代理：{via}（{mode}）": "Proxy: {via} ({mode})",
-  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <url> [--json]\n  captae download <url> [--audio] [--format F] [--resolution 1080p] [--preset name] [--out dir] [--items 1,3|all] [--json]\n  captae download <url> --section 1:23-4:56 [--precise] [--json]   Nur einen Abschnitt herunterladen\n  captae download <url> --record-live [--max-minutes N] [--json]   Livestream aufnehmen: stoppt und speichert nach N Minuten. Ohne --max-minutes stoppt und speichert Ctrl-C, ein zweites Ctrl-C beendet sofort\n  captae download <url> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [keywords]\n  captae status\n\nExit-Codes: 0 Erfolg, 1 fehlgeschlagen, 2 falsche Verwendung, 3 Einträge auswählen (Playlist, Beitrag mit mehreren Videos)",
+  "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae cues search <词>\n  captae cues get <编号> [--lang 语言]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）": "Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <url> [--json]\n  captae download <url> [--audio] [--format F] [--resolution 1080p] [--preset name] [--out dir] [--items 1,3|all] [--json]\n  captae download <url> --section 1:23-4:56 [--precise] [--json]   Nur einen Abschnitt herunterladen\n  captae download <url> --record-live [--max-minutes N] [--json]   Livestream aufnehmen: stoppt und speichert nach N Minuten. Ohne --max-minutes stoppt und speichert Ctrl-C, ein zweites Ctrl-C beendet sofort\n  captae download <url> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [keywords]\n  captae cues search <Wörter>\n  captae cues get <ID> [--lang Code]\n  captae status\n\nExit-Codes: 0 Erfolg, 1 fehlgeschlagen, 2 falsche Verwendung, 3 Einträge auswählen (Playlist, Beitrag mit mehreren Videos)",
   "不认识的命令「{cmd}」，运行 captae help 看用法": "Unbekannter Befehl „{cmd}“. Führe captae help aus, um die Verwendung zu sehen",
   "没整理完就退出了，录到的原始数据留在：{path}，{n} 天后会自动删掉（想留着就先挪到别处）": {
     "one": "Beendet, bevor die Aufnahme aufbereitet war. Die Rohdaten liegen in {path} und werden nach {n} Tag automatisch gelöscht (verschiebe sie an einen anderen Ort, um sie zu behalten)",
@@ -196,5 +196,20 @@
   "--section 后面写要下的一段，比如 --section 1:23-4:56": "Gib nach --section den Abschnitt an, z. B. --section 1:23-4:56",
   "--section 后面写「开始-结束」，比如 --section 1:23-4:56 或 --section 90-120；结束不写就下到最后": "Schreibe nach --section „Anfang-Ende“, z. B. --section 1:23-4:56 oder --section 90-120; ohne Ende wird bis zum Schluss heruntergeladen",
   "--precise 要和 --section 一起用（只下一段时精确剪切）": "--precise geht nur zusammen mit --section (exakter Schnitt beim Herunterladen eines Abschnitts)",
-  "写登录存储超时": "Zeitüberschreitung beim Speichern der Anmeldedaten"
+  "写登录存储超时": "Zeitüberschreitung beim Speichern der Anmeldedaten",
+  "要写搜什么：captae cues search <词>": "Gib an, wonach gesucht werden soll: captae cues search <Wörter>",
+  "还有 {n} 句": {
+    "one": "Noch {n} Zeile",
+    "other": "Noch {n} Zeilen"
+  },
+  "{n} 句，在 {m} 个素材里": "Zeilen: {n} · Einträge: {m}",
+  "要写素材编号：captae cues get <编号>": "Gib eine Eintrags-ID an: captae cues get <ID>",
+  "这条素材还没有逐句字幕，先在素材库里生成字幕": "Dieser Eintrag hat noch keine zeitlich zugeordneten Untertitel. Erstelle zuerst in der Mediathek Untertitel dafür",
+  "用法：captae cues search <词> 或 captae cues get <编号> [--lang 语言]": "Verwendung: captae cues search <Wörter> oder captae cues get <ID> [--lang Code]",
+  "拼成一段（{n} 句）": {
+    "one": "Zu einem Clip zusammenfügen ({n} Zeile)",
+    "other": "Zu einem Clip zusammenfügen ({n} Zeilen)"
+  },
+  "剪出这一句": "Diese Zeile ausschneiden",
+  "文件已经不在了": "Datei fehlt"
 }

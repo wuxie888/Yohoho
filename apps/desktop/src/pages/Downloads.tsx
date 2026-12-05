@@ -16,6 +16,9 @@ import {
   Settings02Icon,
   AlertCircleIcon,
   Cancel01Icon,
+  Shield01Icon,
+  SquareLock02Icon,
+  Video02Icon,
 } from "@hugeicons/core-free-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -28,12 +31,12 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tooltip } from "@/components/ui/tooltip";
 import { decimal, N_, t, tAny } from "@/i18n";
 import { errText, invoke } from "@/lib/bridge";
-import { detect, normalizeUrl } from "@/lib/detect";
+import { detect, pickLinks } from "@/lib/detect";
 import { bare, mb } from "@/lib/format";
 import { useMinute, useWideEnough } from "@/lib/hooks";
 import { notify } from "@/lib/notify";
 import { getPref, setPref } from "@/lib/prefs";
-import { clearParams, useRoute } from "@/lib/route";
+import { clearParams, go, useRoute } from "@/lib/route";
 import { addJob, getState, isActive, jobAction, onEvent, setSettings, useApp } from "@/lib/store";
 import type { Job, Section } from "@/lib/types";
 import { CaptaeLogo, Icon, IconSwap, SiteIcon } from "@/parts";
@@ -64,7 +67,17 @@ export function Downloads() {
 
   const [tab, setTab] = useState<Tab>("run");
   const [sel, setSel] = useState<number | null>(null);
-  const [url, setUrl] = useState("");
+  const [url, setUrlState] = useState("");
+  // 输入框里的链接是从分享的文字里取出来的（换掉以后说一句）；用户自己再改就不说了
+  const [fromShare, setFromShare] = useState(false);
+  const setUrl = useCallback((v: string, share = false) => {
+    setUrlState(v);
+    setFromShare(share);
+  }, []);
+  // 这个链接素材库里已经有了：输入框下面说「素材库里已有 · 打开」（只查库、不联网，停 300ms 再查）
+  const [known, setKnown] = useState<{ id: number; title: string } | null>(null);
+  const urlRef = useRef(url);
+  urlRef.current = url;
   const [fmt, setFmtState] = useState<FmtChoice>(() => {
     const f = getPref<string>("fmt", "best");
     return f in FMT ? (f as FmtChoice) : "best";
@@ -74,6 +87,8 @@ export function Downloads() {
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<Job | null>(null);
+  // 微信视频号第一次：先看说明（raw：要下的那段文字，fromClip：剪贴板提示卡上点的）
+  const [chAsk, setChAsk] = useState<{ raw: string; fromClip: boolean } | null>(null);
   /** 窄窗口：详情浮卡开着 */
   const [sheet, setSheet] = useState(false);
 
@@ -146,22 +161,95 @@ export function Downloads() {
     setPref("fmt", f);
   };
 
-  /** 把剪贴板里的链接填进输入框（插件、命令行要求「粘贴」时也走这里） */
+  /** 一段文字（粘贴的、剪贴板里的）→ 输入框：里面的链接取出来，几条用空格隔开；输入框里已经有链接时接在后面（去掉重复的）。
+   *  一条链接都没有返回 false */
+  const takeText = useCallback(
+    (text: string) => {
+      const v = text.trim();
+      const L = pickLinks(v);
+      if (!L.length) return false;
+      const had = pickLinks(urlRef.current.replace(AT, "").trim());
+      const all = [...had, ...L.filter((x) => !had.includes(x))];
+      setUrl(all.join(" "), all.length === 1 && all[0] !== v);
+      return true;
+    },
+    [setUrl],
+  );
+
+  /** 把剪贴板里的链接填进输入框（插件、命令行要求「粘贴」时也走这里）。分享出来的一段文字也认，只取里面的链接 */
   const pasteClipboard = useCallback(() => {
     invoke<string>("read_clipboard")
       .then((text) => {
         const v = (text ?? "").trim();
-        if (normalizeUrl(v)) setUrl(v);
-        else if (v) notify(t("剪贴板里不是链接"), bare(v).slice(0, 48));
+        if (!takeText(v) && v) notify(t("剪贴板里没有链接"), bare(v).slice(0, 48));
       })
       .catch(() => undefined)
       .finally(() => requestAnimationFrame(() => inputRef.current?.focus()));
   }, []);
 
-  /** 加任务。fromClip：剪贴板提示卡上点的「下载」，不动输入框里的内容 */
-  const submit = async (raw: string, fromClip = false) => {
-    const d = detect(raw.replace(AT, "").trim());
+  /** 输入框里有几条链接：一条一条加，暂不支持、认不出的跳过；只下一段只给一条链接用 */
+  const submitMany = async (links: string[]) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    let n = 0;
+    let skipped = 0;
+    let first: Job | null = null;
+    let err: unknown = null;
+    try {
+      for (const l of links) {
+        const d = detect(l);
+        if (!d || d.unsupported) {
+          skipped++;
+          continue;
+        }
+        try {
+          const j = await addJob({ url: d.url, ...FMT[fmt].req, preset: preset || null, section: null, origin: "ui" });
+          n++;
+          first ??= j;
+        } catch (e) {
+          err ??= e;
+        }
+      }
+      // 一个都没加上：输入框里的留着，说原因
+      if (!n) {
+        notify(t("没有开始下载"), err ? errText(err) : t("{n}个链接认不出或者暂不支持，跳过了", { n: skipped }));
+        return;
+      }
+      setUrl("");
+      setPreset("");
+      setSection(null);
+      setTab("run");
+      if (first) setSel(first.id);
+      const failed = links.length - n - skipped;
+      notify(
+        t("加了{n}个下载", { n }),
+        failed ? t("{n}个没加上：{reason}", { n: failed, reason: errText(err) }) : skipped ? t("{n}个链接认不出或者暂不支持，跳过了", { n: skipped }) : undefined,
+      );
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  /** 加任务。fromClip：剪贴板提示卡上点的「下载」，不动输入框里的内容。acked：刚看过视频号的说明 */
+  const submit = async (raw: string, fromClip = false, acked = false) => {
+    const many = fromClip ? [] : pickLinks(raw.replace(AT, "").trim());
+    // 视频号第一次：先看说明，点「我知道了，继续」才下（记在设置里，以后不再问）。一次粘了几条、里面有视频号的也一样
+    const ask = !acked && !getState().settings?.channelsAck;
+    if (many.length > 1) {
+      if (ask && !busyRef.current && many.some((l) => detect(l)?.channels)) {
+        setChAsk({ raw, fromClip });
+        return;
+      }
+      return submitMany(many);
+    }
+    const d = detect(many[0] ?? raw.replace(AT, "").trim());
     if (!d || d.unsupported || busyRef.current) return;
+    if (d.channels && ask) {
+      setChAsk({ raw, fromClip });
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     try {
@@ -185,6 +273,24 @@ export function Downloads() {
       setBusy(false);
     }
   };
+
+  // 输入框里是一条链接时查素材库里有没有（library_find_url，规则和插件的「下载过了」一样：不算录直播、只下一段、存的网页）
+  useEffect(() => {
+    setKnown(null);
+    const L = pickLinks(url.replace(AT, "").trim());
+    const d = L.length === 1 ? detect(L[0]) : null;
+    if (!d || d.unsupported) return;
+    let gone = false;
+    const tm = setTimeout(() => {
+      invoke<{ id: number; title: string } | null>("library_find_url", { url: d.url })
+        .then((a) => !gone && setKnown(a ?? null))
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      gone = true;
+      clearTimeout(tm);
+    };
+  }, [url]);
 
   // 复制了视频链接、1 分钟内回到 Captae：在输入框上方提示（别的页面由窗口骨架弹提示条；什么时候问由后端定，见 clip_ask.rs）
   useEffect(() => onEvent("clipboard", (ev) => setClip(ev.url)), []);
@@ -235,7 +341,7 @@ export function Downloads() {
   const composer = (
     <Composer
       value={url}
-      onChange={setUrl}
+      onChange={(v) => setUrl(v)}
       fmt={fmt}
       onFmt={setFmt}
       preset={preset}
@@ -245,6 +351,10 @@ export function Downloads() {
       busy={busy}
       onSubmit={() => submit(url)}
       onPaste={pasteClipboard}
+      onPasteText={takeText}
+      fromShare={fromShare}
+      known={known}
+      onOpenKnown={(id) => go("library", { asset: id })}
       inputRef={inputRef}
       autoFocus={mode === "empty"}
     />
@@ -277,7 +387,46 @@ export function Downloads() {
   const cj = lastCancel.current;
   // 录直播：取消 = 不要了，录到的删掉；想留下就「停止并保存」
   const cjRec = !!cj && recBusy(cj);
+  // 取消确认和视频号的说明：两个弹窗跟着页面一起放（空页面、列表都放）
   const cancelDialog = (
+    <>
+    <AlertDialog
+      className="cp cp-chask"
+      open={!!chAsk}
+      onOpenChange={(o) => !o && setChAsk(null)}
+      title={t("下载微信视频号之前")}
+      confirmLabel={t("我知道了，继续")}
+      cancelLabel={t("先不下")}
+      onConfirm={() => {
+        const x = chAsk;
+        setChAsk(null);
+        void setSettings({ channelsAck: true }).then(() => x && submit(x.raw, x.fromClip, true));
+      }}
+    >
+      <ul className="cp-chask-list">
+        <li>
+          <Icon icon={SquareLock02Icon} size={16} />
+          <span>
+            <b>{t("会用你的腾讯元宝账号")}</b>
+            {t("视频号只能借元宝来解析分享链接。元宝账号有被封的先例，建议在 Captae 里登录一个不常用的元宝账号。")}
+          </span>
+        </li>
+        <li>
+          <Icon icon={Video02Icon} size={16} />
+          <span>
+            <b>{t("画质是预览档，不是原画")}</b>
+            {t("能拿到的是视频号给分享预览用的那一档，常见 720p。")}
+          </span>
+        </li>
+        <li>
+          <Icon icon={Shield01Icon} size={16} />
+          <span>
+            <b>{t("只下你有权保存的视频")}</b>
+            {t("视频号的视频是加密的，Captae 下完在这台电脑上解开。微信改了做法时可能突然下不了。")}
+          </span>
+        </li>
+      </ul>
+    </AlertDialog>
     <AlertDialog
       className="cp"
       open={!!cancelling}
@@ -299,6 +448,7 @@ export function Downloads() {
             : t("想以后继续下，可以点「暂停」。")}
       </p>
     </AlertDialog>
+    </>
   );
 
   // 第一次画的时候不做淡入；之后空页面和列表互相换的时候淡入 200ms，避免突然跳（配方 1.10「避免突兀变化」）

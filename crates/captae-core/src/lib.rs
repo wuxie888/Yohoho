@@ -6,6 +6,7 @@
 pub mod agent;
 pub mod brand;
 pub mod categorize;
+pub mod channels;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
 pub mod api;
@@ -17,12 +18,15 @@ pub mod engine;
 pub mod errors;
 pub mod ffmpeg;
 pub mod i18n;
+pub mod isaac64;
 pub mod library;
+pub mod live_photo;
 pub mod llm;
 pub mod login;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
 pub mod mcp;
+pub mod mcp_prompts;
 pub mod model;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
@@ -38,6 +42,7 @@ pub mod share;
 #[cfg(feature = "desktop")]
 pub mod site;
 pub mod sniff;
+pub mod subs;
 pub mod subtitle;
 pub mod tasks;
 pub mod tools;
@@ -47,6 +52,7 @@ pub mod util;
 #[cfg(feature = "desktop")]
 pub mod web;
 pub mod webpage;
+pub mod xiaohongshu;
 pub mod whisper_setup;
 
 pub use config::{Paths, Settings};

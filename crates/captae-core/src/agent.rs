@@ -162,6 +162,7 @@ pub const TOOLS: &[ToolDef] = &[
                 "language": {"type": "string", "description": "Language code, such as zh or en. Leave it out to detect it automatically"},
                 "format": {"type": "string", "enum": ["srt", "vtt", "txt"], "default": "srt"},
                 "translate_to": {"type": "string", "description": "Language to translate into. Requires the user to set up a translation service in Captae's settings"},
+                "bilingual": {"type": "boolean", "default": false, "description": "With translate_to: keep the original under each translated line (two lines per subtitle; when burned in, the original is smaller)"},
                 "burn": {"type": "boolean", "default": false, "description": "Also make a copy of the video with the subtitles burned in"}
             })), output_props("subtitle file"))})
         },
@@ -212,6 +213,31 @@ pub const TOOLS: &[ToolDef] = &[
                 "category": {"type": "string", "description": "Only items in this category (the name from library_categories)"},
                 "limit": {"type": "integer", "default": 20, "maximum": 200}
             }})
+        },
+    },
+    ToolDef {
+        name: "search_cues",
+        label: crate::tr_key!("搜字幕里说的话"),
+        description: "Search what is said in the subtitles of the user's library. Returns the items that say it, newest first, and for each one up to `per` matching lines with start and end times in seconds. Only items that already have subtitles in Captae are searched (generate them with the subtitle tool). Use get_cues for all lines of one item, and trim to cut a clip around a line.",
+        read_only: true,
+        schema: || {
+            json!({"type": "object", "properties": {
+                "q": {"type": "string", "description": "Words to look for in the subtitles"},
+                "per": {"type": "integer", "default": 3, "maximum": 20, "description": "Matching lines to return per item"},
+                "limit": {"type": "integer", "default": 10, "maximum": 50, "description": "Items to return"}
+            }, "required": ["q"]})
+        },
+    },
+    ToolDef {
+        name: "get_cues",
+        label: crate::tr_key!("读一条素材的逐句字幕"),
+        description: "Get the timed subtitles of one library item: one entry per line with start and end in seconds. Without `lang`, returns the original language (not a translation). `langs` lists the languages Captae has for it. Empty when the item has no subtitles yet (generate them with the subtitle tool).",
+        read_only: true,
+        schema: || {
+            json!({"type": "object", "properties": {
+                "asset_id": {"type": "integer"},
+                "lang": {"type": "string", "description": "Language code, such as en or zh"}
+            }, "required": ["asset_id"]})
         },
     },
     ToolDef {
@@ -399,6 +425,11 @@ pub(crate) fn job_result(core: &Core, j: &crate::model::Job) -> Value {
         "duration": asset.as_ref().and_then(|x| x.duration), "resolution": asset.as_ref().map(|x| x.res.clone()),
         "size": asset.as_ref().map(|x| x.size.clone())
     });
+    // 图集：path 是文件夹、asset_id 是第一张；一共几张、几张实况、几张没下成、每张的素材编号另给
+    if let Some(g) = &j.gallery {
+        let ids: Vec<i64> = j.path.as_ref().map(|d| std::fs::read_dir(d).into_iter().flatten().flatten().filter_map(|e| core.lib.by_path(&e.path()).ok().flatten()).filter(|a| a.parent_id.is_none()).map(|a| a.id).collect()).unwrap_or_default();
+        v["gallery"] = json!({"images": g.n, "downloaded": g.done, "live_photos": g.live, "failed": g.failed, "asset_ids": ids});
+    }
     // 只下了一段：哪一段（秒）
     if let Some(sec) = &j.section {
         v["section"] = json!({"start": sec.start, "end": sec.end, "precise": sec.precise});
@@ -666,6 +697,7 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
                 format: s(a, "format").unwrap_or_else(|| "srt".into()),
                 translate_to: s(a, "translate_to"),
                 model: None,
+                bilingual: flag(a, "bilingual"),
             };
             let dst = match s(a, "output") {
                 Some(out) => Some(resolve_output(&p, &out, crate::subtitle::render(&[], &o.format)?.1, adv, flag(a, "overwrite"))?),
@@ -691,7 +723,7 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
                     let mut v = serde_json::to_value(&r)?;
                     // 嵌进画面用字幕内容本身（导出成 TXT 也能烧录）
                     if burn {
-                        let burned = crate::subtitle::burn(&c2, &p2, &r.list, |x| rep.pct(0.6 + x * 0.4)).await?;
+                        let burned = crate::subtitle::burn_result(&c2, &p2, &r, |x| rep.pct(0.6 + x * 0.4)).await?;
                         let bid = c2.import_file(&burned, Some(id), None).await?;
                         v["burned_path"] = json!(burned);
                         v["burned_asset_id"] = json!(bid);
@@ -780,6 +812,27 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
             let (items, total) = core.lib.query(&q)?;
             let (cats, _) = core.lib.categories()?;
             Ok(json!({"count": total, "items": items.iter().map(|x| asset_json(x, &cats)).collect::<Vec<_>>()}))
+        }
+        "search_cues" => {
+            let q = s(a, "q").filter(|q| !q.trim().is_empty()).ok_or_else(|| anyhow!("BAD_ARGS: {}", tr!("需要 {name}", name = "q")))?;
+            let per = a.get("per").and_then(Value::as_u64).unwrap_or(3).clamp(1, 20) as usize;
+            let limit = a.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
+            let r = core.lib.search_cues(&q, per, limit)?;
+            let (cats, _) = core.lib.categories()?;
+            Ok(json!({
+                "lines": r.total,
+                "items": r.assets,
+                "results": r.groups.iter().map(|g| json!({"item": asset_json(&g.asset, &cats), "lines": g.lines, "more_lines": g.more})).collect::<Vec<_>>()
+            }))
+        }
+        "get_cues" => {
+            let id = a.get("asset_id").and_then(Value::as_i64).ok_or_else(|| anyhow!("BAD_ARGS: {}", tr!("需要 {name}", name = "asset_id")))?;
+            if core.lib.get(id)?.is_none() {
+                bail!(tr!("素材库里没有 id 为 {id} 的素材", id = id));
+            }
+            let (lang, cues) = core.lib.cues(id, s(a, "lang").as_deref())?;
+            let langs: Vec<String> = core.lib.cue_langs(id)?.into_iter().map(|x| x.0).collect();
+            Ok(json!({"asset_id": id, "lang": lang, "langs": langs, "cues": cues}))
         }
         "library_categories" => {
             let (cats, none) = core.lib.categories()?;

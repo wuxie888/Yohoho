@@ -56,9 +56,22 @@ pub fn video_id(url: &str) -> Option<String> {
     from_path.or_else(|| u.query_pairs().find(|(k, _)| k == "modal_id").and_then(|(_, v)| digits(&v)))
 }
 
-/// 这个链接下载时由这里读（桌面端、抖音的视频或短链）。下载前信息过期了要重新读时，yt-dlp 自己读不了，得再从网页读一次
+/// 图集的编号：`douyin.com/note/<id>`、`iesdouyin.com/share/note/<id>`（2026-11-30，原来报「图片帖」，现在下成图集）
+pub fn note_id(url: &str) -> Option<String> {
+    let (h, u) = host_of(url)?;
+    if !(under(&h, "douyin.com") || under(&h, "iesdouyin.com")) || h == "live.douyin.com" || h == "v.douyin.com" {
+        return None;
+    }
+    let segs: Vec<&str> = u.path_segments().map(|s| s.filter(|x| !x.is_empty()).collect()).unwrap_or_default();
+    match segs.as_slice() {
+        ["note", id, ..] | ["share", "note", id, ..] | ["share", "slides", id, ..] if id.len() >= 6 && id.chars().all(|c| c.is_ascii_digit()) => Some(id.to_string()),
+        _ => None,
+    }
+}
+
+/// 这个链接下载时由这里读（桌面端、抖音的视频、图集或短链）。下载前信息过期了要重新读时，yt-dlp 自己读不了，得再从网页读一次
 pub fn handles(url: &str) -> bool {
-    webpage::reader().is_some() && (video_id(url).is_some() || is_short(url))
+    webpage::reader().is_some() && (video_id(url).is_some() || note_id(url).is_some() || is_short(url))
 }
 
 /// 短链跟一次跳转，返回落到的地址
@@ -70,12 +83,12 @@ async fn follow(http: &reqwest::Client, url: &str) -> Option<String> {
 /// 抖音的视频：从看不见的网页里读。不是抖音的视频、或者没有看不见的网页（命令行、手机）时返回 None，照旧交给下载引擎
 pub async fn probe(http: &reqwest::Client, url: &str, note: &(dyn Fn(String) + Send + Sync)) -> Option<Result<Probed, Failure>> {
     let reader = webpage::reader()?;
-    let id = match video_id(url) {
-        Some(id) => id,
-        None if is_short(url) => video_id(&follow(http, url).await?)?,
-        None => return None,
+    let landed = if is_short(url) { follow(http, url).await? } else { url.to_string() };
+    let (id, page) = match (video_id(&landed), note_id(&landed)) {
+        (Some(id), _) => (id.clone(), format!("https://www.douyin.com/video/{id}")),
+        (None, Some(id)) => (id.clone(), format!("https://www.douyin.com/note/{id}")),
+        _ => return None,
     };
-    let page = format!("https://www.douyin.com/video/{id}");
     tracing::info!("抖音 {id}：下载引擎读不了，从看不见的网页里读（{page}）");
     let mut last: Option<String> = None;
     for n in 1..=ATTEMPTS {
@@ -109,6 +122,9 @@ pub async fn probe(http: &reqwest::Client, url: &str, note: &(dyn Fn(String) + S
                 Ok(v) => v,
                 Err(e) => return Some(Err(errors::by_code(ErrorCode::Unknown, &page, format!("douyin page: bad aweme detail JSON: {e}")))),
             };
+            if let Some(g) = to_gallery(&detail, &page) {
+                return Some(Ok(Probed::Gallery(g)));
+            }
             return Some(to_info(&detail, &page).map(|raw| Probed::Video { info: info_from_json(&raw), raw, playlist: None, extra: vec![] }));
         }
         last = seen.last.or(last);
@@ -212,6 +228,40 @@ fn drop_weak_h265(list: Vec<Value>) -> Vec<Value> {
     let h264 = |f: &Value| f.get("vcodec").and_then(Value::as_str) == Some("h264");
     let Some(best) = list.iter().filter(|f| h264(f)).map(tbr).reduce(f64::max) else { return list };
     list.into_iter().filter(|f| h264(f) || tbr(f) > best).collect()
+}
+
+/// 图集里一张图的地址：`url_list` 里挑 JPEG 那一档（同一张图有 webp、jpeg 几个地址，「照片」、剪辑软件都认 JPEG）；
+/// `download_url_list` 带水印，不要
+fn image_url(img: &Value) -> Option<String> {
+    let list: Vec<&str> = img.get("url_list")?.as_array()?.iter().filter_map(Value::as_str).filter(|u| u.starts_with("http")).collect();
+    list.iter().find(|u| u.split('?').next().is_some_and(|p| p.contains("jpeg") || p.ends_with(".jpg"))).or(list.first()).map(|u| u.to_string())
+}
+
+/// 网页的详情是图集（`images` 不空）时 → 图集：每张取 JPEG；实况图的小视频在 `images[i].video.play_addr`
+pub fn to_gallery(detail: &Value, page: &str) -> Option<crate::engine::gallery::Gallery> {
+    use crate::engine::gallery::{Gallery, Item};
+    let a = detail.get("aweme_detail").filter(|a| a.is_object())?;
+    let imgs = a.get("images").and_then(Value::as_array).filter(|v| !v.is_empty())?;
+    let items: Vec<Item> = imgs
+        .iter()
+        .filter_map(|img| {
+            let url = image_url(img)?;
+            let live = img.get("video").and_then(|v| v.get("play_addr")).and_then(|p| p.get("url_list")).and_then(pick_url);
+            Some(Item { url, alt: None, live })
+        })
+        .collect();
+    if items.is_empty() {
+        return None;
+    }
+    let id = s(a, &["aweme_id"]).map(str::to_string).or_else(|| note_id(page)).unwrap_or_default();
+    Some(Gallery {
+        title: title_of(s(a, &["desc"]).unwrap_or(""), &id),
+        author: s(a, &["author", "nickname"]).map(str::to_string),
+        page: page.to_string(),
+        site: "抖音".into(),
+        referer: "https://www.douyin.com/".into(),
+        items,
+    })
 }
 
 /// 网页的详情 → yt-dlp 的信息 JSON（`--load-info-json` 用）。格式表照 yt-dlp `_parse_aweme_video_app`：
@@ -387,6 +437,31 @@ mod tests {
         assert_eq!(ids(drop_weak_h265(vec![f("4k", "h265", 9000.0), f("1080", "h264", 5800.0), f("1440", "h265", 1400.0)])), ["4k", "1080"]);
         // 没有 h264：h265 全留着
         assert_eq!(ids(drop_weak_h265(vec![f("4k", "h265", 2400.0), f("1080", "h265", 600.0)])), ["4k", "1080"]);
+    }
+
+    /// 图集：每张挑 JPEG 那一档、不要带水印的；实况的视频；图集链接认得出
+    #[test]
+    fn image_post_to_gallery() {
+        let mut d = sample();
+        d["aweme_detail"]["desc"] = json!("秋天的公园 #旅行");
+        d["aweme_detail"]["author"] = json!({"nickname": "小明"});
+        d["aweme_detail"]["images"] = json!([
+            {"url_list": ["https://p3-sign.douyinpic.com/tos/a~tplv-dy-aweme-images:q75.webp?x=1", "https://p3-sign.douyinpic.com/tos/a~tplv-dy-aweme-images:q75.jpeg?x=1"],
+             "download_url_list": ["https://p3/watermark.jpeg"]},
+            {"url_list": ["https://p9-sign.douyinpic.com/tos/b.jpeg"], "video": {"play_addr": {"url_list": ["https://www.douyin.com/aweme/v1/play/?video_id=1", "https://v3-web.douyinvod.com/live.mp4"]}}},
+            {"url_list": []}
+        ]);
+        let g = to_gallery(&d, "https://www.douyin.com/note/7442153377129139491").unwrap();
+        assert_eq!(g.title, "秋天的公园");
+        assert_eq!(g.author.as_deref(), Some("小明"));
+        assert_eq!(g.items.len(), 2);
+        assert!(g.items[0].url.contains("q75.jpeg"));
+        assert_eq!(g.items[0].live, None);
+        assert_eq!(g.items[1].live.as_deref(), Some("https://v3-web.douyinvod.com/live.mp4"));
+        assert!(to_gallery(&sample(), "p").is_none());
+        assert_eq!(note_id("https://www.douyin.com/note/7442153377129139491"), Some("7442153377129139491".into()));
+        assert_eq!(note_id("https://www.iesdouyin.com/share/slides/7442153377129139491/?x=1"), Some("7442153377129139491".into()));
+        assert_eq!(note_id("https://www.douyin.com/video/7442153377129139491"), None);
     }
 
     #[test]

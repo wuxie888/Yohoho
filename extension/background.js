@@ -9,7 +9,7 @@
  * 失败的回复：{ok:false, e:一句话, code, fail?, reason?, login?}
  *   code 是宿主层面的（HOST_MISSING 没装 / HOST_BROKEN 装了但宿主起不来 / APP_NOT_RUNNING 没开 / HOST_GONE / TIMEOUT），
  *   或者桌面端分类过的错误码（need_login、drm……，这时 fail 里有 {code, message, raw, action}）。 */
-import { classify, parseM3U8, pageSite, canonicalPage, fileName, isMediaLink, clock, estBytes } from './lib/sniff.js';
+import { classify, parseM3U8, pageSite, canonicalPage, fileName, mediaLinkIn, clock, estBytes } from './lib/sniff.js';
 import { tr, tAny, setLang, lang, parseLang, browserLang } from './lib/i18n.js';
 import { synToken, normalize, imageUrls, bigUrl } from './lib/xcard.js';
 import { createCloner } from './lib/clone.js';
@@ -374,8 +374,10 @@ chrome.alarms.onAlarm.addListener(a => { if (a.name === 'ping') connState(); });
 chrome.runtime.onStartup.addListener(() => connState());
 
 /* ---------------- 设置 ---------------- */
-/* qpref：用户上次选的清晰度；没选过是空的，界面默认选「推荐」那档（1080p 及以下最高的） */
-const DEF = { inj: true, intro: false, qpref: '' };
+/* qpref：用户上次选的清晰度；没选过是空的，界面默认选「推荐」那档（1080p 及以下最高的）
+ * xorig：X 帖子图片卡片是否按原始比例完整显示（默认 false：填满宫格）
+ * xtheme：X 帖子图片卡片上次选的配色（'light' | 'dark'；空时跟随网页浅深） */
+const DEF = { inj: true, intro: false, qpref: '', xorig: false, xtheme: '' };
 async function settings() { await langReady; return { ...DEF, ...(await chrome.storage.local.get(Object.keys(DEF))), lang: lang() }; }
 
 /* ---------------- 登录状态（规则见 docs/DESIGN.md 第 5 节「浏览器插件带来的」） ----------------
@@ -892,7 +894,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         await chrome.tabs.create({ url: r.url, index: sender.tab ? sender.tab.index + 1 : undefined, openerTabId: sender.tab ? sender.tab.id : undefined });
         return r;
       }
-      case 'copied': if (isMediaLink(m.text)) await native('copied', { url: String(m.text).trim() }, 5000).catch(() => {}); return {};
+      case 'copied': { const u = mediaLinkIn(m.text); if (u) await native('copied', { url: u }, 5000).catch(() => {}); return {}; }
       default: throw new Error('unknown ' + m.t);
     }
   })().then(v => reply({ ok: true, v }), e => reply({ ok: false, e: e.message, code: e.code, fail: e.fail, reason: e.reason, login: e.login }));
@@ -969,8 +971,18 @@ async function xPost(id) {
   if (!r) throw Object.assign(new Error(tr('连不上 X')), { code: 'X_OFFLINE' });
   const p = normalize(r.ok ? await r.json().catch(() => null) : null);
   if (!p) throw Object.assign(new Error(tr('读不到这条帖子')), { code: 'X_UNAVAILABLE' });
+  const urls = imageUrls(p);
   const imgs = {};
-  await Promise.all(imageUrls(p).map(async u => { imgs[u] = await fetchData(bigUrl(u)).catch(() => fetchData(u)).catch(() => ''); }));
+  // 超过 4 张时格子小，配图取 medium（最长边 1200）就够画；20 张都取 large（2048）时这一条消息可能有几十 MB，插件消息有上限
+  const big = p.media.length > 4 ? u => bigUrl(u).replace(/([?&]name=)large\b/, '$1medium') : bigUrl;
+  let next = 0;
+  const worker = async () => {
+    while (next < urls.length) {
+      const u = urls[next++];
+      imgs[u] = await fetchData(big(u)).catch(() => fetchData(u)).catch(() => '');
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, urls.length) }, worker));
   return { post: p, imgs };
 }
 

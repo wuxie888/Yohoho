@@ -361,5 +361,19 @@
   "语音识别没有完成：{reason}": "El reconocimiento de voz no terminó: {reason}",
   "语音识别没有完成（退出码 {code}）": "El reconocimiento de voz no terminó (código de salida {code})",
   "建 Python 环境失败：环境里没有 pip。再点一次安装会重新建": "No se pudo crear el entorno de Python: no tiene pip. Vuelve a hacer clic en Instalar para crearlo de nuevo",
-  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Los componentes de reconocimiento de voz no pueden iniciarse: falta el entorno de ejecución de Visual C++ de Microsoft en este equipo. Instálalo, vuelve a abrir Captae e inténtalo de nuevo: {url}"
+  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Los componentes de reconocimiento de voz no pueden iniciarse: falta el entorno de ejecución de Visual C++ de Microsoft en este equipo. Instálalo, vuelve a abrir Captae e inténtalo de nuevo: {url}",
+  "这台电脑上没有中日韩文字的字体，烧进画面会是方框。先装上 Noto CJK 字体（Ubuntu、Debian：sudo apt install fonts-noto-cjk），再试": "Este equipo no tiene fuentes chinas, japonesas ni coreanas, así que los subtítulos incrustados saldrían como cuadros. Instala primero las fuentes Noto CJK (Ubuntu, Debian: sudo apt install fonts-noto-cjk) y vuelve a intentarlo",
+  "搜字幕里说的话": "Buscar lo que se dice en los subtítulos",
+  "读一条素材的逐句字幕": "Leer los subtítulos de un elemento línea a línea",
+  "没有选句子": "No hay líneas seleccionadas",
+  "找不到这个素材，可能已经从素材库里移除了": "No se encuentra este elemento. Puede que se haya quitado de la biblioteca",
+  "「{title}」的文件已经不在了": "El archivo de “{title}” ya no está",
+  "拼成一段只支持视频；声音可以一句一句剪": "Solo se pueden unir vídeos. El audio se puede recortar línea a línea",
+  "找不到 ffprobe，没法读文件信息。重新安装 Captae 可以修好": "No se encuentra ffprobe, así que no se puede leer la información del archivo. Reinstalar Captae debería arreglarlo",
+  "换成普通编码重来": "Se cambió a la codificación normal y se empezó de nuevo",
+  "腾讯元宝": "Tencent Yuanbao",
+  "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号": "Se usa para descargar de WeChat Channels. Ya se han bloqueado cuentas de Yuanbao, así que usa una que no necesites",
+  "这是一个视频，不是频道、播放列表或播客，订阅不了": "Es un solo vídeo, no un canal, una lista de reproducción ni un pódcast, así que no se puede suscribir",
+  "已经订阅过了": "Ya estás suscrito",
+  "这是一条帖子，不是频道、播放列表或播客，订阅不了": "Es una sola publicación, no un canal, una lista de reproducción ni un pódcast, así que no se puede suscribir"
 }

@@ -137,6 +137,10 @@ pub struct AddRequest {
     /// 直链和 M3U8 整个下完再截出这一段（同素材库的剪辑），只留片段
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<Section>,
+    /// 订阅加进来的（subs.rs）：订阅里那一条的编号。跟着任务存进 queue.json：任务编号每次打开 Captae 都重新排，
+    /// 任务结束、被取消时按它回写订阅（选条目拆出来的任务也带着）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sub_item: Option<i64>,
 }
 
 /// 只下视频里的一段：开始、结束（秒）。
@@ -323,6 +327,22 @@ pub enum JobAction {
     Stop,
 }
 
+/// 图集（小红书图文、抖音图集）的进度：一共几张、下好几张、其中几张实况、几张没下成
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GalleryState {
+    pub n: usize,
+    pub done: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub live: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub failed: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Job {
     pub id: JobId,
@@ -421,6 +441,12 @@ pub struct Job {
     /// 只下一段（请求里的 `section`，界面上写「只下 1:23–4:56」）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<Section>,
+    /// 图集：第几张了（界面上写「第 4/9 张」「9 张，其中 1 张实况」「2 张没下成 · 重试这 2 张」）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gallery: Option<GalleryState>,
+    /// 停在选条目时，这个列表是什么：channel / playlist / podcast 能订阅，post（多视频帖子）不能（subs::list_kind）
+    #[serde(rename = "listKind", skip_serializing_if = "Option::is_none")]
+    pub list_kind: Option<String>,
     #[serde(skip)]
     pub req: AddRequest,
     #[serde(skip)]
@@ -457,6 +483,8 @@ pub enum Event {
     Job { job: Box<Job> },
     /// 任务被移除
     JobRemoved { id: JobId },
+    /// 订阅查出新东西了：fresh 是还没处理的新条目一共几个（侧栏的数字），news 是只提醒的订阅这次出的（弹提示条）
+    Subs { fresh: i64, news: Vec<crate::subs::News> },
     /// 任务完成并入库
     Finished { id: JobId, title: String, path: PathBuf, asset_id: Option<i64> },
     /// 素材库变化

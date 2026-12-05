@@ -1,0 +1,49 @@
+{
+  "Captae 开着时每{n}小时查一次；关着时不查，打开后补查": {
+    "one": "Captae vérifie toutes les {n} h tant qu’il est ouvert. S’il est fermé, il vérifie à l’ouverture",
+    "other": "Captae vérifie toutes les {n} h tant qu’il est ouvert. S’il est fermé, il vérifie à l’ouverture"
+  },
+  "YouTube、哔哩哔哩的频道和播放列表，播客的 RSS 都可以。Captae 开着时每 6 小时查一次": "Fonctionne avec les chaînes et playlists YouTube et Bilibili, et les flux RSS de podcasts. Captae vérifie toutes les 6 heures tant qu’il est ouvert",
+  "{n}个 · {when}查过": {
+    "one": "{n} · Vérifié {when}",
+    "other": "{n} · Vérifié {when}"
+  },
+  "今天": "Aujourd’hui",
+  "昨天": "Hier",
+  "更早": "Plus tôt",
+  "从「新的」里拿掉": "Le retire de Nouveautés",
+  "取消订阅": "Se désabonner",
+  "取消订阅了": "Désabonné",
+  "只提醒": "Me prévenir seulement",
+  "只看它的": "Afficher seulement celui-ci",
+  "已加进下载": "Ajouté aux téléchargements",
+  "打开网页": "Ouvrir la page",
+  "播客": "Podcast",
+  "改回新的": "Remettre dans Nouveautés",
+  "新出的": "Nouveau",
+  "新的": "Nouveautés",
+  "新的 · {n}": "Nouveautés · {n}",
+  "有新的时": "Quand il y a du nouveau",
+  "有新视频时这里会列出来，侧栏「订阅」旁边也会写几个": "Les nouvelles vidéos apparaissent ici, et leur nombre s’affiche à côté d’Abonnements dans la barre latérale",
+  "查不了": "Vérification impossible",
+  "没有新的": "Rien de nouveau",
+  "现在已经有的算看过，以后出的才提醒你": "Ce qui existe déjà compte comme vu. Vous ne serez prévenu que pour ce qui sortira ensuite",
+  "现在查一遍": "Vérifier maintenant",
+  "看全部": "Tout afficher",
+  "看哪些": "Afficher",
+  "自动下载": "Télécharger automatiquement",
+  "自动下载 · {fmt}": "Télécharger automatiquement · {fmt}",
+  "订阅一个频道": "S’abonner à une chaîne",
+  "订阅一个频道…": "S’abonner à une chaîne…",
+  "订阅的频道": "Abonnements",
+  "订阅频道，有新视频时告诉你": "Abonnez-vous à des chaînes pour être prévenu des nouvelles vidéos",
+  "这一条的更多操作": "Autres actions pour cet élément",
+  "频道、播放列表或播客 RSS 的链接": "Lien vers une chaîne, une playlist ou un flux RSS de podcast",
+  "没下成": "Échec du téléchargement",
+  "不要了§订阅里不想下的那一条": "Pas intéressé",
+  "{n}个订阅没查成": {
+    "one": "Impossible de vérifier {n} abonnement",
+    "other": "Impossible de vérifier {n} abonnements"
+  },
+  "订阅§订阅页「订阅一个频道…」弹层里的提交按钮，动词": "S’abonner"
+}

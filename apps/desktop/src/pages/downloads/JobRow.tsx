@@ -3,7 +3,7 @@
 // 其余行同时让位（列表外层 AnimatePresence popLayout + 这里的 layout）；状态块用 Swap 互换；暂停和继续的图标用 IconSwap。
 // 进度、速度、剩余时间这些数字每秒变好几次，不做动画，只用等宽数字防抖（配方 c6）。
 import { Mascot } from "@/brand-parts";
-import { AlertCircleIcon, Copy01Icon, MoreHorizontalIcon, PauseIcon, PlayIcon, RepeatIcon, SecurityCheckIcon, SquareLock02Icon, StopIcon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, Copy01Icon, MoreHorizontalIcon, PauseIcon, PlayIcon, RepeatIcon, RssIcon, SecurityCheckIcon, SquareLock02Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,15 +14,17 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ShimmerText } from "@/components/ui/shimmer-loader";
 import { Spinner } from "@/components/ui/spinner";
 import { decimal, t, tAny, tx } from "@/i18n";
-import { fileSrc } from "@/lib/bridge";
+import { errText, fileSrc, invoke } from "@/lib/bridge";
 import { siteLabel } from "@/lib/detect";
 import { clock, mb, whenLabel } from "@/lib/format";
 import { REVEAL } from "@/lib/os";
+import { go } from "@/lib/route";
+import { notify } from "@/lib/notify";
 import { jobAction, setVariant } from "@/lib/store";
 import type { Job } from "@/lib/types";
 import { Countdown, Elapsed, Icon, IconSwap, ProgressBar, SiteIcon, Swap, Thumb, TipIcon } from "@/parts";
 import { cancelLogin, copyWithToast, pickEntries } from "@/shell/actions";
-import { retried, revealJob, rowMenu, runFail, stopRecording } from "./act";
+import { canSubtitle, retried, revealJob, rowMenu, runFail, stopRecording } from "./act";
 import { errorText, etaOf, failInfo, isHls, probeSince, progress, recBusy, recLimit, segCount, tickOf, untitled, variantName, type View } from "./model";
 
 export const ROW_SPRING = { type: "spring", duration: 0.4, bounce: 0 } as const;
@@ -254,12 +256,26 @@ function Block({ j, view, waitKind, site, ahead, shake, onAskCancel }: BlockProp
         <div className="cp-block cp-stats">
           {j.rec?.interrupted ? <span className="warn">{t("录制被中断，录到的已保存")}</span> : <span className="ok">{j.rec?.full ? t("录满设定的时长，自动停止") : t("已完成")}</span>}
           {j.rec?.secs != null && <span>{t("录了{time}", { time: clock(j.rec.secs) })}</span>}
+          {j.gallery && <span>{j.gallery.live ? t("{n}张，其中{live}张实况", { n: j.gallery.done, live: j.gallery.live }) : t("{n}张", { n: j.gallery.done })}</span>}
+          {j.gallery?.failed ? <span className="warn">{t("{n}张没下成", { n: j.gallery.failed })}</span> : null}
           {j.size > 0 && <span>{mb(j.size)}</span>}
           {/* j.when 是后端按当时的语言写好的（旧任务没有 doneAt 时用） */}
           <span>{whenLabel(j.doneAt, j.when ?? "")}</span>
           <button className="cp-link" onClick={() => revealJob(j)}>
             {t(REVEAL)}
           </button>
+          {/* 图集有没下成的：重新读一次帖子，只下缺的那几张 */}
+          {j.gallery?.failed ? (
+            <button className="cp-link" onClick={() => jobAction(j.id, "retry")}>
+              {t("重试这{n}张", { n: j.gallery.failed })}
+            </button>
+          ) : null}
+          {/* 下完以后接着做的事：给它生成字幕（打开素材库详情里「字幕」那一页；图片、录直播没有）。「在素材库查看」在右边详情的主按钮和「更多」菜单里 */}
+          {canSubtitle(j) && (
+            <button className="cp-link" onClick={() => go("library", { asset: j.assetId!, tool: "subtitle" })}>
+              {t("生成字幕")}
+            </button>
+          )}
         </div>
       );
   }
@@ -310,7 +326,14 @@ function BarBlock({ j, view, ahead }: { j: Job; view: View; ahead: number }) {
         label={view === "merge" ? t("处理进度") : t("下载进度")}
       />
       <div className="cp-stats">
-        {view === "dl" && (
+        {view === "dl" && j.gallery && (
+          <>
+            <span className="pct">{t("第{i}/{n}张", { i: Math.min(j.gallery.n, j.gallery.done + 1), n: j.gallery.n })}</span>
+            <span>{t("已下载{size}", { size: mb(j.got) })}</span>
+            {seg.retry > 0 && <span className="warn">{t("网络有点不稳，正在自动重试")}</span>}
+          </>
+        )}
+        {view === "dl" && !j.gallery && (
           <>
             {j.size > 0 && <span className="pct">{Math.floor(p * 100)}%</span>}
             <span>{j.size > 0 ? `${mb(j.got)} / ${mb(j.size)}` : t("已下载{size}", { size: mb(j.got) })}</span>
@@ -362,6 +385,7 @@ function BarBlock({ j, view, ahead }: { j: Job; view: View; ahead: number }) {
 function ChooseBlock({ j }: { j: Job }) {
   const entries = j.entries ?? [];
   const [on, setOn] = useState<Set<string>>(() => new Set(entries.map((e) => e.id)));
+  const [sub, setSub] = useState<"busy" | "done" | null>(null);
   const all = on.size === entries.length;
   const flip = (id: string, v: boolean) =>
     setOn((s) => {
@@ -399,7 +423,36 @@ function ChooseBlock({ j }: { j: Job }) {
         <Button variant="ghost" size="sm" onClick={() => setOn(all ? new Set() : new Set(entries.map((e) => e.id)))}>
           {all ? t("全不选") : t("全部选上")}
         </Button>
+        {/* 频道、播放列表、播客：顺便订阅（只提醒；要自动下载去「订阅」页改）。多视频帖子没有。读列表要几秒：转着、不能再点；订上了换成「订阅了」 */}
+        {(j.listKind === "channel" || j.listKind === "playlist" || j.listKind === "podcast") && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="cp-entries-sub"
+            icon={<Icon icon={RssIcon} size={14} />}
+            loading={sub === "busy"}
+            disabled={sub === "done"}
+            onClick={() => {
+              if (sub) return;
+              setSub("busy");
+              void subscribe(j).then((ok) => setSub(ok ? "done" : null));
+            }}
+          >
+            {sub === "done" ? t("订阅了") : j.listKind === "playlist" ? t("订阅这个播放列表") : j.listKind === "podcast" ? t("订阅这个播客") : t("订阅这个频道")}
+          </Button>
+        )}
       </div>
     </div>
   );
+}
+
+/** 从选条目那里订阅：现在列出来的这些算看过，以后出的才提醒。提示里的名字用订阅存的（频道名，不带「· 频道里最新的视频」） */
+function subscribe(j: Job): Promise<boolean> {
+  return invoke<{ subs: { title: string; url: string }[] }>("sub_add", { url: j.url, mode: "notify", fmt: "best" })
+    .then((v) => {
+      const name = v.subs[0]?.title ?? j.title;
+      notify(t("订阅了"), t("{name}出新视频时，在「订阅」里告诉你", { name }), { label: t("查看"), run: () => go("subs") });
+      return true;
+    })
+    .catch((e) => (notify(t("没订阅上"), errText(e)), false));
 }

@@ -28,6 +28,7 @@ import { AGENT_TOOLS, agentHandlers, DEMO_PRESETS, demoCalls } from "./mock-agen
 import { extensionHandlers } from "./mock-extension";
 import { libraryHandlers } from "./mock-library";
 import { categoryHandlers } from "./mock-categories";
+import { subsHandlers } from "./mock-subs";
 import { remoteHandlers } from "./mock-remote";
 import { updateHandlers } from "./mock-update";
 import bbb from "./img/bbb-frank.jpg";
@@ -127,6 +128,8 @@ const demoSites = (): DemoSite[] => [
   { site: "instagram", name: "Instagram", state: "out", gain: "大部分帖子要登录才能下", note: "大部分帖子要登录才能下" },
   { site: "douyin", name: "抖音", state: "verified", gain: "提示要新的 cookies 时，在网页里打开一次就行", at: new Date(2026, 10, 22, 21, 10).getTime(), note: "验证过" },
   { site: "tiktok", name: "TikTok", state: "out", gain: "年龄限制、私密视频要登录", note: "年龄限制、私密视频要登录" },
+  // 视频号借元宝的登录解析分享链接（core channels.rs）
+  { site: "yuanbao", name: "腾讯元宝", state: "out", gain: "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号", note: "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号" },
 ];
 function demoBar() {
   switch (q.get("bar")) {
@@ -403,6 +406,79 @@ function demoJobs(): Job[] {
       path: "/Users/demo/Movies/Captae/Tears of Steel 4K.mp4",
       assetId: 126,
     }),
+    // 图集：小红书图文、抖音图集（?gallery 时才有）
+    ...(q.has("gallery")
+      ? [
+          job({
+            id: 67,
+            title: "Blender 开放电影的 9 张剧照，第 3 张是实况",
+            url: "https://www.xiaohongshu.com/explore/6745a2b1000000001d03c1e2?xsec_token=AB",
+            plat: "xiaohongshu",
+            fmt: "图集 · 9 张",
+            thumb: IMG.tos5,
+            size: 0,
+            got: 7.4,
+            speed: 2.1,
+            state: "run",
+            phase: "dl",
+            pri: 0,
+            gallery: { n: 9, done: 3, live: 1 },
+          }),
+          job({
+            id: 68,
+            title: "开放电影海报合集",
+            url: "https://www.douyin.com/note/7442153377129139491",
+            plat: "douyin",
+            fmt: "图集 · 12 张",
+            thumb: IMG.sintel1,
+            size: 31,
+            got: 31,
+            state: "done",
+            phase: "done",
+            doneAt: t - 3 * MIN,
+            path: "/Users/demo/Pictures/Captae/开放电影海报合集",
+            assetId: 119,
+            gallery: { n: 12, done: 10, failed: 2 },
+          }),
+        ]
+      : []),
+    // 视频号分享链接，没登录元宝（?ch 时才有）
+    ...(q.has("ch")
+      ? [
+          job({
+            id: 69,
+            title: "weixin.qq.com/sph/AdaU8QsrjC",
+            url: "https://weixin.qq.com/sph/AdaU8QsrjC",
+            state: "failed",
+            phase: "probe",
+            pri: -2,
+            err: "下载微信视频号要先在 Captae 里登录腾讯元宝",
+            fail: { code: "need_login", message: "下载微信视频号要先在 Captae 里登录腾讯元宝", site: "腾讯元宝", action: "login" },
+          }),
+        ]
+      : []),
+    // 粘了一个频道的链接，停在选条目（?chan 时才有）：能顺便订阅
+    ...(q.has("chan")
+      ? [
+          job({
+            id: 66,
+            title: "Blender Studio · 频道里最新的视频",
+            url: "https://www.youtube.com/@BlenderStudio/videos",
+            plat: "youtube",
+            thumb: IMG.bbb,
+            state: "pause",
+            phase: "probe",
+            pri: -1,
+            choose: true,
+            listKind: "channel",
+            entries: [
+              { id: "c1", n: 1, item: 1, title: "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇", dur: 860, thumb: IMG.tos1, url: "https://www.youtube.com/watch?v=sf1" },
+              { id: "c2", n: 2, item: 2, title: "Charge · 开放电影正片", dur: 252, thumb: IMG.tos5, url: "https://www.youtube.com/watch?v=charge1" },
+              { id: "c3", n: 3, item: 3, title: "Big Buck Bunny 4K 重制花絮", dur: 634, thumb: IMG.bbb, url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+            ],
+          }),
+        ]
+      : []),
     job({
       id: 14,
       title: "Elephants Dream · 原声",
@@ -1020,7 +1096,11 @@ export function createMock() {
       emit({ type: "settings", settings: { ...state.settings } });
       return state.settings.saveDir;
     },
-    read_clipboard: () => "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    // 演示：?share 时剪贴板里是抖音「分享」复制出来的一段文字（输入框只取里面的链接）
+    read_clipboard: () =>
+      q.has("share") ? "3.85 复制打开抖音，看看【Blender 基金会的作品】大兔子和三只松鼠 # 开放电影 https://v.douyin.com/iRNBho6u/ 07/18 a@B.gO kcN:/ " : "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    // 素材库里有没有这个链接（演示：Big Buck Bunny 那条下过了）
+    library_find_url: ({ url }) => (String(url).includes("aqz-KE-bpKQ") ? { id: 128, title: "Big Buck Bunny · 60fps 4K" } : null),
     // 页面开始听事件以后问一次（真后端：复制后 1 分钟内把 Captae 拿到前面才问）。演示带 ?clip 时当作刚复制过，问一次
     clip_check: () => {
       if (!q.has("clip") || clipAsked) return;
@@ -1032,6 +1112,10 @@ export function createMock() {
     },
     copy_text: () => undefined,
     reveal: () => undefined,
+    // 拖进窗口、复制文件（shell/DropZone.tsx、library/act.ts）：演示里不真的读文件、写剪贴板
+    library_import: ({ paths }) => ({ added: [], existed: [], skipped: (paths as string[]).length }),
+    copy_files: ({ ids }) => (ids as number[]).length,
+    drag_link: () => null,
     open_url: () => undefined,
     open_path: () => undefined,
     site_open: () => "http://127.0.0.1:50000/__captae/enter?t=0&to=%2F",
@@ -1044,7 +1128,7 @@ export function createMock() {
     window_ctl: () => undefined,
   };
 
-  const tables = [core, libraryHandlers, categoryHandlers, agentHandlers, extensionHandlers, remoteHandlers, updateHandlers];
+  const tables = [core, libraryHandlers, categoryHandlers, agentHandlers, extensionHandlers, remoteHandlers, updateHandlers, subsHandlers];
 
   // 等界面画出来、下载页订阅了事件再发（截图时也要等一下）
   if (q.has("wait")) setTimeout(() => void core.login_open({ jobId: 27, kind: "login" }, ctx), STILL ? 400 : 1200);

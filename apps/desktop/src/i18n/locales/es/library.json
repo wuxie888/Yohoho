@@ -468,5 +468,47 @@
   "都分好类了": "Todo está clasificado",
   "没有未分类的素材": "No hay elementos sin categoría",
   "这个分类里还没有素材": "Aún no hay nada en esta categoría",
-  "在素材详情里可以把素材放进这个分类": "Puedes mover elementos aquí desde sus detalles"
+  "在素材详情里可以把素材放进这个分类": "Puedes mover elementos aquí desde sus detalles",
+  "字幕里说到的": "Dicho en los subtítulos",
+  "字幕里说到「{q}」的": "Líneas que dicen “{q}”",
+  "{n}句": {
+    "one": "{n} línea",
+    "other": "{n} líneas"
+  },
+  "拼成一段 · {n}句": {
+    "one": "Unir en un clip · {n} línea",
+    "other": "Unir en un clip · {n} líneas"
+  },
+  "剪出这一句": "Recortar esta línea",
+  "正在拼成一段": "Uniendo en un clip",
+  "正在剪出这一句": "Recortando esta línea",
+  "没剪成": "No se pudo recortar",
+  "选这一句": "Seleccionar esta línea",
+  "从这里开始播": "Reproducir desde aquí",
+  "这条里还有{n}句": {
+    "one": "{n} línea más en este elemento",
+    "other": "{n} líneas más en este elemento"
+  },
+  "显示全部{n}个素材": {
+    "one": "Mostrar el elemento ({n})",
+    "other": "Mostrar los {n} elementos"
+  },
+  "进度在素材卡片上，好了以后放在原素材下面": "El progreso aparece en la tarjeta del elemento. Cuando termine, irá debajo del original",
+  "剪好了": "El clip está listo",
+  "复制文件": "Copiar archivos",
+  "粘贴到剪辑软件或访达里": "Pégalos en un editor de vídeo o en el Finder",
+  "粘贴到剪辑软件或文件资源管理器里": "Pégalos en un editor de vídeo o en el Explorador de archivos",
+  "粘贴到剪辑软件或文件管理器里": "Pégalos en un editor de vídeo o en el gestor de archivos",
+  "复制了{n}个文件": {
+    "one": "Se copió {n} archivo",
+    "other": "Se copiaron {n} archivos"
+  },
+  "文件已复制": "Archivo copiado",
+  "可以粘贴到剪辑软件或文件管理器里": "Puedes pegarlo en un editor de vídeo o en el gestor de archivos",
+  "可以粘贴到访达或剪辑软件里": "Puedes pegarlo en el Finder o en un editor de vídeo",
+  "可以粘贴到文件资源管理器或剪辑软件里": "Puedes pegarlo en el Explorador de archivos o en un editor de vídeo",
+  "字幕里写": "Los subtítulos muestran",
+  "只要译文": "Solo la traducción",
+  "原文 + 译文": "Original + traducción",
+  "另存一份新视频，原文件不变。译文在上，原文在下、小一号": "Guarda un vídeo nuevo y el original no cambia. La traducción va arriba y el original debajo, un poco más pequeño"
 }

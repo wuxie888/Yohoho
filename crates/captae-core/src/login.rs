@@ -162,6 +162,18 @@ pub static SITES: &[Site] = &[
         featured: false,
         logout_also: &[],
     },
+    // 腾讯元宝：微信视频号的分享链接借它来解析（channels.rs，2026-11-30）。登录状态是 hy_token
+    Site {
+        id: "yuanbao",
+        name: crate::tr_key!("腾讯元宝"),
+        domains: &["yuanbao.tencent.com"],
+        login_cookies: &["hy_token"],
+        login_url: "https://yuanbao.tencent.com/",
+        gain: crate::tr_key!("用来下微信视频号。元宝账号有被封的先例，建议用不常用的号"),
+        // 设置里默认列出来：要下视频号的人从这里先登录，也看得到那句提醒
+        featured: true,
+        logout_also: &[],
+    },
 ];
 
 /// 登录存储的 UUID（WKWebsiteDataStore(forIdentifier:)，所有网站共用这一个）。
@@ -202,6 +214,10 @@ pub fn site_by_id(id: &str) -> Option<&'static Site> {
 
 /// 链接属于哪个内置网站
 pub fn site_of(url: &str) -> Option<&'static Site> {
+    // 微信视频号的分享链接要的是腾讯元宝的登录（channels.rs）：任务带元宝的登录状态，「登录」按钮打开元宝
+    if crate::channels::is_share(url) {
+        return SITES.iter().find(|s| s.id == "yuanbao");
+    }
     let h = host_of(url)?;
     SITES.iter().find(|s| s.domains.iter().any(|d| host_under(&h, d)))
 }
@@ -589,6 +605,10 @@ pub enum Plan {
 /// - `needed`：这个任务报过 need_login / need_verify（YouTube 只有这时才带）
 /// - `browser`：设置里「也读取浏览器里的登录状态」选的浏览器（空 = 关）
 pub fn plan(url: &str, page_url: Option<&str>, has_ext: bool, needed: bool, logins: &Logins, browser: &str) -> Plan {
+    // 视频号分享链接只认 Captae 里登录的元宝（插件带来的是 qq.com 的 cookie，没用）
+    if crate::channels::is_share(url) {
+        return logins.get("yuanbao").map(|r| Plan::Store(r.site.clone())).unwrap_or(Plan::None);
+    }
     let youtube = is_youtube(url) || page_url.is_some_and(is_youtube);
     if youtube && !needed {
         return Plan::None;

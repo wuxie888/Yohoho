@@ -10,6 +10,9 @@
 #   在这里先结束的话，桌面端会把正在下的任务记成下载失败（用户开着 Captae 手动运行新版安装程序时）。
 #   点「重新打开」更新时桌面端在运行安装程序之前已经退出、收拾过了，这一条碰不上。
 # - 别的地方的程序（用户自己装的 ffmpeg、yt-dlp）。
+# - 运行这个脚本的安装程序、卸载程序自己（和它的上级）。升级时选「先卸载旧版」，新版安装程序原地运行旧版的卸载程序
+#   （`uninstall.exe _?=安装目录`），它就在安装目录里；原来连它也结束了，卸载半路断掉，安装程序报「Unable to uninstall!」
+#   （0.5.0 发版前 Devin 的 Windows U3，hooks 日志里有一行 stop uninstall.exe）。从「设置 › 应用」卸载时卸载程序先把自己拷到临时目录再运行，碰不上。
 #
 # 进程列表从 WMI（Win32_Process）取：NSIS 安装程序是 32 位的，32 位的 PowerShell 用 Get-Process 读不到 64 位进程的路径（Path 是空的），
 # 原来的写法因此一个进程都没结束（Devin 的 Windows U5、U7）。钩子那边也改成运行 64 位的 PowerShell；WMI 两种都读得到。
@@ -47,11 +50,23 @@ function UnderDesktop($p) {
   return $false
 }
 
+# 自己和上级（见开头「不结束的」最后一条）：从这个 PowerShell 往上找，进程号复用的情况和 UnderDesktop 一样处理
+$mine = @{}
+$child = $byId[[int]$PID]
+$q = $child
+while ($q -and -not $mine.ContainsKey([int]$q.ProcessId)) {
+  if ($child -ne $q -and $child.CreationDate -and $q.CreationDate -and $q.CreationDate -gt $child.CreationDate) { break }
+  $mine[[int]$q.ProcessId] = $true
+  $child = $q
+  $q = $byId[[int]$q.ParentProcessId]
+}
+function IsInstaller($name) { ($name -ieq 'uninstall.exe') -or ($name -ieq 'Au_.exe') }
+
 Say ('stop helpers in ' + $dir + ' (' + $all.Count + ' processes, ' + [IntPtr]::Size * 8 + '-bit PowerShell)')
 $stopped = @()
 if ($all.Count -gt 0) {
   foreach ($p in $all) {
-    if ((InDir $p) -and -not (IsDesktop $p) -and -not (UnderDesktop $p)) {
+    if ((InDir $p) -and -not (IsDesktop $p) -and -not (UnderDesktop $p) -and -not $mine.ContainsKey([int]$p.ProcessId) -and -not (IsInstaller $p.Name)) {
       Say ('stop ' + $p.Name + ' ' + $p.ProcessId)
       Stop-Process -Id ([int]$p.ProcessId) -Force
       $stopped += [int]$p.ProcessId
@@ -60,7 +75,7 @@ if ($all.Count -gt 0) {
 } else {
   # WMI 读不出来（服务坏了）：退回 Get-Process（钩子运行的是 64 位的 PowerShell，读得到路径），只是认不出谁是桌面端起的
   foreach ($p in @(Get-Process)) {
-    if ($p.Path -and $p.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) -and $p.ProcessName -ne 'captae-desktop') {
+    if ($p.Path -and $p.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) -and $p.ProcessName -ne 'captae-desktop' -and $p.ProcessName -ne 'uninstall' -and $p.ProcessName -ne 'Au_') {
       Say ('stop ' + $p.ProcessName + ' ' + $p.Id)
       Stop-Process -Id $p.Id -Force
       $stopped += $p.Id

@@ -394,5 +394,8 @@
     "one": "Esta publicación tiene {n} vídeo y Captae no pudo saber cuál es el de la página, así que no se envió nada a la IA. Elige qué descargar en Captae y, cuando termine, envíalo a la IA desde la Biblioteca.",
     "other": "Esta publicación tiene {n} vídeos y Captae no pudo saber cuál es el de la página, así que no se envió nada a la IA. Elige qué descargar en Captae y, cuando termine, envíalo a la IA desde la Biblioteca."
   },
-  "视频还在切换，等它开始播放再点下载。": "El vídeo aún está cambiando. Espera a que empiece a reproducirse y luego descárgalo."
+  "视频还在切换，等它开始播放再点下载。": "El vídeo aún está cambiando. Espera a que empiece a reproducirse y luego descárgalo.",
+  "图片比例": "Proporción de imagen",
+  "填满": "Rellenar",
+  "原比例": "Original"
 }

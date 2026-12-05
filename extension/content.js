@@ -68,7 +68,7 @@
   addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey) byKey = true; }, true);
   addEventListener('pointerdown', () => { byKey = false; }, true);
   const focusIfKey = el => { if (byKey && el) el.focus({ preventScroll: true }); };
-  let S = { inj: true, intro: false, qpref: '' };
+  let S = { inj: true, intro: false, qpref: '', xorig: false, xtheme: '' };
   try { S = { ...S, ...(await send({ t: 'get-settings' })) }; } catch { /* 用默认值 */ }
   // 界面语言由后台定（Captae 里选的，或者浏览器的界面语言）；换了语言以后新出来的按钮、卡片用新的
   await setLang(S.lang || 'zh-CN').catch(() => {});
@@ -1791,6 +1791,8 @@
    * 有它的视频不再出浮动按钮组（一条帖子几个视频时除外：每个视频上的浮动按钮组只下那一个）。找不到操作栏时什么都不加，浮动按钮组照旧。
    * 网站重绘（YouTube、X 换内容时会重建操作栏）后每次扫描都重新放回去。 */
   const natives = new Map(); // 操作栏元素 → 按钮
+  const tools = new Map(); // X：操作栏元素 → 「做成图片」按钮（站点模块的 toolSlots）
+  let toolPosts = new Set(); // 操作栏里有「做成图片」的帖子：鼠标停上去不再浮出「做成图片」胶囊
   let covered = new Set(); // 有原生按钮的视频：不出浮动按钮组
   const postJobs = new Map(); // 帖子地址 → {p, busy}：按钮上的进度环
   /* 所有网站共用的部分；动效（docs/MOTION.md）：悬停颜色 120ms ease；图标换状态（下载 → 进度 → 下载过了）100ms，新图标 scale .5 + 4px 模糊进来（配方 c7），
@@ -1953,6 +1955,7 @@ svg { display: block; flex: none; }
   }
   function scanNative() {
     if (!site || !site.slots) return;
+    scanTools();
     let list = [];
     if (S.inj) { try { list = site.slots(document) || []; } catch { list = []; } }
     const live = new Set();
@@ -1961,7 +1964,9 @@ svg { display: block; flex: none; }
       live.add(s.bar);
       let nb = natives.get(s.bar);
       if (!nb) { nb = nbMake(s); natives.set(s.bar, nb); }
-      nbPlace(nb, s);
+      // 同一排里有「做成图片」：下载排在它前面（书签、下载、做成图片、分享）。两个都按「排在谁前面」放，不会互相挤来挤去
+      const t = tools.get(s.bar);
+      nbPlace(nb, t && t.host.parentElement === s.parent ? { ...s, before: t.host } : s);
       Object.assign(nb, { s, v: s.videos[0] || null, multi: !!s.multi, unsure: !!s.unsure, align: s.align, side: s.side, image: !!s.image, noteBox: s.box || null });
       if (DEBUG) nb.host.dataset.captaeStyle = `${s.style}|${s.side || ''}|${s.align || ''}`;
       if (!s.multi) for (const v of s.videos) cov.add(v);
@@ -1979,6 +1984,46 @@ svg { display: block; flex: none; }
       nb.host.remove();
       natives.delete(bar);
     }
+  }
+  /** X 操作栏里的「做成图片」（站点模块的 toolSlots）：和下载按钮一样放在网站自己的 DOM 里、样子照旁边的按钮（只有图标，鼠标停上去有提示），
+   *  一直在那一排里，没有进场动画；点了和原来浮出来的胶囊一样，右下角开帖子图片的卡片（xImage）。设置里关掉「在网页上显示下载按钮」时一起收起 */
+  function scanTools() {
+    if (!site.toolSlots) return;
+    let list = [];
+    if (S.inj) { try { list = site.toolSlots(document) || []; } catch { list = []; } }
+    const live = new Set(), posts = new Set();
+    for (const s of list) {
+      const id = postId(s.post);
+      if (!id) continue;
+      live.add(s.bar);
+      posts.add(s.post);
+      let t = tools.get(s.bar);
+      if (!t) { t = toolMake(); tools.set(s.bar, t); }
+      t.post = s.post;
+      nbPlace(t, s);
+      nbTheme(t, s);
+      if (DEBUG) t.host.dataset.captaePost = id;
+    }
+    toolPosts = posts;
+    for (const [bar, t] of tools) {
+      if (live.has(bar)) continue;
+      t.host.remove();
+      tools.delete(bar);
+    }
+  }
+  function toolMake() {
+    const host = document.createElement('captae-ximg');
+    const sr = host.attachShadow({ mode: 'closed' });
+    const st = document.createElement('style');
+    st.textContent = NB_BASE + (site.CSS || '');
+    const say = tr('把这条帖子做成图片');
+    const btn = h('button', { class: 'b x', attrs: { type: 'button', 'aria-label': say, title: say } }, h('span', { class: 'ico' }, icon('image', 19, 2)));
+    sr.append(st, btn);
+    const t = { host, btn, post: null };
+    // X 点帖子任何地方都会打开帖子页：网站收不到我们按钮上的点击和按键
+    for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup']) btn.addEventListener(ev, stopEv);
+    btn.addEventListener('click', () => { if (t.post) xImage(t.post); });
+    return t;
   }
   /** 下载卡片收到的任务进度 → 这条帖子的按钮上的进度环；下完了重新查「下载过了」 */
   function postJob(url, j) {
@@ -2192,12 +2237,20 @@ svg { display: block; flex: none; }
     for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
     return b;
   }
-  /** 帖子的编号：帖子里第一个「/用户名/status/数字」的链接（发帖时间那个），帖子页面上的主帖没有时用网址里的 */
+  /** 帖子的编号：用站点模块认（x.js 的 note，跳过引用帖和它外面那层盖满整块的链接）。
+   *  帖子页上引用了别的帖子的主帖，第一个帖子链接是引用帖外层那个（2026-12-02 实测），原来取第一个链接会做成被引用的那条。
+   *  站点模块还没加载好时退回第一个「/用户名/status/数字」的链接；都认不出时只有最外层的帖子用网址里的编号 */
   function postId(a) {
-    for (const l of a.querySelectorAll('a[href*="/status/"]')) {
-      const m = (l.getAttribute('href') || '').match(/^\/\w{1,15}\/status\/(\d+)$/);
-      if (m) return m[1];
+    if (site?.note) {
+      const own = site.note(a)?.key;
+      if (own) return own;
+    } else {
+      for (const l of a.querySelectorAll('a[href*="/status/"]')) {
+        const m = (l.getAttribute('href') || '').match(/^\/\w{1,15}\/status\/(\d+)$/);
+        if (m) return m[1];
+      }
     }
+    if (a.parentElement?.closest('article')) return '';
     return (location.pathname.match(/\/status\/(\d+)/) || [])[1] || '';
   }
   const postFromUrl = u => (String(u || '').match(/\/status(?:es)?\/(\d+)/) || [])[1] || '';
@@ -2233,7 +2286,10 @@ svg { display: block; flex: none; }
       }
       if (!target && onX) {
         const a = document.elementFromPoint(pt.x, pt.y)?.closest?.('article');
-        if (a && postId(a)) { target = a; kind = 'ximg'; }
+        // 操作栏里已经有「做成图片」的帖子（连同它引用的帖子）不再浮出胶囊；找不到操作栏的照旧浮出来
+        let top = a;
+        while (top && top.parentElement?.closest('article')) top = top.parentElement.closest('article');
+        if (a && postId(a) && !toolPosts.has(top)) { target = a; kind = 'ximg'; }
       }
     }
     clearTimeout(tool.intent);
@@ -2345,6 +2401,45 @@ svg { display: block; flex: none; }
       return problem(e, () => xImage(target));
     }
     const { post, imgs } = data;
+    // 若接口只返回前 4 张而网页 DOM 里有更多配图（X 最多 20 张），从网页补充未重复的图并取回 data URL。
+    // 只在接口回的就是这条帖子时补（编号对不上时补进来的是别的帖子的图）；按网页上的顺序放，最多 6 路同时取，和后台 xPost 一样
+    if (art && site?.images && String(post.id) === String(id) && post.media.length < 20) {
+      const mid = u => (String(u || '').match(/\/media\/([\w-]+)/) || [])[1] || '';
+      const seen = new Set(post.media.map(m => mid(m.url) || m.url));
+      const extra = site.images(art).list.filter(it => {
+        const k = mid(it.shown) || it.shown;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0, 20 - post.media.length);
+      if (extra.length) {
+        // 超过 4 张时格子小，取 medium（最长边 1200）就够，消息也小
+        const many = post.media.length + extra.length > 4;
+        const got = new Array(extra.length);
+        let next = 0;
+        const worker = async () => {
+          while (next < extra.length) {
+            const i = next++;
+            const u = many ? extra[i].shown.replace(/([?&]name=)large\b/, '$1medium') : extra[i].shown;
+            const d = await send({ t: 'fetch-data', url: u }).catch(() => '');
+            if (!d) continue;
+            const dim = await new Promise(res => {
+              const im = new Image();
+              im.onload = () => res({ w: im.naturalWidth || 0, h: im.naturalHeight || 0 });
+              im.onerror = () => res({ w: 0, h: 0 });
+              im.src = d;
+            });
+            got[i] = { url: extra[i].shown, d, dim };
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(6, extra.length) }, worker));
+        for (const g of got) {
+          if (!g) continue;
+          imgs[g.url] = g.d;
+          post.media.push({ kind: 'photo', url: g.url, w: g.dim.w, h: g.dim.h });
+        }
+      }
+    }
     // 正文：网页上显示着 X 的译文（Grok 自动翻译）时译文从网页上读，原文用接口的；显示着原文时译文等选了「译文」「双语」再去读。
     // 长帖（超过 280 字）接口只给前一段：从网页上的原文补全（只要纯文字），网页上显示的是译文时先切到原文读完再切回来
     const have = post.segs.reduce((n, x) => n + x.s.length, 0);
@@ -2357,13 +2452,14 @@ svg { display: block; flex: none; }
       setTrans(shown);
       text = 'trans';
     } else if (shown.text) fill(shown.text);
-    let theme = pageDark() ? 'dark' : 'light', png = null, seq = 0, url = '';
+    let theme = (S.xtheme === 'light' || S.xtheme === 'dark') ? S.xtheme : (pageDark() ? 'dark' : 'light'), orig = !!S.xorig, png = null, seq = 0, url = '', cp = null;
     const prev = h('div', { class: 'cx-shot-prev' });
     const render = async () => {
       const my = ++seq;
+      if (cp) cp.replaceChildren(icon('copy', 14), tr('复制图片'));
       const holder = h('div', { class: 'cx-measure' });
       // cardHTML 里网页来的文字都转义过，图片是后台取回的 data URL；放在我们自己的封闭 Shadow DOM 里，网页碰不到
-      holder.innerHTML = xc.cardHTML(post, imgs, { theme, lang: lang(), text });
+      holder.innerHTML = xc.cardHTML(post, imgs, { theme, lang: lang(), text, orig });
       root.append(holder);
       try {
         await Promise.all([...holder.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
@@ -2389,16 +2485,18 @@ svg { display: block; flex: none; }
     const pick = k => {
       if (theme === k) return;
       theme = k;
+      S.xtheme = k;
       for (const b of seg.children) b.setAttribute('aria-checked', String(b.dataset.k === k));
+      send({ t: 'settings', patch: { xtheme: k } }).catch(() => {});
       render().catch(() => {});
     };
     for (const [k, label] of [['light', tr('浅色')], ['dark', tr('深色')]]) {
       seg.append(h('button', { attrs: { type: 'button', role: 'radio', 'aria-checked': String(theme === k) }, data: { k }, on: { click: () => pick(k) } }, label));
     }
-    // 原文 / 译文 / 双语：帖子在 X 上有翻译时才有这一行。网页上显示着原文、还没读过译文时，选了「译文」「双语」才去读（在网页上切到译文读完再切回来）
-    let opts = null;
+    // 原文 / 译文 / 双语（帖子在 X 上有翻译时） + 填满 / 原比例（有配图时，记进插件设置）
+    let tseg = null, fseg = null;
     if (canTrans) {
-      const tseg = h('div', { class: 'cx-seg', attrs: { role: 'radiogroup', 'aria-label': tr('帖子文字') } });
+      tseg = h('div', { class: 'cx-seg', attrs: { role: 'radiogroup', 'aria-label': tr('帖子文字') } });
       const mark = () => { for (const b of tseg.children) b.setAttribute('aria-checked', String(b.dataset.k === text)); };
       const pickText = async k => {
         if (text === k || tseg.dataset.busy) return;
@@ -2416,9 +2514,24 @@ svg { display: block; flex: none; }
       for (const [k, label] of [['orig', tr('原文')], ['trans', tr('译文')], ['both', tr('双语')]]) {
         tseg.append(h('button', { attrs: { type: 'button', role: 'radio', 'aria-checked': String(text === k) }, data: { k }, on: { click: () => pickText(k) } }, label));
       }
-      opts = h('div', { class: 'cx-shot-opts' }, tseg);
     }
-    const cp = btn(tr('复制图片'), async () => {
+    // 自己没图、引用的帖子有图时也给（引用帖的图同样按这个选项画，没有这一组就改不回来）
+    if (post.media.length || post.quote?.media?.length) {
+      fseg = h('div', { class: 'cx-seg', attrs: { role: 'radiogroup', 'aria-label': tr('图片比例') } });
+      const pickFit = v => {
+        if (orig === v) return;
+        orig = v;
+        S.xorig = v;
+        for (const b of fseg.children) b.setAttribute('aria-checked', String((b.dataset.k === 'orig') === v));
+        send({ t: 'settings', patch: { xorig: v } }).catch(() => {});
+        render().catch(() => {});
+      };
+      for (const [k, label] of [['fill', tr('填满')], ['orig', tr('原比例')]]) {
+        fseg.append(h('button', { attrs: { type: 'button', role: 'radio', 'aria-checked': String((k === 'orig') === orig) }, data: { k }, on: { click: () => pickFit(k === 'orig') } }, label));
+      }
+    }
+    const opts = (tseg || fseg) ? h('div', { class: 'cx-shot-opts' }, ...(tseg ? [tseg] : []), ...(fseg ? [fseg] : [])) : null;
+    cp = btn(tr('复制图片'), async () => {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.blob })]);
         cp.replaceChildren(icon('tick', 14), tr('已复制'));

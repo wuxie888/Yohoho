@@ -1,0 +1,178 @@
+/* 订阅页（pages/Subscriptions.tsx，第 8 批）。左边的条目和下载页的任务行同一种白卡（.cp-job），右边是订阅列表（和下载页详情同一列宽）。
+ * 列表、页签、选中不动画；订阅的设置展开收起用 Collapse（配方 e 的 270ms / 200ms） */
+.sb-col {
+  padding-bottom: 24px;
+}
+.sb-day + .sb-day {
+  margin-top: 14px;
+}
+.sb-dayh {
+  margin: 10px 2px 2px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink-3);
+}
+.sb-item {
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+}
+.sb-item .cp-job-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sb-item[data-state="skipped"] .cp-thumb,
+.sb-item[data-state="skipped"] .cp-job-title {
+  opacity: 0.55;
+}
+.sb-act {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cp-round.sm {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cp-round.sm:hover {
+    background: var(--hover);
+  }
+}
+
+/* 右边：订阅列表 */
+.sb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding-top: 16px;
+}
+.sb-side-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.sb-side-h b {
+  font-weight: 600;
+}
+.sb-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sb-sub {
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--sh-card);
+}
+.sb-sub[data-only] {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
+}
+.sb-sub-h {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px 9px 9px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.sb-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--well);
+}
+.sb-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sb-sub-t {
+  display: grid;
+  min-width: 0;
+}
+.sb-sub-t b,
+.sb-sub-t small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-sub-t b {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ink);
+}
+.sb-sub-t small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sb-sub-t .warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warn);
+}
+/* 新的有几个：只用强调色的字（未读），不铺彩色底块 */
+.sb-n {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sb-sub-set {
+  display: grid;
+  gap: 10px;
+  padding: 2px 12px 12px;
+}
+.sb-sub-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 -8px;
+}
+.sb-sub-btns .danger {
+  margin-left: auto;
+  color: var(--err);
+}
+.sb-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ink-4);
+}
+.sb-err {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+.sb-foot {
+  margin: 4px 6px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.sb-add form {
+  display: grid;
+  gap: 12px;
+}
+/* 下载页「选条目」那一行右边的「订阅这个频道」：靠右，和「下载 N 个」「全部选上」分开 */
+.cp-entries-sub {
+  margin-left: auto;
+}

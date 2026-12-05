@@ -23,6 +23,10 @@ export function modKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
 
 /** 「在访达中显示」这一类（菜单项、按钮） */
 export const REVEAL: Key = platform === "mac" ? N_("在访达中显示") : platform === "win" ? N_("在文件资源管理器中显示") : N_("在文件管理器中显示");
+/** 「复制文件」的说明和复制好以后的提示：能粘贴到哪里（不点具体剪辑软件的名字：各家收不收粘贴来的文件没逐个试过） */
+export const COPY_FILES_TIP: Key = platform === "mac" ? N_("粘贴到剪辑软件或访达里") : platform === "win" ? N_("粘贴到剪辑软件或文件资源管理器里") : N_("粘贴到剪辑软件或文件管理器里");
+export const COPIED_FILES_TIP: Key =
+  platform === "mac" ? N_("可以粘贴到访达或剪辑软件里") : platform === "win" ? N_("可以粘贴到文件资源管理器或剪辑软件里") : N_("可以粘贴到剪辑软件或文件管理器里");
 
 /** 废纸篓 / 回收站，放进句子用占位符：「移到{trash}」 */
 export const TRASH: Key = platform === "mac" ? N_("废纸篓") : platform === "win" ? N_("回收站") : N_("回收站§GNOME、KDE 里的叫法（英文是 Trash）");

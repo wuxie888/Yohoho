@@ -41,7 +41,6 @@
   },
   "还要 1 小时以上": "Queda más de una hora",
   "微信视频号": "WeChat Channels",
-  "暂不支持，这次还下不了": "Aún no es compatible",
   "{site} 视频": "Vídeo de {site}",
   "会自动选最清晰的版本": "Elige automáticamente la mejor calidad",
   "在线视频（M3U8）": "Vídeo en streaming (M3U8)",
@@ -199,5 +198,41 @@
   },
   "没有检查成": "No se pudo comprobar",
   "已经是最新的": "Ya está actualizado",
-  "打开": "Abrir"
+  "打开": "Abrir",
+  "这一版有什么新内容": "Novedades de esta versión",
+  "从 {from} 到 {to} 的新内容": "Novedades de {from} a {to}",
+  "在网页上看完整说明": "Notas completas en la web",
+  "好的": "Vale",
+  "松手放进素材库": "Suelta para añadir a la biblioteca",
+  "松手开始下载": "Suelta para descargar",
+  "视频、声音和图片；文件留在原来的位置": "Vídeos, audio e imágenes. Los archivos se quedan donde están",
+  "放进素材库{n}个": {
+    "one": "Se añadió {n} elemento a la biblioteca",
+    "other": "Se añadieron {n} elementos a la biblioteca"
+  },
+  "{n}个已经在素材库里了": {
+    "one": "{n} ya estaba en la biblioteca",
+    "other": "{n} ya estaban en la biblioteca"
+  },
+  "{n}个不是视频、声音或图片，跳过了": {
+    "one": "Se omitió {n} que no es vídeo, audio ni imagen",
+    "other": "Se omitieron {n} que no son vídeos, audio ni imágenes"
+  },
+  "已经在素材库里了": "Ya está en la biblioteca",
+  "没有放进素材库": "No se añadió nada a la biblioteca",
+  "正在放进素材库": "Añadiendo a la biblioteca",
+  "{n}个文件夹打不开": {
+    "one": "No se pudo abrir {n} carpeta",
+    "other": "No se pudieron abrir {n} carpetas"
+  },
+  "一次最多放 500 个，剩下的再拖一次": "Hasta 500 a la vez. Suelta de nuevo para el resto",
+  "拖进来的东西里没有视频、声音或图片": "Lo que soltaste no tiene vídeos, audio ni imágenes",
+  "用你登录的腾讯元宝解析，画质是预览档": "Se lee con tu sesión de Tencent Yuanbao, en calidad de vista previa",
+  "只认分享出来的链接（weixin.qq.com/sph/…）": "Se está leyendo otro enlace de Channels. Este va después",
+  "订阅": "Suscripciones",
+  "{title}有{n}个新视频": {
+    "one": "{title} tiene {n} vídeo nuevo",
+    "other": "{title} tiene {n} vídeos nuevos"
+  },
+  "一次太多，没有自动下载，去「订阅」里挑着下": "Demasiados a la vez para descargarlos automáticamente. Elige los que quieras en Suscripciones"
 }

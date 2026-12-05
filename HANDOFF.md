@@ -1,6 +1,6 @@
 # Captae 交接文档
 
-2026-11-24 第三轮交接（含收尾修补和最后一轮，版本 0.2.0），2026-11-26 补了公开发布前的改动。2026-11-28 发了 0.3.0、2026-11-30 发了 0.4.0（见下面「公开发布」「0.4.0 发版前的测试和修复」）。下面是真实状态：做了什么、怎么构建和测试、测到什么程度、还有什么没做。
+2026-11-24 第三轮交接（含收尾修补和最后一轮，版本 0.2.0），2026-11-26 补了公开发布前的改动。2026-11-28 发了 0.3.0、2026-11-30 发了 0.4.0、2026-12-03 发了 0.5.0（见下面「公开发布」「0.4.0 发版前的测试和修复」「0.5.0 发版前的测试和修复」）。下面是真实状态：做了什么、怎么构建和测试、测到什么程度、还有什么没做。
 设计和架构看 `docs/DESIGN.md`，界面规范看 `docs/design/README.md`，动效看 `docs/MOTION.md`，多语言看 `docs/I18N.md`，许可证看 `docs/LICENSING.md` 和 `THIRD_PARTY_NOTICES.md`。
 
 ## 现在是什么
@@ -233,6 +233,68 @@ macOS、Windows、Linux 上的开源下载器（AGPL-3.0-or-later），四块共
   正式版桌面端编译有 2 条 unused_mut 警告（只在正式版，app_update.rs:405、remote_cmds.rs:26，0.3.0 就有）。
 - **还是要维护者自己做的**：真账号（Google 通行密钥、B 站密码管理器）在浏览器里登录一次再下要登录的视频。
 
+## issue #5（烧进画面的中文成了方框）和更新说明（2026-11-30，跟 0.5.0 一起发）
+
+用户：「这个修一下吧。之后从下个版本开始，在应用更新前就可以看到更新内容，更新完后也会显示一下有什么内容吧」；定了跟 0.5.0 一起发、现在只写代码和测试、不在 issue #5 下回复。
+提交 8fa7f44、76d4cb9、830bd1d。计划和记录在维护者本机 `work/whats-new/`（`PLAN.md`、截图 `shots/`、Devin 说明和证据 `devin/`、实测脚本 `real-test.py`）。
+
+- **issue #5**：Captae 烧字幕不指定字体，libass 用 Arial，中日韩的字靠系统补字；macOS 上 CoreText 先给系统私有目录的 `PingFangUI.ttc`，libass 打不开，
+  有的电脑接着找得到下载好的苹方，有的找不到，字就成了方框。现在 SRT / VTT 里有中日韩文字时直接指定系统自带的字体（做法和字体表见 DESIGN 第 6 节字幕），
+  Linux 上系统没装中日韩字体时先报「先装 fonts-noto-cjk」、不烧。三个平台实测（Devin，用 0.4.0 包里的 ffmpeg 手动烧中日韩，不指定 vs 指定）：
+  macOS 26.6 原样复现了方框（中文），指定后正常；Windows 不指定也不出方框（DirectWrite 会补），指定后中文用雅黑（原来补成正黑 UI）；
+  Ubuntu 没装中日韩字体时两种都是方框，装了 fonts-noto-cjk 后指定的各用各的字形（不指定的中韩都补成日文字形）。Docker 的 Ubuntu 里装字体前后各真烧了一次。
+- **更新说明**：每个版本一份 `apps/desktop/release-notes/<版本>.json`（8 种语言）。更新前（「重新打开」前的弹窗、设置 › 关于）显示新版本的说明（来自 latest.json 的 `notes`，发版脚本从这个文件生成）；
+  更新后第一次打开弹「已更新到 x」（应用里打包了各版本的说明，跳过的版本也列出来）。做法见 DESIGN 15.3、15.6。
+  演示构建截图（中英德日法、最窄窗口）；开发版真后端（`work/whats-new/real-test.py`，假的本机更新服务）4 项过；`i18n.py check --strict` 也查说明文件。
+- **发 0.5.0 时要做的**：`apps/desktop/release-notes/0.5.0.json` 里现在是这两条，0.5.0 其他功能做完往里加（8 种语言、条数一样），再照「公开发布」那一节发。
+  0.4.0 的 Captae 不认新的说明格式：0.4.0 的用户更新到 0.5.0 时，更新前还是只看到版本号，更新后能看到说明；从 0.5.0 往后的更新，更新前也看得到。
+- **待查**（0.4.0 发布后的真更新测试里看到的）：Linux AppImage 上浏览器插件没自己跟到 0.4.0，Devin 手动点了刷新；Windows、macOS 都是自己跟上的，
+  插件每分钟才打一次招呼，截图看不出 Devin 等了多久，可能只是没等够。下次有 Linux 真机时装着插件更新一次、等两分钟看看。
+  （2026-12-02 0.5.0 发版前 Linux 那台升级后什么都不碰，约 6 分钟自己跟上了：是没等够，不是 bug。）
+
+## 参考 sdown 的几批（2026-11-30）
+
+用户让看 kieranpatel191/sdown（Captae 0.2.0 的 AGPL 分支，只做了 macOS）有什么可以借的。只借思路、代码自己写（sdown 新加的代码没签贡献者协议，拷进来以后换不成 MIT，见 `docs/LICENSING.md`）。
+调研、计划、设计稿、每批的实测脚本和记录在维护者本机 `work/sdown-ideas/`（`RESEARCH.md`、`PLAN.md`、`PLAN-DETAIL.md`、`design/`、`test/b*_real.py`）。用户选了下面 8 批，第 6 批（语音识别换 whisper.cpp）不做。
+
+- 第 1 批 下载输入框（1d6b00a）：分享文案里取链接、几条一起下、「素材库里已有」、链接带时间点预填「只下一段」、下完那一行「生成字幕」。
+- 第 2 批 逐句字幕（585d26e）：`cues` 表 + FTS5 trigram，搜到字幕里的话列出哪一句、第几秒，剪出这一句、几句拼成一段；MCP `search_cues` / `get_cues`，命令行 `captae cues`。DESIGN 第 6、7 节。
+- 第 5 批 MCP 提示词模板和资源（9243c10）：由用户自己的 AI 来跑，Captae 不花额度。DESIGN 第 7 节。
+- 第 3 批 拖进来、复制文件（dea42b5、54d5514）：asset 协议只放行拖进来的那几个文件；Linux 上从网页拖链接时主窗口不跳过去（`drag_link::nav_guard`）。
+- 第 4 批 双语字幕、显卡编码（ec88504）：DESIGN 第 6 节字幕、「显卡编码」。
+- 第 7 批 图集（805e4f7、faa400c）：桌面端下小红书图文、抖音图集，实况图存成苹果的实况照片。DESIGN 4.10。
+- 第 9 批 微信视频号（c0327ff）：只做分享链接，借用户在 Captae 里登录的元宝解析，ISAAC64 自己写。解密属于绕过技术保护措施，用户知道后决定要做（`work/channels/RESEARCH.md` 第 6 节）。DESIGN 4.11。
+- 第 8 批 订阅（3c54307）：侧栏新的一页，每 6 小时查一次。DESIGN 4.12。
+- 测试：每批都在 Mac 隐藏测试版上实测（共 54 项）、Docker Ubuntu、Windows 交叉检查，单独审查过。Devin 在 Windows、Linux 上测过第 3、4、7 批（805e4f7），Linux 拖链接的问题就是那次发现的。
+- 测试开关 `CAPTAE_TEST_XHS_ORIGIN`、`CAPTAE_TEST_CHANNELS_ORIGIN`（把小红书、元宝的接口改到本机假服务）只在调试版里（0.5.0 发版前 Windows 打包检查发现原来正式版里也有，改了）。
+- 没做的：真的拖出到剪辑软件（三个平台的原生拖拽要另外调研）；⌘K、菜单栏、空闲时自动转写；抖音验证后留 10 分钟详情（会打断验证）。
+
+## 0.5.0 发版前的测试和修复（2026-12-02）
+
+用户：「把我们目前的这些更新总结一下，之后全面跑一次 E2E 测试，之后把现在两个 PR 都合进来，之后发版」。计划和逐步记录在维护者本机 `work/release-0.5.0/PLAN.md`（日志 `logs/`、审查 `review/REPORT.md`、Devin 说明 `devin/`）。
+用户定的：Devin 三台都用（候选包 + 发布后真更新）；真账号由用户在看得见的开发版（`work/release-0.5.0/joint.py`，标识 `app.captae.dev.joint`）里登录元宝小号和小红书，我来测。
+
+- **合进来的**：公开仓库 `main` 上维护者改的两次 README（README 英文版同步了徽章和 star 历史图）；外部贡献 PR #7（liuxiaoyusky，B 站完整下载按 8 MiB 分块请求，避开 HTTP 567）、
+  PR #9（iF2007，X「做成图片」最多 20 张、填满 / 原比例、记住浅深色，关 issue #8），两位都签了贡献者协议，用合并提交保留作者的提交。做法写进 DESIGN 4.1、第 8 节。
+- **独立审查**（`review/REPORT.md`）：高 0、中 3、低 5，都改了（59f3f1f）：X 引用了别的帖子的帖子页上「做成图片」做成被引用的那条（真 X 上确认：主帖第一个帖子链接是引用帖外层那个），
+  `postId` 改用站点模块的 `note`；PR #9 补的图按网页顺序、6 路、超过 4 张取 `name=medium`；烧字幕选字体按数量判断，「・」「ー」只算标点（中文译名里一个「・」会选到日文字体、缺简体字）；B 站录直播不分块。
+- **打包时查出来的**：
+  - 全新的编译目录里 release 编不过：设了 `MACOSX_DEPLOYMENT_TARGET`（12 及以上）时，strip 过的过程宏动态库在 Xcode 27.2 / macOS 27.2 上加载不了（mis-aligned LINKEDIT string pool）。
+    主目录的 `target/` 一直复用 11-24 没设部署目标时编的过程宏，所以 0.4.0 没碰上。`Cargo.toml` 加 `[profile.release.build-override] strip = false`（bc29aee）。
+  - 正式版里留着两个测试开关（见上一节），Windows 打包检查拦下（c0e5ff6）。
+  - 订阅页弹层的提交按钮借用侧栏「订阅」词条，英文是名词（3a726d0）。
+- **测试**：本机全套检查（`run-checks.sh`）、Docker Ubuntu 22.04（核心库 345，2 个 `engine::remux` 老问题）、各批实测 54 项和更新说明实测（改成从 0.4.0 升 0.5.0）都在候选分支上重跑过；
+  PR #9 在 Chrome for Testing 里对真 X 帖子 11 项（`t_pr9.py`）；PR #7 用候选分支的命令行真下 B 站公开视频三次（这台电脑碰不到 567）。
+- **和维护者一起实测**（看得见的开发版 `joint.py`，维护者登录元宝小号）：视频号接口现在回的是新样子 `data.feedInfo`（直接给 H.264 / H.265 地址、没加密），原来的代码只认 `data.object`，
+  两条真链接都报「元宝的解析方式变了」；改成新旧都认、取 H.264（3ba8adc），两条都下完、完整解码过。小红书维护者不登录，抖音图集没去验证，这一版这两样没用真账号测过。
+- **Devin 三台真机**（候选包，说明和证据在维护者本机 `work/release-0.5.0/devin/`）：每台先装 0.4.0 再盖 0.5.0，「已更新到 0.5.0」只弹一次、数据设置都在；各批新功能、issue #5、PR #7、PR #9、回归、卸载、AppImage 都过了
+  （Linux 上界面「只下一段」弹层的时间框、X 操作栏的点击是那台机器的自动化点不准，macOS、Windows 都过）。插件跟着换：Linux 那台什么都不碰约 6 分钟自己跟上，上面「待查」那一条可以划掉。
+  查出来、修了的（都不是这一版新改出来的）：
+  - Windows 手动运行新版安装程序、选「先卸载旧版」报「Unable to uninstall!」：安装钩子 `stop-helpers.ps1` 把原地运行的旧版 `uninstall.exe` 也结束了。现在跳过自己往上的进程和卸载程序（b40abfa）；
+    0.4.0 的卸载程序里还是旧脚本，从 0.4.0 手动升级还会碰上（发布说明写了改选「不卸载」），应用内更新不走这一步。
+  - 下到一半退出再继续，保存位置里有同名文件时另起新名字从头下（dfb1f09）；同名的两个直链任务同时在列表里时第二个接着写第一个的半截文件（9bea488）。DESIGN 4.1。
+  - 下完写的大小是下载中偏大的预估（YouTube 743 MB 实际 173 MB，dfb1f09）；同一个链接再下一次时 yt-dlp 直接用已有的文件、记录里什么都没写（b40abfa）；重开后暂停的任务写「已下载的 0 MB 会保留」（a14fdee）。
+
 ## 目录
 
 ```
@@ -391,8 +453,18 @@ scripts/render-dmg-background.sh              # 改了安装包窗口的背景�
   Windows / Linux 是 release-winlinux.yml 46388813227 按标签打的（检查都过，Windows 两条提醒是没签名）；`release-sign-updates.sh v0.4.0 --run 46388813227` 先 `--no-upload` 演练再上传，
   三个安装包和 CI 日志的 SHA256 对上、四个签名核对过、SHA256SUMS.txt 和本机逐个核对过。发布说明写了 macOS 11 上装着 0.3.0 的先别更新（最低系统改成 12）。
   测试和修复见上面「0.4.0 发版前的测试和修复」，过程记在维护者本机 `work/release-0.4.0/PLAN.md`。候选分支 `rc/0.4.0` 用完删了。
+  发布后 Devin 三台从 0.3.0 真的走了一次应用内更新到 0.4.0（Windows NSIS、Linux AppImage、macOS）：都过；在下的任务接着下（Windows、macOS 测到）、插件跟着换（Windows、macOS 自己跟上，Linux 手动点了刷新，见上面「待查」）。
+- 2026-12-03 发布了 v0.5.0（GitHub 记 2026-12-02T18:21:56Z）：https://github.com/sol1560/Captae/releases/tag/v0.5.0 （标签指向 9bea488；dmg、Windows 安装程序、deb、AppImage，四个平台的更新包和 `.sig`、`latest.json`，
+  4 个 GPL 源码包（附带程序版本没变，沿用 0.4.0 的）、SHA256SUMS.txt，共 15 个文件）。macOS 包用 9bea488 本机打的（公证 0 条提醒、check-bundle 全过），
+  Windows / Linux 是 release-winlinux.yml 46934268723 按标签打的（检查都过，Windows 两条提醒是没签名）；`release-sign-updates.sh v0.5.0 --run 46934268723` 先 `--no-upload` 演练再上传，
+  三个安装包和 CI 日志的 SHA256 对上、四个签名核对过、SHA256SUMS.txt 和本机 14 个文件逐个核对过。合进了 PR #7、#9；issue #8 推送合并时没被「Closes #8」自动关，留给维护者决定。
+  测试和修复见上面「0.5.0 发版前的测试和修复」，过程记在维护者本机 `work/release-0.5.0/PLAN.md`。候选分支 `rc/0.5.0`、`test/sdown-b1-b7` 用完删了。
+  发布后 Devin 三台从 0.4.0 真的走了一次应用内更新到 0.5.0（证据在 `work/release-0.5.0/devin/ev-update-*`）：自己查到新版、后台下好、「重新打开」装上、「已更新到 0.5.0」只弹一次、关于页 0.5.0，三台都过；
+  Windows 安装程序静默装完，没有文件占用。更新时在下的任务接着下：Windows（16% 时更新，没点继续就接着下完）、macOS（41%）测到，Linux 那次更新前就快下完了，没测到（Linux 重开接着下在发版前测过）。
+  插件跟着换：Windows 约 2 分钟扩展页就是 0.5.0；macOS、Linux 那两台 Chrome 加不上解压的插件（Linux 连最小的测试插件都加不上），只核到插件文件换成了 0.5.0。
+  看到但不改的小地方（以前就这样）：`captae --version` 不认（`captae help` 第一行是版本）；超过 1 GiB 的直链下载中总大小按 aria2 的读数算，aria2 只给一位小数（1.1GiB），比真实大小少几个百分点，下完写真实大小。
 - 以后在本地分支 `public-main` 上开发（跟踪公开仓库的 `main`）。旧历史在本地 `round3` 等分支和远端 `archive`（`Captae-archive`），不要推到公开仓库。
-- 发新版：改四处版本号 → macOS 用 `scripts/build-release.sh`（也打出应用内更新用的 `.app.tar.gz` 和签名）→ 推标签、建草稿 Release 传 dmg 和源码包 → 手动运行 `release-winlinux.yml`（填标签、勾上传）
+- 发新版：先写这一版的更新说明 `apps/desktop/release-notes/<版本>.json`（8 种语言，应用里更新前后都显示它，发版脚本没有它就停）→ 改四处版本号 → macOS 用 `scripts/build-release.sh`（也打出应用内更新用的 `.app.tar.gz` 和签名）→ 推标签、建草稿 Release 传 dmg 和源码包 → 手动运行 `release-winlinux.yml`（填标签、勾上传）
   → `scripts/release-sign-updates.sh <标签>`（签 Windows / Linux 的更新签名、生成 `latest.json`、补 `SHA256SUMS.txt`，见 DESIGN 15.6）→ 发布。点「发布」那一刻，装着 0.3.0 以后版本的用户就会收到更新。
 
 ## 应用内更新（2026-11-28，0.3.0 起）

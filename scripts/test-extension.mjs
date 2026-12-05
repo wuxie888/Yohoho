@@ -14,6 +14,7 @@ const ig = await import('../extension/lib/sites/instagram.js');
 const fb = await import('../extension/lib/sites/facebook.js');
 const tt = await import('../extension/lib/sites/tiktok.js');
 const subs = await import('../extension/lib/subs.js');
+const sniff = await import('../extension/lib/sniff.js');
 
 const loc = href => { const u = new URL(href); return { href: u.href, pathname: u.pathname, search: u.search, origin: u.origin, hostname: u.hostname }; };
 
@@ -125,4 +126,16 @@ test('字幕语言代码：B 站 AI 字幕 ai-zh 的语言是 zh（原来取成 
   assert.ok(subs.isAi('ai-en') && !subs.isAi('ain') && !subs.isAi('ai'));
   // 名字：浏览器自带的语言名（content.js 的 subName 用的就是它）
   assert.equal(new Intl.DisplayNames(['zh-CN'], { type: 'language' }).of(subs.langCode('ai-zh')), '中文');
+});
+
+test('复制的文字：一整段链接、App 分享出来的一小段文字都取出那条链接；两条、普通网页、太长不算（和 clipboard.rs is_media_link 一样）', () => {
+  assert.equal(sniff.mediaLinkIn('https://www.youtube.com/watch?v=aqz-KE-bpKQ'), 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+  assert.equal(sniff.mediaLinkIn('3.85 复制打开抖音，看看【某某的作品】大兔子 https://v.douyin.com/iRNBho6u/ 07/18 a@B.gO kcN:/ '), 'https://v.douyin.com/iRNBho6u/');
+  assert.equal(sniff.mediaLinkIn('https://youtu.be/aaaaaaaaaaa 和 https://youtu.be/bbbbbbbbbbb'), '');
+  assert.equal(sniff.mediaLinkIn('看这篇 https://news.example.com/article'), '');
+  assert.equal(sniff.mediaLinkIn('字'.repeat(600) + ' https://youtu.be/aaaaaaaaaaa'), '');
+  assert.equal(sniff.isMediaLink('https://a.example.com/x.mp4'), true);
+  // 没有空白、前面贴着中文、后面紧跟全角逗号；不是有效网址的不算一条（和 detect.rs pick_links 一样）
+  assert.equal(sniff.mediaLinkIn('看这个https://youtu.be/aaaaaaaaaaa，好看'), 'https://youtu.be/aaaaaaaaaaa');
+  assert.equal(sniff.mediaLinkIn('https://localhost:8080/a 看 https://youtu.be/aaaaaaaaaaa'), 'https://youtu.be/aaaaaaaaaaa');
 });

@@ -678,6 +678,14 @@ button {
 .cp-hint-row[data-tone="warn"] > svg {
   color: var(--warn);
 }
+.cp-hint-row[data-tone="ok"] > svg {
+  color: var(--ok);
+}
+/* 行里的「打开」「只下这一段」：跟在说明后面，说明太长时说明省略、它不缩 */
+.cp-hint-row .cp-link {
+  flex: none;
+  margin-left: 2px;
+}
 .cp-composer-bar .end {
   margin-left: auto;
   display: flex;
@@ -2495,6 +2503,10 @@ button {
 .cp-stats .cp-link {
   margin-left: auto;
 }
+/* 完成那一行有两个链接（在访达中显示、生成字幕）：一起靠右，中间正常间距 */
+.cp-stats .cp-link + .cp-link {
+  margin-left: 4px;
+}
 /* 行窄的时候，进度那一行按项换行，不把一项拆成两行 */
 .cp-stats {
   flex-wrap: wrap;
@@ -2691,6 +2703,60 @@ button {
   color: var(--ink-2);
 }
 
+/* 更新说明（shell/AppUpdate.tsx 的 NoteList：更新前的弹窗、更新后的「已更新到」、设置 › 关于）：
+   一条一行，前面一个小灰点；**粗体** 开头是小标题。不配图标、不上颜色（docs/design/README.md 第 9 节） */
+.cp-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.cp-notes li {
+  position: relative;
+  padding-left: 14px;
+}
+.cp-notes li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
+.cp-notes b {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* 跨了几个版本：按版本分组，版本号是小灰字 */
+.cp-notes-v + .cp-notes-v {
+  margin-top: 16px;
+}
+.cp-notes-v h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+/* 更新前的弹窗：说明和下面「还有任务在下载」那两句之间留点空 */
+.cp-notes + .cp-dlg-p {
+  margin-top: 12px;
+}
+.cp-set-notes {
+  padding: 10px 0;
+}
+.cp-set-notes .cp-notes {
+  padding-top: 10px;
+  font-size: 12.5px;
+}
+
 /* ---------------- 设置 ---------------- */
 .cp-set-row .acts {
   display: flex;
@@ -2830,4 +2896,102 @@ button {
 .cp-set-en {
   color: var(--ink-3);
   font-weight: 400;
+}
+
+/* ---------------- 拖进窗口（shell/DropZone.tsx） ----------------
+ * 整个窗口蒙一层浅色（不压黑、不模糊），中间一张玻璃卡片（浮在内容上的东西才用玻璃）。
+ * MOTION.md 第 3 节 n：进 150ms ease-out-quint（卡片 .98 起，keyframes），拖走、松手时 120ms 淡出（transition，中途拖回来能接上）；减少动效时只淡入淡出 */
+.cp-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(247, 247, 247, 0.55);
+  pointer-events: none;
+  animation: cp-drop-in 150ms var(--ease-out-quint);
+  transition: opacity 120ms var(--ease-out-quint);
+}
+.cp-drop[data-out] {
+  opacity: 0;
+}
+.cp-drop-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 300px;
+  max-width: 420px;
+  padding: 26px 32px 24px;
+  border-radius: var(--r-2xl);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  text-align: center;
+  animation: cp-drop-card 150ms var(--ease-out-quint);
+}
+.cp-drop-card .ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--well);
+  color: var(--ink-2);
+}
+.cp-drop-card b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cp-drop-card span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+@keyframes cp-drop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cp-drop-card {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-drop-card {
+    animation-name: cp-drop-in;
+  }
+}
+
+/* 下载微信视频号之前（Downloads.tsx 的 cp-chask）：三条，每条一个小图标（不上色）、一句粗体、一句说明 */
+.cp-chask-list {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.cp-chask-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.cp-chask-list li > svg {
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.cp-chask-list b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
 }

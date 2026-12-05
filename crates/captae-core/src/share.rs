@@ -175,18 +175,19 @@ pub async fn share(core: &Core, o: ShareOpts, on: impl Fn(f64, &str)) -> Result<
     on(0.45, &tr!("正在整理文字稿"));
     let src_url = if a.page.is_empty() { a.url.clone() } else { a.page.clone() };
     let work = core.paths.work.join(format!("share-subs-{asset_id}"));
-    let (cues, source) = match subtitle::platform(core, &src_url, o.language.as_deref(), &work).await {
-        Ok((c, _)) => (c, Some("platform".to_string())),
+    let (cues, source, lang) = match subtitle::platform(core, &src_url, o.language.as_deref(), &work).await {
+        Ok((c, l)) => (c, Some("platform".to_string()), l),
         Err(_) => match subtitle::whisper(core, &a.path, o.language.as_deref(), &core.settings().whisper_model, |p| on(0.45 + p * 0.3, &tr!("正在把语音转成文字"))).await {
-            Ok((c, _)) => (c, Some("faster-whisper".to_string())),
+            Ok((c, l)) => (c, Some("faster-whisper".to_string()), l),
             Err(e) => {
                 tracing::warn!("share: no transcript: {e}");
-                (vec![], None)
+                (vec![], None, String::new())
             }
         },
     };
     if !cues.is_empty() {
         core.lib.set_transcript(asset_id, &subtitle::to_txt(&cues))?;
+        subtitle::store_cues(core, asset_id, &lang, if source.as_deref() == Some("platform") { "platform" } else { "whisper" }, &cues);
     }
 
     // 3. 关键帧
@@ -234,6 +235,29 @@ pub fn copy_bundle(md: &str, frames: &[PathBuf]) -> Result<()> {
     let html = format!("<pre>{}</pre>", md.replace('&', "&amp;").replace('<', "&lt;"));
     ctx.set(vec![ClipboardContent::Text(md.to_string()), ClipboardContent::Html(html), ClipboardContent::Files(files)]).map_err(|e| anyhow!("{e}"))?;
     Ok(())
+}
+
+/// 把文件本身放进剪贴板（素材库的「复制文件」，2026-11-30）：像在访达里 ⌘C，可以粘贴到剪映、Final Cut、访达、微信里
+#[cfg(feature = "clipboard")]
+pub fn copy_files(paths: &[PathBuf]) -> Result<()> {
+    use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext};
+    if crate::clipboard::writes_disabled() {
+        tracing::info!("测试开关 CAPTAE_TEST_NO_CLIPBOARD 开着：「复制文件」没有写系统剪贴板（{} 个文件：{}）", paths.len(), paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(" | "));
+        return Ok(());
+    }
+    let ctx = ClipboardContext::new().map_err(|e| anyhow!("{e}"))?;
+    // Linux：clipboard-rs 把路径直接接在 file:// 后面、不编码，文件名里有 #、%、空格、中文时文件管理器认不出来；先写成编码好的 file:// 地址（它原样用）
+    #[cfg(target_os = "linux")]
+    let files: Vec<String> = paths.iter().map(|p| url::Url::from_file_path(p).map(|u| u.to_string()).unwrap_or_else(|_| p.display().to_string())).collect();
+    #[cfg(not(target_os = "linux"))]
+    let files: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+    ctx.set(vec![ClipboardContent::Files(files)]).map_err(|e| anyhow!("{e}"))?;
+    Ok(())
+}
+
+#[cfg(not(feature = "clipboard"))]
+pub fn copy_files(_: &[PathBuf]) -> Result<()> {
+    Err(anyhow!(crate::tr!("这个版本没有剪贴板支持")))
 }
 
 #[cfg(not(feature = "clipboard"))]

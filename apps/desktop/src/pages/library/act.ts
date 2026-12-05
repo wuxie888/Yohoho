@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { joinList, N_, t, type Key } from "@/i18n";
 import { copyText, errText, invoke, openUrl, reveal } from "@/lib/bridge";
-import { REVEAL, TRASH } from "@/lib/os";
+import { COPIED_FILES_TIP, REVEAL, TRASH } from "@/lib/os";
 import { notify } from "@/lib/notify";
 import { go } from "@/lib/route";
 import { addJob, getState, onEvent, useApp } from "@/lib/store";
@@ -35,6 +35,8 @@ export type Op = {
   err?: string;
   /** 开始的时刻：完成时只给最近这一次画勾 */
   at: number;
+  /** 后端给这一步写的一句说明（显卡编不了时「换成普通编码重来」，core tasks::note） */
+  note?: string;
   /** 后端的任务编号（从 task 事件认出来的）：有了它才能取消 */
   task?: number;
   /** 别处发起的任务：后端的任务标题（「拼接 3 段视频」），进度块上照着显示 */
@@ -106,6 +108,7 @@ export function useOp(id: number, k: OpKind): Op | undefined {
       at: -ext.id,
       task: ext.id,
       label: ext.title,
+      note: ext.note,
       stopping: stopping.has(ext.id),
       fmt: k === "convert" ? ext.title.split("→").pop()?.trim() : undefined,
     };
@@ -126,8 +129,8 @@ onEvent("task", (ev) => {
   const op = getOp(task.assetId, k);
   if (!op || op.st !== "run" || task.st !== "run") return;
   // 认自己的任务编号：开始以后第一个新出现的同类任务（开始前就在跑的是别处发起的）
-  if (op.task == null && !op.skip?.includes(task.id)) patchOp(task.assetId, k, { task: task.id, p: task.pct });
-  else if (op.task === task.id) patchOp(task.assetId, k, { p: task.pct });
+  if (op.task == null && !op.skip?.includes(task.id)) patchOp(task.assetId, k, { task: task.id, p: task.pct, note: task.note });
+  else if (op.task === task.id) patchOp(task.assetId, k, { p: task.pct, note: task.note });
 });
 
 /** 跑一个处理：记进度，完成或失败都更新 op，失败时返回 null；被取消时清掉 op（进度块收起），返回 STOPPED */
@@ -230,6 +233,14 @@ export function copyLink(a: Asset) {
 export function openSource(a: Asset) {
   const u = sourceUrl(a);
   if (u) openUrl(u).catch((e) => notify(t("打不开网页"), errText(e)));
+}
+/** 复制文件本身（剪贴板里是文件，像在访达里 ⌘C）：粘贴到剪映、Final Cut、访达、微信里。后端 copy_files 用 clipboard-rs 写文件列表 */
+export function copyFiles(L: Asset[]) {
+  const ok = L.filter((a) => a.exists);
+  if (!ok.length) return;
+  invoke<number>("copy_files", { ids: ok.map((a) => a.id) })
+    .then((n) => notify(n > 1 ? t("复制了{n}个文件", { n }) : t("文件已复制"), t(COPIED_FILES_TIP)))
+    .catch((e) => notify(t("没有复制"), errText(e)));
 }
 export function copyPath(a: Asset) {
   copyText(a.path)
@@ -388,7 +399,7 @@ export async function convertMany(L: Asset[], skipped: string) {
 
 /* ---------------- 字幕 ---------------- */
 
-export type SubOpts = { source: "platform" | "whisper"; language: string | null; format: string; translate_to: string | null };
+export type SubOpts = { source: "platform" | "whisper"; language: string | null; format: string; translate_to: string | null; /** 原文 + 译文（双语）：SRT / VTT 一句两行，嵌进画面时两种样式 */ bilingual?: boolean };
 
 export async function subtitle(a: Asset, opts: SubOpts, burn: boolean, steps: string[]) {
   const r = await run<SubResult>(a, "subtitle", "task_subtitle", { id: a.id, opts, burn }, { steps });

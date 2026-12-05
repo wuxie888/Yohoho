@@ -35,7 +35,6 @@
   "还要约{n}分钟": "Noch ca. {n} Min.",
   "还要 1 小时以上": "Noch über 1 Stunde",
   "微信视频号": "WeChat Channels",
-  "暂不支持，这次还下不了": "Noch nicht unterstützt, Download vorerst nicht möglich",
   "{site} 视频": "Video von {site}",
   "会自动选最清晰的版本": "Wählt automatisch die beste Qualität",
   "在线视频（M3U8）": "Streaming-Video (M3U8)",
@@ -190,5 +189,41 @@
   },
   "没有检查成": "Prüfung fehlgeschlagen",
   "已经是最新的": "Bereits aktuell",
-  "打开": "Öffnen"
+  "打开": "Öffnen",
+  "这一版有什么新内容": "Neu in dieser Version",
+  "从 {from} 到 {to} 的新内容": "Neu von {from} bis {to}",
+  "在网页上看完整说明": "Alle Hinweise im Web",
+  "好的": "OK",
+  "松手放进素材库": "Loslassen, um zur Mediathek hinzuzufügen",
+  "松手开始下载": "Loslassen zum Herunterladen",
+  "视频、声音和图片；文件留在原来的位置": "Videos, Audio und Bilder. Die Dateien bleiben, wo sie sind",
+  "放进素材库{n}个": {
+    "one": "{n} Eintrag zur Mediathek hinzugefügt",
+    "other": "{n} Einträge zur Mediathek hinzugefügt"
+  },
+  "{n}个已经在素材库里了": {
+    "one": "{n} war schon in der Mediathek",
+    "other": "{n} waren schon in der Mediathek"
+  },
+  "{n}个不是视频、声音或图片，跳过了": {
+    "one": "{n} übersprungen, kein Video, Audio oder Bild",
+    "other": "{n} übersprungen, keine Videos, Audios oder Bilder"
+  },
+  "已经在素材库里了": "Schon in der Mediathek",
+  "没有放进素材库": "Nichts zur Mediathek hinzugefügt",
+  "正在放进素材库": "Wird zur Mediathek hinzugefügt",
+  "{n}个文件夹打不开": {
+    "one": "{n} Ordner ließ sich nicht öffnen",
+    "other": "{n} Ordner ließen sich nicht öffnen"
+  },
+  "一次最多放 500 个，剩下的再拖一次": "Höchstens 500 auf einmal. Für den Rest noch einmal ablegen",
+  "拖进来的东西里没有视频、声音或图片": "Im Abgelegten sind keine Videos, Audios oder Bilder",
+  "用你登录的腾讯元宝解析，画质是预览档": "Wird über deine Tencent-Yuanbao-Anmeldung gelesen, in Vorschauqualität",
+  "只认分享出来的链接（weixin.qq.com/sph/…）": "Ein anderer Channels-Link wird gerade gelesen. Dieser ist als Nächstes dran",
+  "订阅": "Abos",
+  "{title}有{n}个新视频": {
+    "one": "{title} hat {n} neues Video",
+    "other": "{title} hat {n} neue Videos"
+  },
+  "一次太多，没有自动下载，去「订阅」里挑着下": "Zu viele auf einmal für den automatischen Download. Wähle unter „Abos“ aus, was du willst"
 }

@@ -9,6 +9,7 @@
 //!   captae update [--force]                  检查下载引擎（yt-dlp）有没有新版，有就下载、验签、自检后换上
 //!   captae engine [--health]                 下载引擎的版本、来源和自动更新状态；--health 体检正在用的新版
 //!   captae query [关键词]                     检索素材库
+//!   captae cues search <词> / get <编号>       搜字幕里说的话、读一条素材的逐句字幕（2026-11-30）
 //!   captae status                            看看桌面端和工具是否就绪
 //!
 //! probe、download、update、engine 加 `--json` 输出一行机器读的 JSON。
@@ -65,6 +66,9 @@ impl Backend for Remote {
     fn settings(&self) -> Settings {
         Settings::load(&self.1.settings())
     }
+    fn paths(&self) -> Option<Paths> {
+        Some(self.1.clone())
+    }
 }
 
 struct Local(Core);
@@ -76,6 +80,9 @@ impl Backend for Local {
     fn settings(&self) -> Settings {
         self.0.reload_settings();
         self.0.settings()
+    }
+    fn paths(&self) -> Option<Paths> {
+        Some(self.0.paths.clone())
     }
 }
 
@@ -99,9 +106,51 @@ impl Backend for Auto {
     fn settings(&self) -> Settings {
         Settings::load(&self.paths.settings())
     }
+    fn paths(&self) -> Option<Paths> {
+        Some(self.paths.clone())
+    }
 }
 
 // ------------------------------------------------------------------ 参数
+
+/// `captae cues search <词>`：哪些素材的哪几句里有这几个字；`captae cues get <编号> [--lang 语言]`：一条素材的逐句字幕。
+/// 和 AI 助手的 search_cues / get_cues 是同一个（桌面端开着时交给它，没开在本进程里查）
+async fn cues(args: &[String]) -> Result<i32> {
+    let b = Auto { paths: paths()?, local: Default::default() };
+    match args.get(1).map(String::as_str) {
+        Some("search") => {
+            let q = args[2..].iter().filter(|x| !x.starts_with("--")).cloned().collect::<Vec<_>>().join(" ");
+            if q.trim().is_empty() {
+                return Err(usage(tr!("要写搜什么：captae cues search <词>")));
+            }
+            let r = b.call(captae_core::agent::CLI_CLIENT.into(), "search_cues".into(), json!({"q": q, "per": 5, "limit": 20})).await?;
+            for g in r["results"].as_array().cloned().unwrap_or_default() {
+                println!("{:>5}  {}", g["item"]["asset_id"], g["item"]["title"].as_str().unwrap_or(""));
+                for l in g["lines"].as_array().cloned().unwrap_or_default() {
+                    println!("       {:>8}  {}", captae_core::util::clock(l["start"].as_f64().unwrap_or(0.0)), l["text"].as_str().unwrap_or(""));
+                }
+                let more = g["more_lines"].as_u64().unwrap_or(0);
+                if more > 0 {
+                    println!("       {}", tr!("还有 {n} 句", n = more));
+                }
+            }
+            eprintln!("{}", tr!("{n} 句，在 {m} 个素材里", n = r["lines"], m = r["items"]));
+            Ok(OK)
+        }
+        Some("get") => {
+            let id: i64 = args.get(2).and_then(|x| x.parse().ok()).ok_or_else(|| usage(tr!("要写素材编号：captae cues get <编号>")))?;
+            let r = b.call(captae_core::agent::CLI_CLIENT.into(), "get_cues".into(), json!({"asset_id": id, "lang": arg_val(args, "--lang")})).await?;
+            for l in r["cues"].as_array().cloned().unwrap_or_default() {
+                println!("{:>8} → {:<8}  {}", captae_core::util::clock(l["start"].as_f64().unwrap_or(0.0)), captae_core::util::clock(l["end"].as_f64().unwrap_or(0.0)), l["text"].as_str().unwrap_or(""));
+            }
+            if r["cues"].as_array().is_none_or(|a| a.is_empty()) {
+                eprintln!("{}", tr!("这条素材还没有逐句字幕，先在素材库里生成字幕"));
+            }
+            Ok(OK)
+        }
+        _ => Err(usage(tr!("用法：captae cues search <词> 或 captae cues get <编号> [--lang 语言]"))),
+    }
+}
 
 /// 用法不对（退出码 2）。
 #[derive(Debug)]
@@ -529,6 +578,7 @@ async fn run(args: &[String]) -> Result<i32> {
             eprintln!("{}", tr!("共 {n} 项", n = r["count"]));
             Ok(OK)
         }
+        "cues" => cues(args).await,
         "status" => {
             let p = paths()?;
             let app = Client::connect(&p.control()).await.is_some();
@@ -551,7 +601,7 @@ async fn run(args: &[String]) -> Result<i32> {
             Ok(OK)
         }
         "help" | "--help" | "-h" => {
-            println!("{}", tr!("Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）", version = env!("CARGO_PKG_VERSION")));
+            println!("{}", tr!("Captae {version}\n\n  captae mcp --stdio\n  captae native-host\n  captae install-native-host [--extension-id ID]\n  captae probe <链接> [--json]\n  captae download <链接> [--audio] [--format F] [--resolution 1080p] [--preset 名字] [--out 目录] [--items 1,3|all] [--json]\n  captae download <链接> --section 1:23-4:56 [--precise] [--json]   只下一段\n  captae download <链接> --record-live [--max-minutes N] [--json]   录直播：录满 N 分钟自动停止并保存；不写就按 Ctrl-C 停止并保存，再按一次直接退出\n  captae download <链接> --sample <MB> [--json]\n  captae update [--force] [--json]\n  captae engine [--health] [--json]\n  captae query [关键词]\n  captae cues search <词>\n  captae cues get <编号> [--lang 语言]\n  captae status\n\n退出码：0 成功，1 失败，2 用法不对，3 要选条目（播放列表、多视频帖子）", version = env!("CARGO_PKG_VERSION")));
             Ok(OK)
         }
         other => Err(usage(tr!("不认识的命令「{cmd}」，运行 captae help 看用法", cmd = other))),

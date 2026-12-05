@@ -256,11 +256,13 @@ pub struct Toolbox {
     pub proxy_url: String,
     /// 外部程序在这个平台上怎么找、能不能跑（默认桌面端）
     pub runner: std::sync::Arc<dyn Runner>,
+    /// 设置里「用显卡加速转换」（ffmpeg.rs 的 `Job::run`）。Default 是关：测试、手机端不碰显卡
+    pub hw_encode: bool,
 }
 
 impl Default for Toolbox {
     fn default() -> Self {
-        Toolbox { sidecar_dir: None, overrides: vec![], data_dir: None, proxy_mode: String::new(), proxy_url: String::new(), runner: std::sync::Arc::new(DesktopRunner) }
+        Toolbox { sidecar_dir: None, overrides: vec![], data_dir: None, proxy_mode: String::new(), proxy_url: String::new(), runner: std::sync::Arc::new(DesktopRunner), hw_encode: false }
     }
 }
 
@@ -293,7 +295,7 @@ impl Toolbox {
                 overrides.push(("ffprobe".into(), dir.join(probe)));
             }
         }
-        Toolbox { sidecar_dir, overrides, data_dir, proxy_mode: s.proxy_mode.clone(), proxy_url: s.proxy_url.clone(), ..Default::default() }
+        Toolbox { sidecar_dir, overrides, data_dir, proxy_mode: s.proxy_mode.clone(), proxy_url: s.proxy_url.clone(), hw_encode: s.hw_encode, ..Default::default() }
     }
 
     fn override_of(&self, key: &str) -> Option<PathBuf> {

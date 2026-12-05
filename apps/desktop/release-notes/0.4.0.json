@@ -1,0 +1,53 @@
+{
+  "version": "0.4.0",
+  "notes": {
+    "zh-CN": [
+      "**只下一段**：输入框左边「+」›「只下一段…」，填开始和结束时间",
+      "**在浏览器里登录**：登录窗口可以交给浏览器，通行密钥和浏览器里存的密码都能用",
+      "**语音识别**：修了模型下不了；装不上、转不出来时会说明原因",
+      "**macOS 12 起都能用**：修了 macOS 26 以下直链下载用不了"
+    ],
+    "en": [
+      "**Download just part of a video**: “+” › “Download only part…” next to the link box, then enter a start and end time",
+      "**Sign in with your browser**: hand the sign-in window over to your browser, so passkeys and saved passwords work",
+      "**Speech recognition**: the model downloads again, and Captae explains why when installing or transcribing fails",
+      "**Works on macOS 12 and later**: direct downloads work again on macOS versions below 26"
+    ],
+    "zh-TW": [
+      "**只下載一段**：輸入框左邊「+」›「只下載一段…」，填開始和結束時間",
+      "**在瀏覽器裡登入**：登入視窗可以交給瀏覽器，密碼金鑰和瀏覽器裡存的密碼都能用",
+      "**語音辨識**：修了模型下載不了；裝不上、轉不出來時會說明原因",
+      "**macOS 12 起都能用**：修了 macOS 26 以下直接連結下載用不了"
+    ],
+    "ja": [
+      "**一部だけダウンロード**：入力欄の左の「+」›「一部だけダウンロード…」で開始と終了の時間を入力",
+      "**ブラウザでサインイン**：サインイン画面をブラウザに任せられるので、パスキーや保存したパスワードが使えます",
+      "**音声認識**：モデルをダウンロードできない問題を修正。インストールや文字起こしに失敗したときは理由を表示します",
+      "**macOS 12 以降で動作**：macOS 26 より前で直接リンクのダウンロードができない問題を修正"
+    ],
+    "ko": [
+      "**일부 구간만 다운로드**: 입력란 왼쪽 「+」 › 「일부 구간만 다운로드…」에서 시작과 끝 시간을 입력하세요",
+      "**브라우저에서 로그인**: 로그인 창을 브라우저에 맡길 수 있어 패스키와 브라우저에 저장된 비밀번호를 쓸 수 있습니다",
+      "**음성 인식**: 모델을 내려받지 못하던 문제를 고쳤고, 설치나 변환에 실패하면 이유를 알려 줍니다",
+      "**macOS 12 이상 지원**: macOS 26 미만에서 직접 링크 다운로드가 안 되던 문제를 고쳤습니다"
+    ],
+    "de": [
+      "**Nur einen Abschnitt herunterladen**: „+“ › „Nur einen Abschnitt herunterladen…“ neben dem Linkfeld, dann Start und Ende eingeben",
+      "**Im Browser anmelden**: Das Anmeldefenster kann an den Browser übergeben werden, damit Passkeys und gespeicherte Passwörter funktionieren",
+      "**Spracherkennung**: Das Modell lässt sich wieder herunterladen, und Captae erklärt, warum Installation oder Transkription fehlschlägt",
+      "**Läuft ab macOS 12**: Direkte Downloads funktionieren wieder unter macOS-Versionen vor 26"
+    ],
+    "es": [
+      "**Descargar solo una parte**: «+» › «Descargar solo una parte…» junto al cuadro del enlace, y escribe el inicio y el final",
+      "**Iniciar sesión en el navegador**: puedes pasar la ventana de inicio de sesión al navegador, así funcionan las llaves de acceso y las contraseñas guardadas",
+      "**Reconocimiento de voz**: el modelo vuelve a descargarse y Captae explica por qué falla la instalación o la transcripción",
+      "**Funciona desde macOS 12**: las descargas directas vuelven a funcionar en versiones de macOS anteriores a la 26"
+    ],
+    "fr": [
+      "**Télécharger seulement une partie** : « + » › « Télécharger seulement une partie… » à côté du champ du lien, puis saisissez le début et la fin",
+      "**Se connecter dans le navigateur** : la fenêtre de connexion peut passer par votre navigateur, pour utiliser les clés d’accès et les mots de passe enregistrés",
+      "**Reconnaissance vocale** : le modèle se télécharge de nouveau, et Captae explique pourquoi l’installation ou la transcription échoue",
+      "**Fonctionne à partir de macOS 12** : les téléchargements directs fonctionnent de nouveau sous les versions de macOS antérieures à la 26"
+    ]
+  }
+}

@@ -137,14 +137,33 @@ function attrs(s) {
   return out;
 }
 
-/* 剪贴板里的文字是不是一个能下载的链接 */
-export function isMediaLink(text) {
+/* 复制的文字里能下载的那条链接：一整段就是链接，或者 App「分享」复制出来的一小段文字（500 字以内、里面正好一条链接，
+ * 抖音网页版「分享 › 复制链接」复制出来的就是这种）。规则和 Captae 的 detect.rs extract_links、clipboard.rs is_media_link 一样。没有是 '' */
+export function mediaLinkIn(text) {
   const t = (text || '').trim();
-  if (!/^https?:\/\/\S+$/.test(t) || t.length > 2000) return false;
-  if (pageSite(t)) return true;
-  const ext = extOf(t);
-  return VIDEO_EXT.includes(ext) || AUDIO_EXT.includes(ext) || HLS_EXT.includes(ext);
+  if (!t || t.length > 2000) return '';
+  // 一整段就是一条干净的链接（没有空白、http(s):// 开头、没有中文标点）原样就是它；否则从里面取（App 分享出来的一小段文字）
+  const cjk = /[\u3000-\u303f\uff00-\uff65\u2018-\u201f\u2026]/;
+  const valid = x => { try { return new URL(x).hostname.includes('.'); } catch { return false; } };
+  let u = '';
+  if (!/\s/.test(t) && /^https?:\/\//i.test(t) && !cjk.test(t)) u = valid(t) ? t : '';
+  else {
+    if (/\s/.test(t) && [...t].length > 500) return '';
+    const L = [];
+    for (const m of t.matchAll(/https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/gi)) {
+      let x = m[0].replace(/[.,;:!?'"\])]+$/, '');
+      if ((x.match(/\(/g) || []).length > (x.match(/\)/g) || []).length && m[0].slice(x.length).startsWith(')')) x += ')';
+      if (valid(x) && !L.includes(x)) L.push(x);
+    }
+    if (L.length !== 1) return '';
+    u = L[0];
+  }
+  if (!u) return '';
+  if (pageSite(u)) return u;
+  const ext = extOf(u);
+  return VIDEO_EXT.includes(ext) || AUDIO_EXT.includes(ext) || HLS_EXT.includes(ext) ? u : '';
 }
+export const isMediaLink = text => !!mediaLinkIn(text);
 
 export function clock(sec) {
   if (!sec || !isFinite(sec)) return '';

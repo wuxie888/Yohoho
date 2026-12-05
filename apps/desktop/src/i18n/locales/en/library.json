@@ -465,5 +465,47 @@
   "都分好类了": "Everything is filed",
   "没有未分类的素材": "No uncategorized items",
   "这个分类里还没有素材": "Nothing in this category yet",
-  "在素材详情里可以把素材放进这个分类": "You can move items here from their details"
+  "在素材详情里可以把素材放进这个分类": "You can move items here from their details",
+  "字幕里说到的": "Said in subtitles",
+  "字幕里说到「{q}」的": "Lines that say “{q}”",
+  "{n}句": {
+    "one": "{n} line",
+    "other": "{n} lines"
+  },
+  "拼成一段 · {n}句": {
+    "one": "Join into one clip · {n} line",
+    "other": "Join into one clip · {n} lines"
+  },
+  "剪出这一句": "Cut out this line",
+  "正在拼成一段": "Joining into one clip",
+  "正在剪出这一句": "Cutting out this line",
+  "没剪成": "Couldn't cut it",
+  "选这一句": "Select this line",
+  "从这里开始播": "Play from here",
+  "这条里还有{n}句": {
+    "one": "{n} more line in this one",
+    "other": "{n} more lines in this one"
+  },
+  "显示全部{n}个素材": {
+    "one": "Show all {n} item",
+    "other": "Show all {n} items"
+  },
+  "进度在素材卡片上，好了以后放在原素材下面": "Progress shows on the item's card. It goes under the original when it's done",
+  "剪好了": "Clip is ready",
+  "复制文件": "Copy files",
+  "粘贴到剪辑软件或访达里": "Paste into a video editor or Finder",
+  "粘贴到剪辑软件或文件资源管理器里": "Paste into a video editor or File Explorer",
+  "粘贴到剪辑软件或文件管理器里": "Paste into a video editor or your file manager",
+  "复制了{n}个文件": {
+    "one": "Copied {n} file",
+    "other": "Copied {n} files"
+  },
+  "文件已复制": "File copied",
+  "可以粘贴到剪辑软件或文件管理器里": "You can paste it into a video editor or your file manager",
+  "可以粘贴到访达或剪辑软件里": "You can paste it into Finder or a video editor",
+  "可以粘贴到文件资源管理器或剪辑软件里": "You can paste it into File Explorer or a video editor",
+  "字幕里写": "Subtitles show",
+  "只要译文": "Translation only",
+  "原文 + 译文": "Original + translation",
+  "另存一份新视频，原文件不变。译文在上，原文在下、小一号": "Saves a new video and leaves the original as is. Translation on top, original below in a smaller size"
 }

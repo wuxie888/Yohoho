@@ -35,7 +35,6 @@
   "还要约{n}分钟": "About {n} min left",
   "还要 1 小时以上": "Over an hour left",
   "微信视频号": "WeChat Channels",
-  "暂不支持，这次还下不了": "Not supported yet",
   "{site} 视频": "{site} video",
   "会自动选最清晰的版本": "Picks the best quality automatically",
   "在线视频（M3U8）": "Online video (M3U8)",
@@ -190,5 +189,41 @@
   },
   "没有检查成": "Couldn't check",
   "已经是最新的": "Already up to date",
-  "打开": "Open"
+  "打开": "Open",
+  "这一版有什么新内容": "What's new in this version",
+  "从 {from} 到 {to} 的新内容": "What's new from {from} to {to}",
+  "在网页上看完整说明": "Full notes on the web",
+  "好的": "OK",
+  "松手放进素材库": "Drop to add to your library",
+  "松手开始下载": "Drop to download",
+  "视频、声音和图片；文件留在原来的位置": "Videos, audio, and images. Files stay where they are",
+  "放进素材库{n}个": {
+    "one": "Added {n} item to your library",
+    "other": "Added {n} items to your library"
+  },
+  "{n}个已经在素材库里了": {
+    "one": "{n} was already in your library",
+    "other": "{n} were already in your library"
+  },
+  "{n}个不是视频、声音或图片，跳过了": {
+    "one": "Skipped {n} that isn't a video, audio, or image",
+    "other": "Skipped {n} that aren't videos, audio, or images"
+  },
+  "已经在素材库里了": "Already in your library",
+  "没有放进素材库": "Nothing added to your library",
+  "正在放进素材库": "Adding to your library",
+  "{n}个文件夹打不开": {
+    "one": "Couldn't open {n} folder",
+    "other": "Couldn't open {n} folders"
+  },
+  "一次最多放 500 个，剩下的再拖一次": "Up to 500 at a time. Drop again for the rest",
+  "拖进来的东西里没有视频、声音或图片": "There are no videos, audio, or images in what you dropped",
+  "用你登录的腾讯元宝解析，画质是预览档": "Read through your Tencent Yuanbao sign-in, in preview quality",
+  "只认分享出来的链接（weixin.qq.com/sph/…）": "Only share links work (weixin.qq.com/sph/…)",
+  "订阅": "Subscriptions",
+  "{title}有{n}个新视频": {
+    "one": "{title} has {n} new video",
+    "other": "{title} has {n} new videos"
+  },
+  "一次太多，没有自动下载，去「订阅」里挑着下": "Too many at once to download automatically. Pick the ones you want in Subscriptions"
 }

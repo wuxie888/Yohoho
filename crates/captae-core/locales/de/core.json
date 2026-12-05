@@ -361,5 +361,19 @@
   "语音识别没有完成：{reason}": "Die Spracherkennung wurde nicht abgeschlossen: {reason}",
   "语音识别没有完成（退出码 {code}）": "Die Spracherkennung wurde nicht abgeschlossen (Exit-Code {code})",
   "建 Python 环境失败：环境里没有 pip。再点一次安装会重新建": "Die Python-Umgebung konnte nicht erstellt werden: pip fehlt. Klicken Sie erneut auf Installieren, um sie neu zu erstellen",
-  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Die Spracherkennung kann nicht starten: Auf diesem Computer fehlt die Visual C++-Laufzeit von Microsoft. Installieren Sie sie, öffnen Sie Captae neu und versuchen Sie es erneut: {url}"
+  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "Die Spracherkennung kann nicht starten: Auf diesem Computer fehlt die Visual C++-Laufzeit von Microsoft. Installieren Sie sie, öffnen Sie Captae neu und versuchen Sie es erneut: {url}",
+  "这台电脑上没有中日韩文字的字体，烧进画面会是方框。先装上 Noto CJK 字体（Ubuntu、Debian：sudo apt install fonts-noto-cjk），再试": "Auf diesem Computer gibt es keine chinesische, japanische oder koreanische Schrift, eingebrannte Untertitel würden als Kästchen erscheinen. Installieren Sie zuerst die Noto-CJK-Schriften (Ubuntu, Debian: sudo apt install fonts-noto-cjk) und versuchen Sie es erneut",
+  "搜字幕里说的话": "In Untertiteln Gesagtes suchen",
+  "读一条素材的逐句字幕": "Untertitel eines Eintrags Zeile für Zeile lesen",
+  "没有选句子": "Keine Zeilen ausgewählt",
+  "找不到这个素材，可能已经从素材库里移除了": "Dieser Eintrag wurde nicht gefunden. Vielleicht wurde er aus der Mediathek entfernt",
+  "「{title}」的文件已经不在了": "Die Datei von „{title}“ ist nicht mehr da",
+  "拼成一段只支持视频；声音可以一句一句剪": "Nur Videos lassen sich zusammenfügen. Audio kann Zeile für Zeile ausgeschnitten werden",
+  "找不到 ffprobe，没法读文件信息。重新安装 Captae 可以修好": "ffprobe wurde nicht gefunden, daher lassen sich die Dateiinfos nicht lesen. Eine Neuinstallation von Captae sollte das beheben",
+  "换成普通编码重来": "Zur normalen Kodierung gewechselt, neu gestartet",
+  "腾讯元宝": "Tencent Yuanbao",
+  "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号": "Wird für WeChat Channels gebraucht. Yuanbao-Konten wurden schon gesperrt, nimm also eines, auf das du nicht angewiesen bist",
+  "这是一个视频，不是频道、播放列表或播客，订阅不了": "Das ist ein einzelnes Video, kein Kanal, keine Playlist und kein Podcast, daher lässt es sich nicht abonnieren",
+  "已经订阅过了": "Schon abonniert",
+  "这是一条帖子，不是频道、播放列表或播客，订阅不了": "Das ist ein einzelner Beitrag, kein Kanal, keine Playlist und kein Podcast, daher lässt er sich nicht abonnieren"
 }

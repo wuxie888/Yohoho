@@ -85,11 +85,20 @@ Opera 另外写 Chrome 的目录，Chrome for Testing 另外写 Chromium 的目�
   读不到公开的 YouTube 视频时（先用 oEmbed 确认是公开的），换一组 player_client（`tv_simply,web_embedded`）自动再试一次；下载时偶发的 403 也一样。
 - **播放列表和多视频帖子**：读到列表时用 `--flat-playlist` 拿条目，任务停在「等你选」（`choose: true` + `entries`），用户选好后每个条目一个任务（`choose_entries` 命令）。
   YouTube `watch?v=…&list=…` 默认只下这一个，详情里可以改成下整个列表；B 站分 P 视频也让用户选，`?p=` 的链接显示「第 2 P，共 5 P」。
+- **B 站完整下载按字节范围请求**（外部贡献 PR #7，2026-12-02 合并）：有的海外腾讯镜像 CDN 拒绝不带 `Range` 的媒体请求，回 HTTP 567（yt-dlp #17847）。
+  `bilibili.com`、它的子域名和 `b23.tv`（按解析后的主机名认）完整下载时加 `--http-chunk-size 8388608`，8 MiB 一块，第一个请求就带 Range；
+  只下一段、单张图片、录直播（直播流没有总长度，按块发 Range 可能录到一半就停）、调用方自己给了分块大小或 Range 头的不加。
+  开着下载加速（aria2）时这类任务另加 `--downloader http:native`：B 站分开的音视频是普通 HTTPS 文件，`dash:native` 管不到；也就是说 B 站完整下载不走 aria2。
 - **文件名**（`util::safe_name`）：三个平台都按 Windows 的规矩清理，最多 120 个字、同时不超过 150 字节（UTF-8，不切开一个字，和 yt-dlp 输出模板的 `%(title).150B` 一样）：
   ext4、APFS 单个文件名最多 255 字节，一个汉字 3 字节，原来只按字数截，中文长标题拼上「.语言.srt」在 Linux 上存不下（2026-11-28 发版前审查第 3 项）。
   剩下的 100 多字节留给后缀（`.zh-Hans.srt`、`.f137.mp4.part-Frag123`、同名时的「 (2)」）；前面那段可能是别的软件存的长文件名时，拼后缀用 `util::fit_name` 再截一次（整个不超过 240 字节），
   网站给的带扩展名的文件名用 `util::safe_file_name`（太长时截前面、留住扩展名）。
 - **aria2**：先发 HEAD 拿文件名和大小，再多线程下载；每秒存一次进度（`--auto-save-interval=1`），暂停（结束进程）后能接着下。多路被网站拒绝（403 / 429）时换成一路接着下。
+  保存位置里已经有同名的文件时，只有这个任务自己上次下到一半的（开始前就记着这个文件、旁边还有 `.aria2` 标记，`aria2::download` 的 `own`）才接着写，别的一律换个名字：
+  原来只看有没有 `.aria2`，同名的第二个任务会接着写第一个的半截文件，两个 aria2c 写同一个文件（0.5.0 发版前 Devin Linux N2，0.2.0 起就这样；本机复现脚本 `work/release-0.5.0/t_dup.py`）。
+  关掉 Captae 再打开，恢复回来的任务没有视频信息、要重新 HEAD 一次：任务记着的文件旁边还有 `.aria2` 标记时，接着写这个文件，不换成网站给的文件名
+  （保存位置里已经有下完的同名文件时，这次的半截叫「x (2).mp4」，换回网站的名字就会另取新名字从头下，0.5.0 发版前 Devin macOS R3 发现）。
+  下完以后任务上写真实的文件大小（下载中的预估只增不减，YouTube 分段下载时 yt-dlp 中途的预估常常偏大好几倍）。
 - **M3U8 引擎**：解析主列表和分段列表，8 路并发下分片，每片最多试 3 次，支持 AES-128 解密和带字节范围的初始化分片，拼接后用 ffmpeg `-c copy` 封装成 MP4。
   临时分片按分段列表地址的哈希命名，关掉 Captae 再打开，已经下好的分片会接着用。主列表有多个清晰度时进入「选清晰度」，默认 6 秒后自动选最高。认得出 Widevine 加密的流（报 DRM）。
 - **队列**：设置里的「同时下载」控制后台任务。用户在界面上亲手开始的任务（粘贴链接、插件里点下载、点「马上开始」）不排队，临时多占一个名额；AI 助手、命令行、嗅探加进来的按顺序排。
@@ -219,6 +228,9 @@ cookies 多新、登没登录都一样（源码里写着 TODO）。网页自己�
 `AddRequest.section = {start, end?, precise}`（秒；`model::Section`，解析「1:23」「1:23-4:56」、核对、`label()`「1:23–4:56」、`ytdlp()`「*83-296」都在这里）。三个入口：
 桌面端输入框「+」›「只下一段…」（affectUI `Popover` + `TextField` + `Switch`，选了以后输入框右边出现「只下 1:23–4:56」按钮，点它改或「改回整个下载」；加完任务清掉；剪贴板提示卡的「下载」不带）、
 AI 助手 `download` 的 `start` / `end` / `precise`（秒或「1:23」，错的报 `BAD_ARGS`；结果里多一个 `section`）、命令行 `download --section 1:23-4:56 [--precise]`（转成同样的三个参数）。
+平台视频页的链接自己带开始时间（YouTube 的 `t=` / `start=`：83、83s、1m23s；B 站的 `t=83.5`；网址末尾的 `#t=`，`lib/detect.ts` 的 `linkTime`；
+直链、M3U8 上的 `t=` 常是时间戳、`start=` 常是字节偏移，不认；超过一天的也不认）时，输入框下面写「链接从 1:23 开始 · 只下这一段」，
+点了打开同一个弹层，开始填这个时间点、结束填往后 60 秒（2026-11-30，参考 sdown）；不点就照旧下整个。
 
 - **核对**：`Core::add` 拒绝结束早于开始、从 0 到结尾（就是整个视频）、和 `record_live` 一起用（录完在素材库里剪）。读完信息知道时长以后：开始超过时长就失败（不下），结束超过时长当成下到最后；
   这样一来从 0 开始的就是整个视频，去掉时间段、按整个下载（`drop_section`：任务和请求上的 `section` 清掉、`fmt` 里的「只下 …」去掉、记一句为什么。留着 `{start: 0}` 的话存进 queue.json，下次打开过不了核对）。
@@ -231,6 +243,96 @@ AI 助手 `download` 的 `start` / `end` / `precise`（秒或「1:23」，错的
   和直播录像一样（插件按钮、发给 AI 找现成素材都不把一段当成整个视频）；从它转换、剪辑出来的跟着标。手机端导入（`captae-mobile` 的 `ImportInfo`）还没带这个标记。
 - **界面**：任务的 `fmt` 后面写「只下 1:23–4:56」（下载列表、详情、插件面板都直接显示 `fmt`），任务上另有 `section` 字段。测试：`model::section_tests`、`ytdlp::tests::args_section`、`agent::tests::section_args`、
   `library::tests::clips_are_not_downloaded`、端到端 `tests/e2e.rs` 的 `section_download`（网页、直链、M3U8、AI 工具、开始超过时长各一次）。
+
+### 4.10 图集：小红书图文、抖音图集（`engine/gallery.rs`、`xiaohongshu.rs`、`douyin.rs` 的 `to_gallery`、`live_photo.rs`，2026-11-30，参考 sdown）
+
+桌面端粘小红书图文笔记、抖音图集的链接也能下（原来报「这是图片帖，用插件下」）。命令行、AI 助手交来的也一样（抖音要看不见的网页，只有桌面端开着时才读得了）。
+- **读取**（`ytdlp::probe_url` 里、yt-dlp 之前）：结果是 `Probed::Gallery`（标题、作者、帖子地址、网站、来源头、每张的原图 / 备用地址 / 实况视频）。
+  - 小红书：短链先跟一次；带这个网站的登录状态请求笔记网页，读 `window.__INITIAL_STATE__`（JS 字面量，字符串外的 `undefined` 换成 null），`note.noteDetailMap[笔记编号].note`。
+    `type` 是 `video` 的交回 yt-dlp；图文的每张从显示地址换成原图 `sns-img-qc.xhscdn.com/<fileId>`（和插件 `sites/xhs.js` 同一条规则），备用一个同尺寸的 JPEG（`?imageView2/2/format/jpg/q/95`，原图是 HEIC 时用它）；
+    实况（`livePhoto`）的视频取 `stream.h264[0].masterUrl`。**要登录**：2026-11-30 实测不登录时网页跳到 404（「当前笔记暂时无法浏览」，error_code 300031）或登录页。
+    所以没有 Captae 里的小红书登录状态（没登录，或者设置成从浏览器读，jar 里没有）时不读，交回 yt-dlp：视频笔记它不登录也能下，图文它报「图片帖」，`ytdlp::probe_url` 再翻成「要登录」。
+    落到登录页报「要登录」；落到 404 / 300031 报「笔记暂时看不了：可能删了，或者链接不完整」（带着登录状态也会这样）。大陆以外 xiaohongshu.com 会跳到 rednote.com，
+    reqwest 换域名跳转时去掉了 Cookie，用 rednote.com 的登录状态再请求一次落到的地址（落到登录页时取 redirectPath）。只认 noteId 对得上的那条笔记；地址只要 http(s)。
+    只在桌面端读（手机上下好的图集现在只会把第一张存进相册，先不做）。
+    测试开关 `CAPTAE_TEST_XHS_ORIGIN=http://127.0.0.1:端口` 把笔记网页改到本机的测试服务上读（只认 127.0.0.1）。
+  - 抖音：`/note/<id>`、`share/note/`、`share/slides/` 和跳到它们的短链，从看不见的网页里读详情（同视频）；`images` 不空就是图集，每张在 `url_list` 里挑 JPEG 那一档（`download_url_list` 带水印不要），
+    实况的视频在 `images[i].video.play_addr`。
+- **下载**（`queue.rs` 的 `run_gallery`）：存进「图片 › Captae › 帖子标题」，`01.jpg`、`02.png`……（扩展名按文件头认，服务器常给 octet-stream；超过 99 张时三位数）。
+  一次 3 张，每张试 3 次（原图不行试备用地址；原图是 HEIC 时先用 JPEG 备用，备用怎么都下不了就留着 HEIC）；先写 `.part` 再改名；按文件头认不出的（CDN 给了 200 的错误页）算没下成，
+  实况视频要是 MP4 / MOV（有 ftyp）；一个文件最大 200MB。已经有的按编号认（01 和 001 是同一张）。任务的 `gallery {n, done, live, failed}` 给界面：下载中写「第 4/9 张 · 已下载 7.4 MB」（速度按平均算），
+  详情的步骤是「读取帖子 → 下载原图 → 放进素材库」；完成写「9 张，其中 1 张实况」。有没下成的任务照样算完成，写「2 张没下成 · 重试这 2 张」：重试重新读一次帖子（图的地址可能过期了），
+  下好的按文件名认、不再下，接着放进上次的文件夹（失败的图集重试也重新读帖子）。一张都没下成才算失败。取消、移除没完成的图集：删掉这次下的、还没进素材库的文件，文件夹空了也删。
+  AI 助手拿到的结果带 `gallery {images, downloaded, live_photos, failed, asset_ids}`；预设里下载之后的步骤对图集不做（记一句）。
+  已知的、没管的：重试时按第几张对文件，帖子在两次之间改过（删了、换了顺序）时会对错；两个同名帖子几乎同时开始下，可能进同一个文件夹（`unique_path` 是开始时才查）。
+- **入库**：每张一条（标题「帖子标题 · 3/9」，来源、网页、作者都是这条帖子；网站名存原文「小红书」「抖音」，显示时翻译），实况的视频是那张图的子素材，标题再加「· 实况」（按当时的语言，2026-11-30 Devin 在 Windows 上实测时两条同名不好认；素材库照常平铺、详情写「原素材」）。每张按「新下载的自动放进分类」走一遍（帖子里的图一般十几张以内）。
+- **实况照片**（`live_photo.rs`）：JPEG 的 EXIF 里加 Apple MakerNote 17 号（MediaGroupUUID），视频原样换成 MOV、`moov` 里接一个 QuickTime 的 `meta`（`com.apple.quicktime.content.identifier`），写同一个编号。
+  两个都先写 `.part` 再改名：先换 JPEG，最后放 MOV（MOV 在就算配好了，重试时按它认）。这个 `meta` 不能是 FullBox（ffmpeg `-movflags use_metadata_tags` 写的是 `udta` 里的 FullBox，AVFoundation 读不到，实测）；MOV 不加 faststart、moov 在最后，往后面接不挪 mdat。
+  图不是 JPEG（PNG、WebP）时不配对，视频照原样存成 `.mp4`。做法参考 chengyi-card-layout 的 live-photo-engine.js（MIT），代码照格式自己写。
+  核对：`work/sdown-ideas/test/b7/livecheck.swift` 用系统的 PHLivePhoto 从两个文件拼实况照片（不读写「照片」图库），ImageIO、AVFoundation 读出的编号一样，拼得出来。没有 still-image-time 轨道，封面就是这张 JPEG。
+- **没做的**：计划里的「在抖音验证窗口里过了验证时，把网页那次请求到的详情留 10 分钟、接着下不用再开看不见的网页」没做：要往验证窗口里注入接回复的脚本，
+  而这个脚本交出回复时会让页面跳走，打断正在做的验证。验证过以后看不见的网页和验证窗口用同一份存储，重新读一般一次就过。
+- 实测（隐藏的测试版，`test/b7_real.py`，本机假的小红书笔记）：认成图集、2 张 + 1 张实况、1 张没下成、文件名、素材库一张一条和子素材、系统认实况、「重试这 1 张」只下缺的，都过。
+  真的小红书（要登录）、抖音图集另外实测。
+
+### 4.11 微信视频号的分享链接（`channels.rs`、`isaac64.rs`、`queue.rs` 的 `run_channels`，2026-11-30，参考 sdown）
+
+用户 11-30 定的：视频号要加，配一个醒目的提醒。只认分享链接 `weixin.qq.com/sph/<编号>`；`channels.weixin.qq.com` 的网页版地址拿不到视频，报「只认分享出来的链接」。
+- **借元宝解析**：`login.rs` 的 SITES 加了腾讯元宝（`yuanbao.tencent.com`，登录状态是 `hy_token`，设置里默认列出来、那一行写「元宝账号有被封的先例」）；`login::site_of` 把视频号分享链接对到元宝，
+  所以任务带的是元宝的登录状态，失败那一行的「登录」按钮打开元宝。
+  1. `POST yuanbao.tencent.com/api/weixin/get_parse_result`，`{"type":"video_channel_url","url":<分享链接>,"scene":1}`，带 Cookie：回 `data.playable_url`，里面有 token、eid。
+  2. `POST channels.weixin.qq.com/finder-preview/api/feed/get_feed_info`（不用登录），`{"baseReq":{"generalToken":token},"exportId":eid}`。回复有两种样子，`channels::parse_feed` 都认：
+     - 2026-12-02 和维护者用真元宝实测到的：`data.feedInfo` 里直接给 `h264VideoInfo.videoUrl`、`h265VideoInfo.videoUrl`（带好 token、`X-snsvideoflag`），作者在 `data.authorInfo.nickname`，
+       没有 `decodeKey`，文件开头就是 `ftyp`（没加密）。取 H.264 那个（剪辑软件、老电脑都能放），没有就退到 `videoUrl`、再退到 H.265。两条真链接（5 分钟横屏 720p、15 秒竖屏）都下完、完整解码过。
+       回复原文存在维护者本机 `work/channels/probe/real-1202/`。
+     - 原来照 sdown、ltaoo 写的：`data.object.objectDesc.media[0]` 里是 `url` + `urlToken`、`decodeKey`、各档 `spec`。按 `levelOrder` 选最高一档（正数越小越高；标称码率不可靠），地址后加 `X-snsvideoflag=<fileFormat>`。
+       真元宝实测时没碰到这种，留着（接口哪天换回来照样能下）。
+  只发登录状态和普通的请求头，不冒充别人的设备标识（ltaoo 写死了一串，不抄）。`login::plan` 对分享链接只用 Captae 里登录的元宝（插件带来的是 qq.com 的 cookie，没用）。
+  同一时间只解析一条（前面有一条在解析时写「前面还有一条视频号在解析」），两次之间至少隔 20 秒（写「等 N 秒」）。两个请求各 20 秒超时，读回复也算在里面。
+  - 回来的样子对不上：报「元宝的解析方式变了，暂时下不了」（不归成「未知」）；`code` 不是 0 且带了原因：照说「元宝说：…」。
+  - 元宝那一步 HTTP 401/403、回复里说没登录：报「要先在 Captae 里登录腾讯元宝」（失败的 `site` 存原文「腾讯元宝」，界面翻译）；两步的 429 算请求太频繁（按网站要求放慢自动重试），5xx 算网络问题。
+  - `mediaType`（两种样子各在 `feedInfo`、`objectDesc` 里）：4 是视频；2（图文）、9（直播）说清楚下不了；视频本身看不了（「此内容暂时无法播放」）照原话说。
+  - 视频地址只认 https、`qq.com` 下的（测试开关打开时除外）。标题取说明的第一个非空行。
+- **下载、解密**：视频地址是直链（aria2，没有就 Rust 自己下）；有 `decodeKey` 时下完用 ISAAC64 解开开头 128KB（新的样子没有，只核对开头是 `ftyp`，任务记录里也不写「下完解开」）（`isaac64.rs`：种子 decodeKey 放在 randrsl[0]，从 randrsl[255] 往前取，每个数按大端拆成 8 个字节异或）。
+  先在内存里解，开头是 `ftyp` 才写回、落盘（`sync_all`）；不是就删掉、报「解开以后不是视频，可能是加密的做法变了」；开头已经是 `ftyp` 的（上次解过）不再解。
+  ISAAC64 自己写的，和 res-downloader（Apache-2.0）的 decrypt.js 在三个种子下生成的 131072 字节对过（测试里存了开头 64 字节、结尾 32 字节和整段的 SHA-256）。
+  保存位置和普通视频一样；只要声音、只下一段、改格式、预设里下载之后的步骤都不做（照原样存 MP4，任务里说一句）。
+- **地址会过期、接着下**：视频地址带的 token 会过期。存的解析结果（info_json）只用半小时，过了重新解析；CDN 回 400/401/403/404 时报「视频号的视频地址过期了，点「重试」会重新解析」（算网络问题），
+  并把存的结果标成旧的。手动「重试」也清掉 meta 重新解析。重新解析出的和上次是同一个文件（`channels::same_file`：同一个地址、`encfilekey`、`X-snsvideoflag`，token 不算）就用同一个文件名、
+  认 `.aria2` 标记接着下；不是就删掉上次下的、换新名字。已经下完（没有 `.aria2` 了）只是没来得及解开、入库的不再下。失败时（已删除、要登录这类）下到一半的文件和标记一起删。
+- **第一次之前的说明**（下载页 `cp-chask` 弹窗）：三条：会用你的腾讯元宝账号（有被封的先例，建议用不常用的号）、画质是预览档不是原画（常见 720p）、只下你有权保存的视频（视频是加密的，在本机解开；微信改了做法时可能突然下不了）。
+  点「我知道了，继续」记进设置 `channelsAck`，以后不再问；一次粘了几条、里面有视频号的也先弹。后端 `Core::add` 也查：没看过说明时插件、AI 助手、命令行交来的视频号链接报「先在 Captae 的下载页里粘一次视频号链接，看完说明」，不悄悄去解析。
+  手机端（`apps/ios`、`apps/android`）这一轮没做说明弹窗：手机上粘视频号链接也走 `Core::add`，没看过说明时报的就是上面那句，指回桌面端。
+- 测试开关 `CAPTAE_TEST_CHANNELS_ORIGIN=http://127.0.0.1:端口`：两个接口改到本机（解析成地址再查，只认 `http://127.0.0.1:端口`），只发假的 `hy_token=test`（不把真的登录状态发到本机）、不等 20 秒。
+  实测（`test/b9_real.py`）：本机假的两个接口 + 用 res-downloader 的参考实现加密的测试视频：输入框的说法、说明弹窗、记住、选档、下完解开和原片逐字节一样、进素材库、设置那一行、没看说明时控制接口报错，都过。
+  真的元宝（维护者登录的小号，2026-12-02）：只带 Cookie 和普通请求头就够；第一次实测时回复是上面的新样子，原来的代码报「元宝的解析方式变了」，改了以后两条都下完。登录过期怎么回还没碰到。
+
+### 4.12 订阅（`subs.rs`、桌面端 `subs_cmds.rs`、`pages/Subscriptions.tsx`，2026-11-30，参考 sdown）
+
+用户 11-30 定的：订阅做成侧栏新的一页（素材库下面）。能订阅的是 YouTube、哔哩哔哩的频道和播放列表、播客的 RSS（`subs::list_kind`：channel / playlist / podcast；一条帖子里几个视频的是 post，订阅不了）。
+- **存哪**：素材库同一个 SQLite 里的两张表（`library.rs` 的 SCHEMA）：`subs`（链接、列表的键、标题、种类、只提醒还是自动下载、自动下载的格式、上次查的时间、连着失败几次和原因）、
+  `sub_items`（里面出过的条目，`UNIQUE(sub_id, item_key)`）。两张表的编号都是 AUTOINCREMENT，删了的不复用：下载任务里存着条目编号（见下），复用了会回写到别的条目上。
+- **条目的键**（`entry_key`）：播客用 RSS 里那一集的 guid（yt-dlp 塞在地址后面的 `#__youtubedl_smuggle=` 里），enclosure 地址换托管、换统计前缀时会整批变；
+  有自己编号的（YouTube 视频编号、B 站 BV 号）用编号，yt-dlp 升级改了链接写法也不变；编号是 Captae 按排第几补上的（等于序号）会随出新的错位，用链接。
+- **列表的键**（`list_key`）：网站 + yt-dlp 给的列表编号，`youtube.com/@X`、`@X/videos`、`/channel/UC…` 是同一个频道，认成同一个订阅；同一个链接、同一个键再订阅（含两次同时提交）报「已经订阅过了」。
+  认识的网站上的一条帖子（一个视频、一条推文）订阅不了；认不出的网站多半是播客的 RSS，读了再说。格式只认界面上那 9 种。
+- **读列表**：用现成的 `ytdlp::probe_url`（`--flat-playlist`），只认 `Probed::List`；和下载页粘链接一样带登录状态（`Core::auth_for_url`），B 站空间不带容易被风控，私密的播放列表也要。
+  播客的 RSS 也交给 yt-dlp 的通用提取器，不另加 XML 依赖。`--flat-playlist` 不给发布时间，条目的时间是 Captae 第一次看到它的时间。
+  存的标题去掉「{channel} · 频道里最新的视频」这个后缀（按当时的语言）。
+- **新和旧**：订阅时已经有的都记成 `old`（看过了，不列出来），以后查到的才是 `new`（`INSERT OR IGNORE`，同时查也不重复）。
+  状态：new、queued（加进下载了）、done（下完了，记着素材编号）、failed（没下成，能「重试」）、skipped（不要了）、old。订阅页新的全列，处理过的列最近 400 条。
+- **什么时候查**：Captae 开着时每 6 小时查一次到期的（`subs_cmds::schedule`：启动 60 秒后第一次看，之后每 10 分钟看一次哪些到期了，几个之间隔 3 秒）；关着时不查，打开后补查。
+  一次只查一个订阅（正在查的跳过）；连着失败 3 次标「查不了」并写原因（退出 Captae 时被结束的不算）。「现在查一遍」查全部，按钮转到查完，查完说一句（没有新的、几个没查成）。
+- **加进下载、回写**：`Core::add` 时下载请求带着条目编号（`AddRequest.sub_item`，跟着任务存进 queue.json）——任务编号每次打开 Captae 都从 1 重排，不能按任务编号认。
+  先把条目从 new / failed 改成 queued、改到了才加任务（双击只加一个）；任务结束按条目编号回写 done（有一个下完就算，选条目拆出几个任务时也一样）/ failed（只从 queued 改），改了就发 `subs` 事件让开着的页面刷新。
+  没下完就被取消、删掉（又没有别的任务在下它）：改回 new，能再下。条目上记的任务编号只给「查看」用：新任务加进来时更新，打开 Captae 时对一遍账（`subs::reconcile`，队列恢复以后）——
+  队列里没有它的任务了的 queued 改回 new，任务编号换成这次的、没有的清掉。
+- **自动下载**：查到新的直接加进下载（来源记 `subs`，用这个订阅选的格式，和自己粘链接一样排队）。一次查出超过 10 个新的不自动下载，只记成新的，提示条说「一次太多，没有自动下载，去「订阅」里挑着下」
+  （网站改了条目链接的写法、播客换了托管时可能整批算成新的）。只提醒的：在订阅页「新的」里点「下载」才加；「不要了」从「新的」里拿掉，能「改回新的」。
+  自动下载时 RSS 的作者能让 Captae 去请求 RSS 里写的任意 http(s) 地址（包括局域网），和普通播客客户端一样，算设计取舍。
+- **告诉用户**：查到新的发 `Event::Subs { fresh, news }`：侧栏「订阅」旁边写还没处理的数目，每个有新的订阅弹一条「{title}有{n}个新视频」。
+- **从下载页订阅**：粘了频道、播放列表、播客链接停在选条目时（`Job.listKind`，重开 Captae 恢复出来的也带着），选条目那里有「订阅这个频道 / 播放列表 / 播客」，点了用默认设置（只提醒）订上，按钮换成「订阅了」。
+- 从外面打开订阅页（`--page subs`、插件和控制接口的 `page: "subs"`）也认。
 
 ## 5. 登录和人机验证
 
@@ -311,7 +413,7 @@ AI 助手 `download` 的 `start` / `end` / `precise`（秒或「1:23」，错的
   `kind` 除了 video / audio / image，还有插件存的网页 `page`（一个 .html）和复刻的整站 `site`（一个文件夹，`format` 存页数），查询时 `web` 表示这两种一起（见第 8 节「存网页」「复刻整站」）。
   后来加的列（目前只有 `live`）在 `Library::migrate` 里补：第一版建的素材库打开时补上，新列都带默认值，退回旧版时旧版照样能读写（它写明列名插入、按列名读）。
   界面里能转换、剪辑（胶片条和波形 + 两个把手）、拼接、换音轨、生成字幕、打标签、在访达中显示、移到废纸篓（6 秒内可以撤销）。
-- 字幕：先用 yt-dlp 取网站字幕（包括自动字幕，去掉 YouTube 自动字幕的重复行），没有再用 faster-whisper 本地识别。可以导出 SRT、VTT、TXT，可以烧录（附带的 ffmpeg 带 libass），
+- 字幕：先用 yt-dlp 取网站字幕（包括自动字幕，去掉 YouTube 自动字幕的重复行），没有再用 faster-whisper 本地识别。可以导出 SRT、VTT、TXT，可以烧录（附带的 ffmpeg 带 libass；有中日韩文字时用 `force_style` 指定系统自带的字体，见下），
   可以翻译（走设置里的「AI 模型」，见 6.1，没填就不提供）。
   取网站字幕时先读字幕列表，只下要的那一条（`subtitle::platform` → `fetch_one`，2026-11-28 改）：原来一次要 `zh.*,en.*,ja.*`，YouTube 会连机翻出来的几十种语言一起下，常被 429 拦。
   没指定语言时人工字幕、界面语言优先（`pick_track`；语言按 `subtitle::lang_base` 取，B 站的 AI 字幕代码是 `ai-zh`、`ai-en`，去掉 `ai-` 再取，算自动生成）；碰到 429 等 3 秒、8 秒各再试一次。实测 20 个有字幕的 YouTube 视频各下一条原始字幕，20 个都一次成功。
@@ -319,10 +421,59 @@ AI 助手 `download` 的 `start` / `end` / `precise`（秒或「1:23」，错的
   没有就删掉环境、提示装 python3-venv；pip 装完先试 `import ctranslate2, onnxruntime, av, faster_whisper`，起不来不说「可以用了」。
   转文字时 stderr 一直读着（原来接了管道没人读，警告多了会把进程卡住），失败带最后一行原因或退出码（`whisper_failure`）。Windows 上缺微软 VC++ 运行库时 `import onnxruntime` 报 `DLL load failed`，ctranslate2 建模型时直接崩（access violation，什么都不打印），所以转文字失败时在 Windows 上再跑一次 `import_check`，认出来就给出装运行库的地址、说装好后重开 Captae（2026-11-30 Devin 的 Windows Server 2022 实测：装 vcredist140 后要重开 Captae 才好）。
   `captae_whisper.py` 的进度条类去掉 huggingface_hub 1.x 多传的 `name`（issue #3：macOS 15 的系统 Python 3.9 只装得上 1.8.0）。
+  烧字幕的字体（`ffmpeg::cjk_font`，issue #5，2026-11-30）：不指定时 libass 用 Arial，中日韩的字靠系统找补字字体；macOS 上 CoreText 先给系统私有目录的
+  `PingFangUI.ttc`，libass 打不开（`Error opening font`），有的电脑接着找得到下载好的苹方，有的找不到，字就成了方框。所以 SRT / VTT 里有韩文、假名、汉字时
+  直接 `force_style='FontName=…'`：macOS 冬青黑体（Hiragino Sans GB，GB18030，繁体也有）/ Hiragino Sans / Apple SD Gothic Neo，Windows 微软雅黑 / Yu Gothic / Malgun Gothic，
+  Linux Noto Sans CJK SC / JP / KR。ASS 有自己的样式，不动。
+  选哪一种按数量（`cjk_lang`，0.5.0 发版前审查中-3 改的）：韩文比汉字和假名加起来还多才是韩文，假名至少有汉字的五分之一才是日文，其余都按中文；
+  「・」「ー」和半角的「･」「ｰ」只算标点。原来出现一个假名或韩文字就整份换字体，中文译名里的「・」会让整份选到日文字体，日文、韩文字体缺简体字，方框又回来。
+  Linux 上系统没装这种文字的字体时（`fc-list :lang=zh-cn|ja|ko` 查不到），指定字体也没用（fontconfig 退回 DejaVu，照样方框），先报「先装 fonts-noto-cjk」、不烧；fc-list 不在时不拦。
+  **双语字幕**（`SubOpts.bilingual`，2026-11-30，参考 sdown）：翻译打开时字幕面板多一行「字幕里写：只要译文 / 原文 + 译文」（记住上次选的，AI 助手的 subtitle 工具是 `bilingual`）。
+  SRT / VTT 一句两行、译文在上（原文和译文一样的只写一行），TXT 两行一组、组间空一行，文件名「视频.中文-en.srt」；逐句字幕表照旧原文、译文各存一份，文字稿只放译文。
+  嵌进画面时写一份 ASS（`bilingual_ass`）：画布就是视频画面的大小，按转正以后的宽高（`ffmpeg::display_size`：手机竖着拍的常常存成横的、带转 90 度的标记），
+  读不出画面大小时不猜（竖屏按横屏写会被压扁），照一句两行的 SRT 烧。字号、边距按短边算（1080 宽的竖屏和 1080p 横屏字一样大：译文 60、原文 42）；译文粗一点、白色，原文细一点、浅灰；一句一条「译文\N{\rOrig}原文」，两行总在一起
+  （分成两条事件时 libass 按碰撞摆，长句折行以后上下会乱）；字体按各自的文字选（同上，西文用 Helvetica / Arial / DejaVu Sans）；花括号、反斜杠换成全角的，不当成 ASS 命令（认字体时这三个不算中文）。
+  Linux 上没有中日韩字体时照样先报、不烧（ASS 也查文字）。
+- **显卡编码**（`ffmpeg.rs` 的 `Job::run`、`video_encoder`，2026-11-30，参考 sdown）：重新编码成 H.264 的地方（素材库的转换格式、嵌字幕、精确剪、拼接、剪出这一句，
+  还有下载完转成 MP4、只下一段的截取、预设里的转换）都写的 libx264，
+  设置「下载」一组的「用显卡加速转换」开着（默认开，`hwEncode`）时 `Job::run` 换成显卡的编码器：macOS `h264_videotoolbox`，Windows 依次试 `h264_nvenc`、`h264_qsv`、`h264_amf`，
+  Linux `h264_nvenc`、`h264_vaapi`（`/dev/dri/renderD128` 起找设备，滤镜后面接 `format=nv12,hwupload`；碰上 `-filter_complex` 的拼接不换）。
+  第一次用时跑 `ffmpeg -encoders`，列出来的再试编 3 帧（编译时带了 nvenc 不等于有那块显卡，15 秒没好算不能用），结果按 ffmpeg 的路径记住；同时开了几个转换时只试一次。
+  VideoToolbox 的 `-q:v` 只有 Apple 芯片支持（Intel Mac 报 qscale not available，附带的 ffmpeg 也只有 arm64 版），自己指定 x86_64 的 ffmpeg 时试编码过不了，照用 libx264。
+  画质按 libx264 的 crf 换算（crf 20 → VideoToolbox `-q:v 65`、nvenc `-cq 23`、qsv `-global_quality 23`、amf `-qp_i 21 -qp_p 23`、vaapi `-qp 23`）；另给了码率（剪辑的「码率」）时不加恒定画质。
+  实测（20 秒 1080p 真实视频，Apple Silicon，SSIM 对原片）：libx264 crf 20 7.2MB / 0.994 / 2.7 秒；VideoToolbox q65 9.4MB / 0.987 / 1.1 秒，q70 12.9MB / 0.991，q75 15.9MB / 0.993
+  （≈ libx264 crf 23 的画质、2.85 倍大）。VideoToolbox 同样大小时画质差一截，取 65：快一倍多、文件大三成、看不出差别。
+  显卡编不了（驱动、分辨率超出上限、这块卡不认某个参数）时任务说明写「换成普通编码重来」（`tasks::note`：任务里的一个 task-local，深处的步骤不用一路传 Reporter；
+  素材库的处理进度里跟在百分比后面），用原来的参数再跑一次，不报失败。不退回的：Captae 正在退出（ffmpeg 是被结束的，再起一个 libx264 会留在后台）、
+  磁盘满、没有写入权限、找不到文件、源文件读不了（换编码器也一样）。连着失败 2 次（比如 4K 以上超出它的上限）这次打开 Captae 就不再用显卡。
+  下载、预设这些不在素材库任务里的，换回普通编码只记日志。拼接时比对视频流的 encoder 标签：一段显卡编、一段 libx264 编的（剪出几句时有一句退回了）参数集不同，不直接接、重新编码。
+  高级模式带了额外 ffmpeg 参数的不换。附带的 ffmpeg：macOS 的带 VideoToolbox；Windows、Linux 的 BtbN 版带不带 nvenc、qsv、amf、vaapi 等 Devin 的虚拟机上核对，不带的那个平台就一直用 libx264。
+  三个平台实测（Devin，0.4.0 包里的 ffmpeg）：Windows 走 DirectWrite，不指定也会补字（中文补成微软正黑 UI），指定后直接用微软雅黑 / Yu Gothic / Malgun Gothic；
+  Ubuntu 没装中日韩字体时不管指不指定都是方框（和 issue #5 一样），装了 fonts-noto-cjk 后不指定会把中文、韩文都补成日文字形，指定后各用各的。
+  macOS 26.6（AssetsV2 里没有下载好的苹方）原样复现了 issue #5：不指定时中文全是方框（打开 PingFangUI.ttc 失败几千次、找不到别的补字字体），日文、韩文碰巧补到了ヒラギノ、Apple SD Gothic Neo；指定后三种都直接读 /System/Library/Fonts 里的字体，正常。
 - 发给 AI：一个视频变成 AI 能直接读的材料——720p 下载（已经在素材库里就直接用）、取文字稿（网站字幕优先，其次本地识别）、挑关键画面（每秒 4 帧扫一遍全片，按时长平均分段，每段取变化最大的那次换镜头稳定后的画面、没有换镜头取中间，避开黑场闪白；默认按时长 6–12 张，AI 助手最多可要 20 张，见 `ffmpeg::keyframes`），
   写出 `context.md`、`frames/`、`transcript.srt`、`meta.json`，再把文字、HTML 和图片文件放进剪贴板。插件里的「发给 AI」带浏览器的登录状态（同一个开关），AI 助手调 `share_video` 不带。
   多视频的帖子：插件认出网页上是哪一个时带 `playlist_item`（`ShareOpts`，插件 → 宿主 → 本机接口一路带过来），只下、只发那一个（这时不按帖子地址找素材库里已有的，同一条帖子的几个视频记的是同一个地址）；
   没带第几个、读回来又是列表时（工具栏面板、右键菜单那两条路不比对），把停在「选条目」的下载任务取消、从列表里去掉，报「这条帖子里有 N 个视频，不知道要发给 AI 的是哪一个」（原来报「视频没有下载成功」，还留下一条任务）。
+
+### 6.0 逐句字幕和搜台词（`library.rs` 的 cues、`subtitle.rs` 的 store_cues / cut_lines / backfill_cues，2026-11-30，参考 sdown）
+
+- **表**：`cues(asset_id, lang, src, start_ms, end_ms, text)`，每条素材每种语言一份；`src` 是 platform 网站字幕 / whisper 本地识别 / translated 翻译出来的 / file 旁边已有的字幕文件。
+  全文检索 `cues_fts` 是外部内容的 FTS5（trigram，文字只存一份，sdown 同一段字存了 4 份），插入、删除、更新三个触发器同步；删素材时外键连带删、触发器删索引。
+  表和触发器写在 SCHEMA 里（`CREATE … IF NOT EXISTS`），旧库打开时就有；旧版 Captae 不认识这两张表也照样能读写（删素材时触发器照样跑）。
+- **写入**：`subtitle::run`（素材库「生成字幕」：原文一份，翻译了的话译文另一份，语言是翻译的目标）、`from_url`（插件下的字幕，素材库里有这个视频时；同样原文、译文各一份）、`share.rs`（发给 AI 时取的文字稿）。
+  `assets.transcript` 照旧写纯文字（素材库的全文检索、发给模型的分类材料用它）。写不进逐句字幕只记日志，不算失败。
+- **旧素材回填**（`backfill_cues`）：桌面端启动 30 秒后，有文字稿、还没有逐句的素材（最多 500 条），找旁边的「名.语言.srt / .vtt」读进来；不联网、不跑识别，试过的记 `asset_cache` 的 `cues_backfill`，下次不再找。
+  中间那段要像语言代码（「名.1.5.en.srt」是别的视频的，不认）；重名时的第二份「名.en (2).srt」算 en，同一种语言只读一份。
+- **搜索**（`search_cues` / `search_cues_in`）：3 个字以上全文检索（短语），不到 3 个字（中文两个字的词很常见）退回 LIKE（转义 `%` `_`）。最多看 5000 句，按素材分组、素材按入库时间倒序，每个素材前几句（按时间）、另报还有几句。
+  同一条素材同一时刻原文和译文都搜到时只算一句（原文那句）。可以只搜某一类（素材库顶上的类型筛选是视频、音频时带上；图片、网页不搜）。
+  已知：不到 3 个字的 LIKE 要扫整张表，几十万句的超大素材库里一次一两百毫秒（这期间素材库的锁被占着），一般的库感觉不到；真成问题时再改成只扫最近的一批。
+- **界面**（`pages/library/CueHits.tsx`）：素材库搜索框有字时，网格上面一块「字幕里说到「…」的 · N 句」，按素材分组（封面、标题、来源、最多 3 句），搜到的字加粗（不另上颜色）。
+  点一句：选中这条素材，详情的播放器从那一秒开始播（`Detail.tsx` 的 `seek`：播放器还没挂上、没读到时长时先记着，`loadedmetadata` 再跳；用完清掉，换素材再换回来不会又自己播）。
+  勾选框一直在（看得出能勾）；剪刀有鼠标时悬停才出现（触屏上一直在）。素材库变了（删了、剪出来、生成了字幕）再问一次；网格空、字幕里搜到了时不说「没有找到」。剪出这一句、勾几句「拼成一段」走 `task_cut_lines` → `cut_lines`：每句前后各多 1 秒，精确剪（句子只有几秒，按关键帧切会差好几秒）；
+  几句先各剪进临时目录（`cut-lines-…`，在 `tasks.rs` 的 SCRATCH 里，任务被取消也删）、再按勾的先后拼成一条放在第一句的素材旁边（只支持视频）；进度画在第一句那条素材的卡片上，结果挂在它下面。
+  命令要等剪完才回来：界面点了马上说「正在剪出这一句」，剪好了再说「剪好了 · 查看」。
+- **AI 助手、命令行**：`search_cues`（q、per、limit）、`get_cues`（asset_id、lang；回 lang、langs、cues）；`captae cues search <词>`、`captae cues get <编号> [--lang 语言]`。
 
 ### 6.1 分类和「用 AI 整理」（`categorize.rs`、`llm.rs`，2026-11-28）
 
@@ -354,11 +505,19 @@ AI 助手 `download` 的 `start` / `end` / `precise`（秒或「1:23」，错的
 
 ## 7. AI 助手（MCP）
 
-工具：`download`、`convert`、`subtitle`、`trim`、`concat`、`library_query`、`library_categories`、`library_set_category`、`library_add_tag`、`preset_run`、`preset_list`、`share_video`。
+工具：`download`、`convert`、`subtitle`、`trim`、`concat`、`library_query`、`search_cues`、`get_cues`（6.0）、`library_categories`、`library_set_category`、`library_add_tag`、`preset_run`、`preset_list`、`share_video`。
 AI 助手不用 Captae 里填的模型：它自己就是模型，可以用 `library_categories`、`library_set_category` 替用户整理（放进去的算用户亲手放的，见 6.1）。
 AI 访问关掉时 `tools/list` 返回空列表，单独关掉的工具不出现；设置变化时发 `notifications/tools/list_changed`。每个 MCP 进程把客户端名称和心跳写进 `<数据目录>/mcp_clients/`，
 AI 助手页据此显示「已连接 · Claude Desktop · 2 分钟前用过」。工具名只用小写字母和下划线，界面上显示成 `captae.library.query` 这种样子。
 
+- **提示词模板和资源**（`mcp_prompts.rs`，2026-11-30，参考 sdown 的「拉片角色」）：sdown 是自己去调本机的 claude / codex 跑拉片（花用户的订阅额度、权限放得很开）；这里反过来，
+  Captae 只给模板，用户自己的 AI 来跑，Captae 不花额度。`prompts/list` 4 个：`analyze_shots`（镜头和画面）、`structure`（结构）、`key_points`（要点和金句）、`find_clips`（能剪出来的片段，多一个 `goal`）；
+  参数 `asset_id` 或 `url`，正文让 AI 先调 `share_video`、`get_cues`，只问看图、读字幕答得出来的（不问配乐、剪辑节奏这类它只能编的），时间要对齐字幕句子，用户的语言回答。只写英文。
+  资源：`captae://share/<目录>/context.md`、`transcript.srt`（数据目录 `shares/` 下最近 20 次「发给 AI」的材料）。目录名在地址里按百分号编码（有空格、中文、`#`），
+  读的时候解码以后要和 `shares` 下真有的一个目录完全一样（不拼路径猜：Windows 上「C:」只算一段），文件只认这两个、而且是普通文件（符号链接、管道不读），超过 4 MB 不读；找不到回 -32002。
+  模板 `captae://asset/{asset_id}/cues`，读的时候走 `get_cues` 工具（单独关掉了就读不了，调用记录里有）。AI 访问关掉时都是空的；关掉 `share_video` 时没有模板和材料，关掉 `get_cues` 时没有逐句字幕的模板、
+  模板正文也不让 AI 调它（用 share_video 文字稿里的时间），关掉 `trim` 时「能剪出来的片段」只问用户要哪几段。
+  `initialize` 的 capabilities 多了 `prompts`、`resources`（listChanged）：工具开关变了发 tools 的 list_changed 时，prompts、resources 的也一起发。
 - `download` 失败返回 `{"error": "DOWNLOAD_FAILED", "message", "code", "raw", "action", "next", "startsAt"?}`，AI 能据此告诉用户下一步。遇到列表、没给 `items` 时返回 `status: "choose"` 和 `entries`，
   AI 用同一个链接加 `items` 再调一次；`record_live: true` 从现在开始录直播；`start` / `end` / `precise` 只下一段（4.9）。
 - 基础模式下 AI 只能用这些参数，Captae 自己决定编码细节；高级模式打开后才接受 `ytdlp_args`、`aria2_args`、`ffmpeg_args`、`overwrite`。用户可以整体关掉 AI 访问，也可以单独关某个工具。
@@ -397,7 +556,7 @@ AI 助手页据此显示「已连接 · Claude Desktop · 2 分钟前用过」�
   原生按钮的状态写在 `<captae-nb>` 的 `data-captae-state`、`-say`、`-images` 上（测试脚本读），正式用的时候不写。
 - 放进网站操作栏的下载按钮（站点模块的 `slots` 和 `CSS`，2026-11-28 加）：YouTube 看视频页点赞左边「[Captae 的标] 下载 ⌄」（YouTube Premium 自己也有「下载」，带标才分得出来）；
   Shorts 右边那一列分享下面，菜单往左开；X 带视频或 GIF 的帖子操作栏里书签和分享之间（操作栏取这条帖子自己的、不在视频播放器里的最后一个 `[role=group]`：
-  鼠标停到视频上时播放器控制条也是 `[role=group]`，排在操作栏前面）；小红书笔记弹窗和笔记页互动栏评论和分享之间；B 站视频页「转发」后面。
+  鼠标停到视频上时播放器控制条也是 `[role=group]`，排在操作栏前面；分享前面还有「做成图片」，见下面「X 帖子做成图片」）；小红书笔记弹窗和笔记页互动栏评论和分享之间；B 站视频页「转发」后面。
   按钮是网站 DOM 里的 `<captae-nb>`（封闭的 Shadow DOM），尺寸、颜色、悬停照旁边的按钮（颜色每次扫描时从旁边的按钮读，跟着浅色、深色变）；点开是同一个清晰度菜单，最下面多一项「发给 AI」
   （有原生按钮的视频不再出浮动按钮组，那里原来有「发给 AI」）。一条帖子几个视频时，操作栏按钮的菜单交给 Captae 选，每个视频上的浮动按钮组只下那一个。
   按钮上显示状态：下载过了（图标换成带勾的，YouTube、B 站、Shorts 的字换成「下载过了」），正在下（进度环，按帖子地址记，信息流里几条同时下各显示各的）。
@@ -444,10 +603,24 @@ AI 助手页据此显示「已连接 · Claude Desktop · 2 分钟前用过」�
   两个开关（在网页上显示下载按钮：管浮动按钮组和放进网站操作栏的按钮两种；带上这个网站的登录状态）。
 - Captae 没打开或没装时，图标变灰加橙点，面板和卡片说清楚，并提供「打开 Captae」。插件 ID 由 manifest 里的 `key` 固定为 `docjnhebpmdchlahmhkjladmehlcfkcp`，和宿主清单里的一致。
 - 录直播：卡片和面板里的「正在录制 · 已录」「停止并保存」「取消录制」见 4.6；和 Captae 之间连不上、一时没回话时怎么说见第 3 节。
-- X 帖子做成图片（`lib/xcard.js`，2026-11-24 加）：鼠标停在 X 的帖子上，帖子右上角（X 自己的按钮左边）出「做成图片」，右键菜单里也有。
+- X 帖子做成图片（`lib/xcard.js`，2026-11-24 加）：操作栏里一个只有图标的「做成图片」按钮，右键菜单里也有。
+  - 按钮（2026-11-30 从浮动胶囊改过来，站点模块 `x.js` 的 `toolSlots`、`content.js` 的 `scanTools`）：每条帖子都有，不只是带视频、图片的。
+    放在网站 DOM 里的 `<captae-ximg>`（封闭的 Shadow DOM，和下载按钮共用 `NB_BASE` 和 `x.js` 的 `CSS`），分享前面；有下载按钮时排在它后面：书签、下载、做成图片、分享。
+    两个按钮都按「排在谁前面」放（下载排在 `<captae-ximg>` 前面），网页每变一次不会互相挤。尺寸、颜色、悬停照旁边的按钮；一直在那一排里，没有进场动画。
+    「在网页上显示下载按钮」关掉时一起收起。调试开关开着时 `<captae-ximg>` 上写 `data-captae-post`。
+  - 嵌着 X 长文的帖子不出（出「存成 Markdown」，见下面）。
+  - 引用的帖子没有自己的操作栏，按钮做的是外面这条；要做引用的那条，在它的链接上点右键。
+  - 找不到操作栏的帖子照旧在右上角（X 自己的按钮左边）浮出「做成图片」胶囊；操作栏里有按钮的帖子（连同它引用的帖子）不再浮出。
+  - 实测脚本 `work/x-image-button/t_ximg.py`（Chrome for Testing 加载开发版插件，没登录 X，两条视频帖和它们下面只有文字的回复，16 项）。
   数据取自 X 给网页嵌入帖子用的公开接口 `cdn.syndication.twimg.com/tweet-result`（不用登录，后台取，头像和配图也由后台取成 data URL）——X 网页 2026 年改版后没有稳定的标记可抓。
   卡片是一段内联样式的 HTML（样式都挂在 `.xc-root` 下，不会套到部件自己的元素上），放进 SVG `<foreignObject>` 按 3 倍画到 canvas，600 宽的卡片出约 2000 像素宽的 PNG。
-  右下角卡片里预览、换浅色深色（默认跟网页）、复制图片、下载。超过 280 字的长帖接口只给前一段，从网页上的帖子补全（只要纯文字）。
+  右下角卡片里预览、换浅色深色（没选过跟网页，选过以后一直用上次选的）、复制图片、下载。超过 280 字的长帖接口只给前一段，从网页上的帖子补全（只要纯文字）。
+  - 是哪条帖子：`content.js` 的 `postId` 用站点模块 `x.js` 的 `note`（`postOf`），跳过引用帖和它外面那层盖满整块的链接；认不出时只有最外层的帖子用网址里的编号。
+    帖子页上引用了别的帖子的主帖，第一个帖子链接是引用帖外层那个（2026-12-02 实测），原来取第一个链接，做出来的是被引用的那条（0.5.0 发版前审查中-1）。
+  - 配图（外部贡献 PR #9，2026-12-02 合并，issue #8）：最多 20 张。1–4 张照原来的排法；5–20 张拆成两张一行和三张一行的组合，最多 3 列，每行排满不留缺角。
+    卡片上「填满 / 原比例」切换（帖子自己或引用的帖子有图时出现），默认填满，记在 `chrome.storage.local` 的 `xorig`：原比例时单张按原图的宽高比整张画，多张时同一行等高、列宽按各图比例分，比例差太多时退回等宽列加 `object-fit: contain`。
+    浅色深色选过以后记在 `xtheme`。后台拉图最多 6 路同时，超过 4 张时配图取 `name=medium`（最长边 1200，格子小，够画；20 张都取 large 时一条消息可能有几十 MB）。
+    接口给的图比网页上少时，只要接口回的就是这条帖子，从网页上这条帖子取没重复的补上，按网页上的顺序放（同样 6 路同时）；网页上没画出来的图补不到。画布太高时 `rasterize()` 降低倍数，不超过 16000 像素高。
   - 译文（2026-11-30 加）：登录 X 以后 X 用 Grok 自动翻译帖子（翻成 X 的界面语言），正文上面一条「翻译自 英语 · 显示原文」（显示原文时只剩「显示翻译」），右边一个「关于自动翻译」。
     没登录时只有一个「显示翻译」，点了弹登录框，这种不算有翻译、不出下面的选项，也不替用户去点。
     这条帖子有翻译条时，卡片里多一行「原文 / 译文 / 双语」：译文只写译文，上面一行小字照抄 X 的「翻译自 英语」；双语是原文在上，下面隔一条线写译文（18px，比原文小一号）。
@@ -582,6 +755,9 @@ assets/               字体（Geist）、上手引导的剧照、站点图标
   `@tauri-apps/api` 的小版本要和 Rust 的 `tauri` 一致（现在都是 2.11：前端 `~2.11.1`，Rust 2.11.6），`cargo tauri build` 会核对，对不上就不打包。
 - **asset 协议**（页面读本机的缩略图、预览视频）：`tauri.conf.json` 里范围是空的，`src-tauri/src/asset_scope.rs` 启动后按需放行：缩略图目录、各个保存位置（影片 / 音乐 / 图片下的 Captae、设置里选的），
   素材所在的那一层文件夹在素材库列表加载、打开某条素材、下载完、改保存位置时放行。数据目录本身不放行（里面有 `control.json` 的令牌）。
+  视频、声音、图片素材不在保存位置里时（拖进来的本机文件、AI 助手给的路径）只放行这个文件本身（`allow_file`）：拖进一个 `~/a.mp4` 不该让页面读到主目录第一层的别的文件（sdown 放行的是整个文件夹）。
+  管不到的一处：系统拖放松手时，Tauri 自己（`manager/window.rs`）先把拖进来的路径放行，文件只放行文件，**文件夹连子文件夹整个放行**，在页面收到事件之前，拦不住也撤不掉
+  （范围只能加；`forbid` 优先，会连导入的素材一起挡住）。这是 Tauri 一直就有的（这一批之前把文件夹拖到窗口上也一样）。要彻底收紧得换成自己的协议读本机文件，以后再说。
 - **演示后端**：在浏览器里带 `?mock` 打开时代替 Captae 的后台，给截图和检查界面用，正式构建里没有（`lib/bridge.ts` 的 `setupMock` 只在开发服务器和演示构建里加载）。
   常用参数：`?mock`（下载页各种状态）、`?mock=empty`（第一次打开）、`&still`（停住计时，截图用）、`&open=settings|onboarding`、`&side=off`、`&clip`（打开时问一次剪贴板）、`&many`（插件找到一大堆）、`&wait`、`&notice`、`&browser=chrome`、
   `&rec`、`&fails`、`&bili=parts`；素材库 `&whisper`、`&fail`、`&ltask`；AI 助手 `&agent=new|idle`、`&calls=login`；插件页 `&ext=off|gone|fix|nohost|nohost-on`、`&extfrom=arc`；
@@ -596,18 +772,65 @@ assets/               字体（Geist）、上手引导的剧照、站点图标
 - **macOS 上要注意**：Tauri 默认会往 CSP 的 style-src 里加哈希，WebKit 看到哈希就不再认 `'unsafe-inline'`，页面里所有内联样式都会失效，
   所以 `tauri.conf.json` 里用 `dangerousDisableAssetCspModification: ["style-src"]` 关掉了这一改写。界面在 WKWebView（Safari 内核）里跑，玻璃、模糊和动效要在真窗口里看。
 
+### 9.0 下载页的输入框（`pages/downloads/Composer.tsx`，2026-11-30 补的几处，参考 sdown）
+
+- **分享文字**：粘贴一段文字（输入框的 `onPaste`、「+ › 粘贴剪贴板里的链接」）时只取里面的链接。规则三处一样（界面 `lib/detect.ts` 的 `pickLinks`、后端 `detect::pick_links`、插件 `sniff.js` 的 `mediaLinkIn`）：
+  一整段就是一条干净的链接（没有空白、http(s):// 开头、没有中文标点）原样就是它，路径里本来有中文的不截断；否则从里面取（`extract_links`：只认 http(s)://，
+  链接到第一个空白或非 ASCII 字符为止，去掉结尾的英文标点、括号配对时还回去，主机名里要有「.」，重复的只留一个），「看这个https://…」「https://…，好看」也认得出。
+  输入框里已经有链接时再粘一段，接在后面、去掉重复的。一条：换成这条链接，下面写「从分享的文字里取出了链接」；
+  几条：空格隔开放进去，下面写「N 个链接 · 回车全部开始下载」，回车一条一条加（`submitMany`），认不出、暂不支持的跳过并说一声，这时「只下一段」不能用；
+  一个都没加上时输入框里的留着、说原因。
+  后端 `Core::add` 收到带空白的文字也先取链接（插件、命令行、AI 助手原样转来的）：一条就用它，几条报「这段文字里有 N 个链接，一次给一个」。
+- **素材库里已有**：输入框里是一条链接时，停 300ms 调 `library_find_url`（只查库、不联网，和插件的「下载过了」同一套规则 `native_host::check`：录直播、只下一段、存的网页和整站不算），
+  有就写「素材库里已有 · 标题 · 打开」。照样可以回车再下一次。
+- **下完那一行**：「在访达中显示」旁边一个「生成字幕」（`act.ts` 的 `canSubtitle`：进了素材库、不是图片、不是录直播），跳到 `#/library?asset=<id>&tool=subtitle`，
+  素材库认 `tool=subtitle|convert|trim`，打开详情「处理」的那一页。「更多」菜单里也有。
+
 ### 9.1 剪贴板提示（`crates/captae-core/src/clipboard.rs`、`apps/desktop/src-tauri/src/clip_ask.rs`）
 
 复制了视频链接、**而且 1 分钟内把 Captae 拿到前面（或打开 Captae）**，才问一句要不要下载：下载页在输入框上方出一张提示卡，别的页面弹提示条。
 复制的那一刻什么都不弹，插件在网页上也不弹（原来两边复制了就提示，复制链接多半是要发给别人，打扰）。设置里「复制链接时问我要不要下载」关掉就都不问。
 
 - Captae 开着时：后台线程每半秒看一眼系统剪贴板的变更次数（`NSPasteboard.changeCount`，只看次数、不读内容），记下最近一次变化的时间、那时 Captae 在不在前台（`AskGate`）。
-  主窗口拿到焦点时才读一次剪贴板，是视频链接（平台视频页、媒体直链、M3U8）才问。在 Captae 自己里面复制的（那时 Captae 在前台，登录窗口也算）不问；一次复制最多问一次。
+  主窗口拿到焦点时才读一次剪贴板，是视频链接（平台视频页、媒体直链、M3U8）才问。
+  App「分享」复制出来的一小段文字（「3.85 复制打开抖音，看看【某某的作品】… https://v.douyin.com/abc/ …」，500 字以内、里面正好一条链接）也算，问的是里面那条链接
+  （`clipboard::is_media_link` → `detect::extract_links`，2026-11-30）。插件在网页里看到的复制同样先取出链接（`sniff.js` 的 `mediaLinkIn`，抖音网页版「分享 › 复制链接」复制的就是这种）。在 Captae 自己里面复制的（那时 Captae 在前台，登录窗口也算）不问；一次复制最多问一次。
   复制完马上切过来、后台还没看到这次变化的，拿到焦点那一刻先看一眼，算在切过来之前。
 - Captae 没开时没人看剪贴板：插件在网页里看到复制了视频链接，经宿主写 `<数据目录>/copied-link.json`（链接和时间）。打开 Captae 时读走它，
   剪贴板里还是这个链接、又在 1 分钟内，就问。别的程序里复制、Captae 又没开的，不知道是什么时候复制的，不问。
 - 刚打开 Captae 时，主窗口拿到焦点那一刻页面多半还没在听事件：页面挂好监听以后调 `clip_check`，由它来问这一次；之后每次拿到焦点由 `on_window_event` 来问。
 - 侧栏「浏览器里发现的」只放最近 3 条视频和声音（开着很多网页时找到的东西很多，图片最多，全列出来太占地方），标题右边写「全部 N 个」，全部在「浏览器插件」页。
+
+### 9.2 拖进窗口、复制文件（`shell/DropZone.tsx`、`src-tauri/src/drag_link.rs`、`Core::import_paths`，2026-11-30，参考 sdown）
+
+- **拖文件进来**：本机的视频、声音、图片，或者装着它们的文件夹，拖进窗口任何地方就放进素材库。拖进来时整个窗口蒙一层浅色、中间一张玻璃卡片「松手放进素材库」；
+  松手后提示条「放进素材库 N 个 · 查看」，本来就在的、不是媒体的、打不开的文件夹、到了上限各写一句；过 600ms 还没好时先出「正在放进素材库 · 第几个 / 一共几个」（后端发 `captae://import`）。
+  文件留在原来的位置（素材库记它的路径，和 `import_file` 一样，不复制一份），文件被挪走时素材库写「文件已经不在了」。
+  `import_paths`：
+  - 文件夹往下找，按扩展名只要视频、声音、图片（`detect.rs` 的表，这次补了本机常见的 AVI、WMV、MPG、MTS、3GP、AIFF、WMA、HEIC、TIFF、BMP）。
+  - 往下找时跳过「.」开头的、符号链接、macOS 的包（照片图库、Final Cut 资源库、App 这类），最多看 2 万项、往下 12 层；直接拖进来的那几项照用（符号链接跟过去，「.」开头的也要）。
+  - 同一个路径已经在库里的算「已有」、不占名额；新文件一次最多 500 个（`IMPORT_MAX`），多的不放、说「一次最多放 500 个，剩下的再拖一次」（再拖同一个文件夹时前面的都是「已有」，接着放后面的）。
+  - ffprobe 读不了的算跳过，打不开的文件夹单独算；没有 ffprobe 时直接报错。同一时间只跑一批（连着拖两次时第二批等第一批）。不自动转写。
+  - **不自动归类**：`import_file` 会照「新下载的自动放进分类」去问 AI 模型，拖进来几百张照片就是几百次请求，还可能把照片的封面发出去；拖进来的要分类就用「用 AI 整理」。
+  有弹窗开着时不接（查 `dialog[open]`：蒙层在弹窗下面，看不见）。
+- **拖链接进来**：从浏览器地址栏、网页上把链接拖进来，卡片写「松手开始下载」和链接，松手等于粘贴、回车（`addJob`，跳到下载页这一条）。
+  Tauri 接管了窗口的系统拖放（拖文件要它给的路径），网页自己收不到 drop，各平台拖链接时不一样（看过 wry 0.57 的源码）：
+  - macOS：Tauri 照样发拖放事件、路径是空的。链接在系统的「拖放剪贴板」（`NSPasteboardNameDrag`，拖的那一刻由浏览器写进去）里，`drag_link` 读它、取出第一条 http(s) 链接。只在拖进来一个没有路径的东西时才读，不碰平常的剪贴板。
+  - Linux（WebKitGTK）：链接以 `text/uri-list` 来，wry 当成一条「路径」（`https://…`）跟着事件来，页面按开头分出来。wry 把它整个做了百分号解码（`%2B`、`%26` 会变回 `+`、`&`），查询参数里带这些的链接可能变样，这种照旧粘贴。
+  - Linux 上从网页里（不是地址栏）拖来的链接（2026-11-30 Devin 在 Ubuntu 上真拖发现）：没有 Tauri 的拖放事件，WebKitGTK 按默认做法直接把主窗口打开到那个网页。
+    主窗口里的外部链接都是交给系统浏览器开的，会跳去别的网站的只有拖进来的链接：`drag_link::nav_guard`（一个只有 on_navigation 的 Tauri 插件）拦下主窗口去别的 http(s) 网站的跳转
+    （Captae 自己的页面、asset / ipc 协议、调试版的开发服务器放行），发 `captae://drop-link` 给页面，DropZone 当成拖进来的链接下载；同一条链接 3 秒内只下一次。
+    实测（隐藏的测试版，页面里 `location.href = 外部链接` 模拟）：窗口没跳走、那条链接下完进素材库、自己页面里换页照常、连着来两次只加一个（`test/b3fix_real.py`）。Linux 上真拖还要在虚拟机上再看一次。
+  - Windows（WebView2）：不是文件的拖放 wry 直接拒绝，没有事件、网页也收不到。只能拖文件，链接照旧粘贴。
+  - 从页面里面开始的拖动（选中一段带链接的文字拖一下）Tauri 也当成拖进窗口，macOS 上拖放剪贴板里就是那段文字：页面 `dragstart` 时记下、`dragend` 或松手时清掉，这期间的拖放不接。
+- **复制文件**：素材详情「更多」里「复制文件 · 粘贴到剪辑软件或访达里」（在「在访达中显示」下面），多选工具条也有。剪贴板里放的是文件本身（clipboard-rs 的文件列表，像在访达里 ⌘C），
+  文件不在了的跳过，网页、整站素材不给；命令在别的线程上做（读库、开剪贴板不卡窗口）。Linux 上 clipboard-rs 把路径直接接在 `file://` 后面、不编码，先写成编码好的地址（文件名里有 #、%、中文的也认得）。
+  访达、文件资源管理器里粘贴是系统的做法；各家剪辑软件收不收粘贴来的文件没有逐个试，说明里不点名字。`CAPTAE_TEST_NO_CLIPBOARD=1` 时不写剪贴板，只把文件路径写进日志。
+- **真的拖出到剪辑软件**（从素材库把文件拖到别的程序里）这次没做：Tauri 没有往外拖文件的接口，要各平台原生代码。
+- 已知的、这次没管的：`library_import` 收页面传来的任意路径（页面被注入时可以借它放行别处的媒体；Tauri 松手时已经放行了拖进来的东西，单堵这一个意义不大）；
+  保存位置以外的媒体各占一条放行规则，素材多了以后每次读文件都要多扫几条（Tauri 的范围是逐条比对）。
+- 实测（隐藏的测试版，用页面里发 `tauri://drag-enter` / `drag-drop` / `drag-leave` 模拟系统拖放，所以走不到 Tauri 自己放行的那段；macOS 拖链接先往拖放剪贴板里写链接）：
+  文件 + 文件夹、再拖一次、只放行这个文件（同文件夹里没导入的图片读不到）、macOS 拖链接、链接当路径来、页面里面拖的不算、弹窗开着、「复制文件」都过。
 
 ## 10. 动效
 
@@ -647,6 +870,8 @@ assets/               字体（Geist）、上手引导的剧照、站点图标
     网格里 `loading="lazy"` 的缩略图不会加载，要核对图片和媒体能不能读，用 `new Image()`、`<video>` 直接按 asset 协议读。
   - 停测试版用 `osascript -e 'tell application id "<标识>" to quit'` 正常退出，停完 `pgrep -f <测试数据目录>` 确认没有残留。不要用 `kill -9`（退出流程一步都不走，yt-dlp、ffmpeg、aria2c 会留成孤儿）。
   - 重新装外壳时先把整个 .app 删掉再建：原地覆盖已经签过名的文件，内核还记着旧的签名，启动时会被当成「签名无效」直接结束。
+  - 窗口从没显示过时 WebKit 会把页面的脚本挂起：耗时长、中间又不发事件的命令（比如订阅时读整个频道的 `sub_add`），回复会一直卡到下一次有事件或 `eval.js` 把页面叫醒。
+    这类命令结束前发一个事件（`sub_add` 结束前发 `subs`），实测脚本也别把「回复慢」当成命令卡住。
 - **退出**：⌘Q、关主窗口、收到 SIGTERM（`kill`、关机）/ SIGHUP（启动它的终端关了）/ SIGINT（终端里 Ctrl-C）都走同一个退出流程（`RunEvent::Exit`）：删 `control.json`、
   结束还在跑的 yt-dlp、ffmpeg、aria2c 连同子进程；录直播的原始数据留着，下次打开整理好。收到信号 5 秒还没退完、或者又来一个信号，就自己做完这两件事直接退出（`main.rs` 的 `quit_on_signals`）。
 - 命令行：`captae probe <链接> [--json]`、`captae download <链接> [--sample <MB>] [--items 1,2|all] [--record-live [--max-minutes N]] [--json]`、`captae update [--force] [--json]`、
@@ -813,6 +1038,9 @@ Linux 的附带程序不放 `/usr/bin`：会和系统的 ffmpeg、aria2c 冲突�
   安装钩子 `src-tauri/windows/installer-hooks.nsh`：装和卸之前结束安装目录里的附带程序（浏览器拉起的 captae.exe 不是桌面端的子进程；`stop-helpers.ps1`，
   安装程序是 32 位的，要运行 Sysnative 下的 64 位 PowerShell、进程列表从 WMI 取，32 位的 PowerShell 读不到 64 位进程的路径），装的时候再把旧的 captae.exe 挪开
   （结束以后到写新文件之间浏览器可能又拉起宿主），卸载删三个注册表键，勾了「删除应用程序数据」再删数据目录。
+  `stop-helpers.ps1` 不结束运行它的安装程序、卸载程序自己（从自己往上找的进程，加上名字是 `uninstall.exe`、`Au_.exe` 的）：手动运行新版安装程序、选「先卸载旧版」时，
+  新版原地运行旧版的 `uninstall.exe _?=安装目录`，原来连它也结束了，安装程序报「Unable to uninstall!」（0.5.0 发版前 Devin Windows U3）。0.4.0 及以前的卸载程序里还是旧脚本，
+  所以从这些版本手动升级时还会碰上（改选「不卸载」直接装就好，应用内更新不走卸载），从 0.5.0 往后不会。
   `captae.exe` 自己的版本资源（文件属性里的版本号）由 `crates/captae-cli/build.rs` 写（tauri-winres，和桌面端同一套），桌面端的由 tauri-build 写。
   安装程序不签名（2026-11-24 定：这一版是测试版），第一次打开会被 SmartScreen 拦，点「仍要运行」。
 - Linux：`scripts/build-release-linux.sh`（在 Ubuntu 22.04 上，glibc 2.35）→ deb 和 AppImage → `check-bundle-linux.sh`。aria2 官方没有 Linux 版，脚本从源码静态编（OpenSSL 3.5、c-ares、zlib、Expat、SQLite）；
@@ -912,7 +1140,18 @@ Linux 的附带程序不放 `/usr/bin`：会和系统的 ffmpeg、aria2c 冲突�
   右边一个按钮（检查更新 / 重新打开 / 下载并更新 / 再试一次 / 去下载页），下面「自动更新 Captae」开关（deb 版的说明写明要输密码）。
 - 侧栏上手清单下面一行（`shell/AppUpdate.tsx`）：下好了是「更新到 x.y.z · 重新打开」，自动更新关着时是「有新版本 x.y.z · 更新」；装不了的不在这里出现。
   和上手清单同一种白底小卡片，出现和消失用 `Collapse`（高度 270ms / 200ms，减少动效时只淡入淡出，第一次挂载不播；一个版本只出现一次，属于偶尔出现的东西）。
-- 重新打开前的确认用 affectUI 的 AlertDialog；更新后的提示用 Sonner。演示后端带 `&upd=idle|available|downloading|ready|failed|dmg|deb|updated` 看各种样子（`dev/mock-update.ts`）。
+- 重新打开前的弹窗用 affectUI 的 AlertDialog：新版本有说明时标题是「更新到 x」、先列这一版有什么，再说会打断的任务；有说明、或者有会打断的任务时才弹，都没有就直接装。
+- **更新说明**（2026-11-30，跟 0.5.0 一起发）：每个版本一份 `apps/desktop/release-notes/<版本>.json`（`{"version", "notes": {语言: [一条条]}}`，8 种语言，每条一句话，`**粗体**` 开头当小标题，按文字渲染不当 HTML）。
+  - 更新前：发版时 `release-sign-updates.sh` 把这一版的 `notes` 压成一行 JSON 写进 latest.json 的 `notes`；后端查到新版、下载时记下 `Update.body`，已经下好的从 `Ready.raw` 里取，
+    状态里多 `notes`（原文），界面（`lib/releaseNotes.ts`）解析、按界面语言挑（繁体中文没有用简体，其余没有用英文）。0.4.0 及以前发的是一句「Captae x: 网址」，认不出就只显示版本号；
+    0.4.0 及以前的 Captae 也不认新格式，所以更新前看得到说明是从 0.5.0 往后的版本才有。
+  - 更新后第一次打开：应用里用 `import.meta.glob` 打包了所有版本的说明，弹「已更新到 x」（affectUI Dialog），从 `updatedFrom` 之后到当前版本的都列出来（跨了几版按版本分组、新的在前），
+    按钮「在网页上看完整说明」「好的」；应用里没有这一版的说明时退回原来的提示条。一个进程里只弹一次，下次打开 `last_run` 已经是新版，不再弹。
+  - 设置 › 关于：有新版（能下、下载中、已下好）时「x 有什么新内容」，平时「这一版有什么新内容」，点了在下面展开（Collapse）。
+  - 动效：两个弹窗都用 affectUI 弹窗自带的（MOTION.md g），设置里的展开用 Collapse（MOTION.md 1.2）；一个版本最多出现一次，属于「偶尔」，不另加动效。
+  - `python3 scripts/i18n.py check` 查说明文件（简体中文、英文要有，条数一样）；`--strict` 时 8 种都要有，而且要有 tauri.conf.json 当前版本的那一份。
+- 演示后端带 `&upd=idle|available|downloading|ready|failed|dmg|deb|updated` 看各种样子（`dev/mock-update.ts`，现在是 0.4.0 → 0.5.0，说明用 release-notes 里 0.5.0 那份；
+  `&upd=updated&from=0.4.0` 只跨一版，默认从 0.3.0 跨两版；`&notes=old` 看老格式）。
 
 ### 15.4 浏览器插件和宿主跟着换
 
@@ -937,7 +1176,7 @@ Captae 更新带来了更新的 yt-dlp、而 yt-dlp 的自动更新关着（或�
   用 `scripts/sign-update.sh` 签名，`scripts/check-update-package.sh` 检查（签名；照插件的做法解开以后 codesign、Gatekeeper、公证结果、版本、符号链接数）。
 - Windows、Linux：`release-winlinux.yml` 照旧在 GitHub 的机器上打包、检查、挂到草稿 Release，只多在日志里打印每个安装包的 SHA256（`CAPTAE-SHA256` 开头）。
 - `scripts/release-sign-updates.sh <标签>`（维护者的 Mac 上）：下载草稿上的 Windows 安装程序、deb、AppImage，和 CI 日志里的 SHA256 对照，本机签名，
-  生成 latest.json（四个键缺一个就停），上传 macOS 的更新包、四个 `.sig`、latest.json，再下载 Release 上其余的文件重新生成 `SHA256SUMS.txt`。只认草稿 Release。
+  生成 latest.json（四个键缺一个就停；`notes` 是 `apps/desktop/release-notes/<版本>.json` 的说明，没有这个文件或者 `i18n.py check --strict` 不过就停），上传 macOS 的更新包、四个 `.sig`、latest.json，再下载 Release 上其余的文件重新生成 `SHA256SUMS.txt`。只认草稿 Release。
 - 发布前演练：`release-sign-updates.sh <标签> --no-upload --base-url http://127.0.0.1:<端口>` 生成一份指向本机的 latest.json，用本机测试服务和上一版的测试版更新过去。
 - `scripts/check-bundle.sh`、`check-bundle-linux.sh`、`check-bundle-windows.ps1` 各加一项：安装方式标记、更新公钥和 tauri.conf.json 一致、更新地址是正式地址、自带 yt-dlp 的 `version.txt`。
 

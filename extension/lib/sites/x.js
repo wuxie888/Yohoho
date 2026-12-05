@@ -73,17 +73,39 @@ export function slots(doc = document) {
     // 没有视频、有图片的帖子（图片帖）：同一个位置，菜单是图片的（content.js 的 renderImages）
     const image = !videos.length && photos(a).length > 0;
     if (!videos.length && !image) continue;
-    // 操作栏是帖子底下那一排：属于这条帖子、不在视频播放器里的最后一个 [role=group]。
-    // 鼠标停到视频上时播放器的控制条也是 [role=group]，排在操作栏前面（2026-11-28 实测，原来取第一个，鼠标一停上去按钮就没了）
-    const media = videos.map(v => v.parentElement?.parentElement?.parentElement).filter(Boolean);
-    const groups = [...a.querySelectorAll('[role="group"]')].filter(g => g.closest('article') === a && !media.some(m => m.contains(g)) && g.querySelectorAll('button, a').length >= 3);
-    const group = groups[groups.length - 1];
-    if (!group) continue;
-    // 分享是操作栏里最后一个按钮（文字跟着 X 的语言变，不按 aria-label 找）
-    const btns = [...group.querySelectorAll('button')].filter(b => b.localName !== 'captae-nb' && !b.closest('captae-nb'));
-    const share = btns[btns.length - 1];
-    if (!share) continue;
+    const bar = actionBar(a, videos);
+    if (!bar) continue;
+    const { group, share } = bar;
     out.push({ bar: group, parent: share.parentElement, before: share, videos, style: 'x', ref: share, multi: videos.length > 1, align: 'right', image, box: image ? a : null });
+  }
+  return out;
+}
+
+/** 操作栏是帖子底下那一排：属于这条帖子、不在视频播放器里的最后一个 [role=group]；分享是里面最后一个按钮（文字跟着 X 的语言变，不按 aria-label 找）。
+ *  鼠标停到视频上时播放器的控制条也是 [role=group]，排在操作栏前面（2026-11-28 实测，原来取第一个，鼠标一停上去按钮就没了）。
+ *  我们自己的两个按钮（<captae-nb> 下载、<captae-ximg> 做成图片）不算 */
+function actionBar(a, videos) {
+  const media = videos.map(v => v.parentElement?.parentElement?.parentElement).filter(Boolean);
+  const groups = [...a.querySelectorAll('[role="group"]')].filter(g => g.closest('article') === a && !media.some(m => m.contains(g)) && g.querySelectorAll('button, a').length >= 3);
+  const group = groups[groups.length - 1];
+  if (!group) return null;
+  const btns = [...group.querySelectorAll('button')].filter(b => !b.closest('captae-nb, captae-ximg'));
+  const share = btns[btns.length - 1];
+  return share ? { group, share } : null;
+}
+
+/* ---------------- 操作栏里的「做成图片」（2026-11-30，原来是鼠标停在帖子上时右上角浮出来的胶囊） ----------------
+ * 每条帖子都有（不只是带视频、图片的）：分享前面；这条帖子有下载按钮时排在它后面（书签、下载、做成图片、分享，content.js 的 scanNative 排）。
+ * 嵌着 X 长文的帖子不出（和原来一样：图片只有帖子开头几行和一个链接；鼠标停在上面出「存成 Markdown」）。
+ * 引用的帖子没有自己的操作栏，按钮做的是外面这条；要引用的那条在它的链接上点右键（background.js 的 captae-ximg）。 */
+export function toolSlots(doc = document) {
+  const out = [];
+  for (const a of doc.querySelectorAll('article')) {
+    if (a.parentElement?.closest('article')) continue;
+    if (a.querySelector('.x-article-body')) continue;
+    const bar = actionBar(a, [...a.querySelectorAll('video')]);
+    if (!bar) continue;
+    out.push({ bar: bar.group, parent: bar.share.parentElement, before: bar.share, ref: bar.share, style: 'x', post: a });
   }
   return out;
 }
@@ -102,7 +124,7 @@ export const CSS = `
 
 /* ---------------- 图片帖 ----------------
  * 帖子自己的图（引用帖里的不算）：a[href$="/photo/<n>"] 里的 img，地址 pbs.twimg.com/media/<编号>?format=jpg&name=small。
- * 原图把 name 换成 orig（format 不变）；取不到原图时用 name=large。按 /photo/<n> 的 n 排顺序（X 一条帖子最多 4 张） */
+ * 原图把 name 换成 orig（format 不变）；取不到原图时用 name=large。按 /photo/<n> 的 n 排顺序（X 一条帖子最多 20 张，2026-11 起；原来是 4 张） */
 function photos(a) {
   const seen = new Map();
   for (const l of a.querySelectorAll('a[href*="/photo/"]')) {
@@ -122,7 +144,7 @@ function photos(a) {
     const id = (img.src.match(/\/media\/([\w-]+)/) || [])[1];
     if (id && !ids.has(id)) ids.set(id, img.currentSrc || img.src);
   }
-  return [...ids.values()].slice(0, 4);
+  return [...ids.values()].slice(0, 20);
 }
 function sized(u, name) {
   try {

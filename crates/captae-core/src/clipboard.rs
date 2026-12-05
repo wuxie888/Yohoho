@@ -8,12 +8,13 @@
 //!   （什么链接、什么时候，`write_hint`），打开 Captae 时读走它（`take_hint`），剪贴板里还是这个链接、又在 1 分钟内，就问。
 //!   别的程序里复制、Captae 又没开的，不知道是什么时候复制的，不问。
 //!
-//! 只认一整段就是链接的文本，而且得是平台视频页、媒体直链或 m3u8，普通网页链接不打扰。
+//! 认一整段就是链接的文本，和 App「分享」复制出来的一小段文字（500 字以内、里面只有一条链接，`detect::extract_links`）；
+//! 链接得是平台视频页、媒体直链或 m3u8，普通网页链接不打扰。
 
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::detect::{detect, Kind};
+use crate::detect::{detect, pick_links, Kind};
 
 /// 复制以后多久内把 Captae 拿到前面才问
 pub const ASK_WITHIN: Duration = Duration::from_secs(60);
@@ -36,13 +37,19 @@ pub fn writes_disabled() -> bool {
 
 pub fn is_media_link(text: &str) -> Option<String> {
     let t = text.trim();
-    if t.contains(char::is_whitespace) || t.len() > 2048 {
+    // 一整段就是链接，或者一小段分享文字里正好一条链接（detect::pick_links）
+    if t.len() > 2048 || t.chars().count() > 500 && t.contains(char::is_whitespace) {
         return None;
     }
-    let d = detect(t)?;
+    let mut links = pick_links(t);
+    if links.len() != 1 {
+        return None;
+    }
+    let link = links.remove(0);
+    let d = detect(&link)?;
     match d.kind {
-        Kind::Hls | Kind::File => Some(t.to_string()),
-        Kind::Page if d.plat.is_some() || d.host.contains("vimeo") => Some(t.to_string()),
+        Kind::Hls | Kind::File => Some(link),
+        Kind::Page if d.plat.is_some() || d.host.contains("vimeo") => Some(link),
         _ => None,
     }
 }
@@ -143,7 +150,18 @@ mod tests {
         assert!(is_media_link(" https://a.com/x.mp4 ").is_some());
         assert!(is_media_link("https://vimeo.com/1084537").is_some());
         assert!(is_media_link("https://news.example.com/article").is_none());
-        assert!(is_media_link("看这个 https://youtube.com/watch?v=1").is_none());
+        // App「分享」复制出来的一小段文字：取出里面那条链接（2026-11-30）
+        assert_eq!(is_media_link("看这个 https://youtube.com/watch?v=1").as_deref(), Some("https://youtube.com/watch?v=1"));
+        assert_eq!(
+            is_media_link("3.85 复制打开抖音，看看【某某的作品】大兔子 https://v.douyin.com/iRNBho6u/ 07/18 a@B.gO kcN:/ ").as_deref(),
+            Some("https://v.douyin.com/iRNBho6u/")
+        );
+        // 两条链接、普通网页、太长的一段：不问
+        assert!(is_media_link("https://youtube.com/watch?v=1 和 https://youtube.com/watch?v=2").is_none());
+        assert!(is_media_link("看这篇 https://news.example.com/article").is_none());
+        assert!(is_media_link(&format!("{} https://youtube.com/watch?v=1", "字".repeat(600))).is_none());
+        // 前面贴着中文、后面紧跟全角逗号（没有空白）也认
+        assert_eq!(is_media_link("看这个https://youtube.com/watch?v=1，好看").as_deref(), Some("https://youtube.com/watch?v=1"));
     }
 
     #[test]

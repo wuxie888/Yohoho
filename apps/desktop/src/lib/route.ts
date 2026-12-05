@@ -2,8 +2,8 @@
 // 后端（浏览器插件、命令行要求打开某个页面）通过 window.captaeGo("/library?asset=5") 跳过来。
 import { useSyncExternalStore } from "react";
 
-export type Page = "downloads" | "library" | "agent" | "extension";
-export const PAGES: Page[] = ["downloads", "library", "agent", "extension"];
+export type Page = "downloads" | "library" | "subs" | "agent" | "extension";
+export const PAGES: Page[] = ["downloads", "library", "subs", "agent", "extension"];
 export type Route = { page: Page; params: URLSearchParams };
 
 function parse(): Route {

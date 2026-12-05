@@ -65,7 +65,7 @@ pub fn discard_partials() {
 pub struct Scratch(std::path::PathBuf);
 
 /// 中间文件的名字开头。新加一种中间文件时加在这里，`sweep_scratch` 也认
-pub const SCRATCH: [&str; 5] = ["subs-", "share-subs-", "whisper-", "burn-", "preset-"];
+pub const SCRATCH: [&str; 6] = ["subs-", "share-subs-", "whisper-", "burn-", "preset-", "cut-lines-"];
 
 fn is_scratch(p: &std::path::Path) -> bool {
     p.file_name().and_then(|n| n.to_str()).is_some_and(|n| SCRATCH.iter().any(|s| n.starts_with(s)))
@@ -184,6 +184,21 @@ pub struct TaskStatus {
     /// 这个任务是对哪个网页做的（插件按网址下字幕的 subs 任务有）：下载列表那一行显示网站图标
     #[serde(skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
+}
+
+tokio::task_local! {
+    /// 正在跑的那个任务（run_task_as 里设）：深处的步骤（ffmpeg.rs 显卡编不了、换回普通编码）不用一路传 Reporter 也能写一句说明
+    static CURRENT: Reporter;
+}
+
+/// 给正在跑的任务写一句说明（进度不变）；不在任务里（命令行直接调、测试）时只记日志
+pub fn note(msg: impl Into<String>) {
+    let msg = msg.into();
+    tracing::info!("{msg}");
+    let _ = CURRENT.try_with(|r| {
+        let p = r.status.lock().unwrap().pct / 100.0;
+        r.progress(p, msg, None);
+    });
 }
 
 #[derive(Clone)]
@@ -305,7 +320,7 @@ impl Core {
         };
         // 取消时直接丢掉正在跑的 future：子进程都是 kill_on_drop，需要额外收尾的步骤自己挂 drop guard（写文件的用 Partial）
         let r = tokio::select! {
-            r = f(rep.clone()) => r,
+            r = CURRENT.scope(rep.clone(), f(rep.clone())) => r,
             _ = cancel.cancelled() => Err(anyhow!(CANCELLED)),
         };
         self.tasks.cancels.lock().unwrap().remove(&id);

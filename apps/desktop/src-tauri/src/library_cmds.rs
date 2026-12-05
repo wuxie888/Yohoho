@@ -37,6 +37,99 @@ pub fn library_get(handle: tauri::AppHandle, app: State<App>, id: i64) -> R<Opti
     Ok(a)
 }
 
+/// 搜台词（素材库搜索时网格上面的「字幕里说到的」）：哪些素材的哪几句里有这几个字，每个素材前 per 句。
+/// 这些素材所在的文件夹放行（封面、点了从那一秒播）。异步命令：不在主线程上查库
+#[tauri::command]
+pub async fn library_cues_search(handle: tauri::AppHandle, app: State<'_, App>, q: String, per: Option<usize>, kind: Option<String>) -> R<Value> {
+    // kind：素材库顶上的类型筛选（视频 / 音频）；别的类型没有字幕，界面不来问
+    let kind = kind.filter(|k| k == "video" || k == "audio");
+    let r = app.core.lib.search_cues_in(&q, kind.as_deref(), per.unwrap_or(3).clamp(1, 20), 50).map_err(e)?;
+    crate::asset_scope::allow_assets(&handle, r.groups.iter().map(|g| &g.asset));
+    Ok(json!(r))
+}
+
+/// 某条素材的逐句字幕（lang 不给时取原文那一份）：{lang, langs, cues}
+#[tauri::command]
+pub async fn library_cues(app: State<'_, App>, id: i64, lang: Option<String>) -> R<Value> {
+    let (l, cues) = app.core.lib.cues(id, lang.as_deref()).map_err(e)?;
+    let langs: Vec<String> = app.core.lib.cue_langs(id).map_err(e)?.into_iter().map(|x| x.0).collect();
+    Ok(json!({"lang": l, "langs": langs, "cues": cues}))
+}
+
+/// 剪出这一句 / 几句拼成一段（captae_core::subtitle::cut_lines）：进度挂在第一句的素材上，结果放进素材库、挂在它下面
+#[tauri::command]
+pub async fn task_cut_lines(app: State<'_, App>, lines: Vec<captae_core::subtitle::LineCut>) -> R<Value> {
+    let Some(first) = lines.first().map(|l| l.id) else {
+        return Err(tr!("没有选句子"));
+    };
+    let core = app.core.clone();
+    let title = if lines.len() > 1 { tr!("拼成一段（{n} 句）", n = lines.len()) } else { tr!("剪出这一句") };
+    let c2 = core.clone();
+    let out = core
+        .run_task("trim", title, Some(first), |rep| async move {
+            let o = captae_core::subtitle::cut_lines(&c2, &lines, |x| rep.pct(x)).await?;
+            Ok(json!(o))
+        })
+        .await
+        .map_err(e)?;
+    let out: PathBuf = serde_json::from_value(out).map_err(e)?;
+    let nid = core.import_file(&out, Some(first), None).await.map_err(e)?;
+    Ok(json!({"path": out, "assetId": nid}))
+}
+
+/// 把拖进窗口的文件、文件夹放进素材库（Core::import_paths）：文件留在原来的位置，只放行这些文件本身。
+/// 放的过程发 `import` 事件（第几个 / 一共几个），界面的提示条跟着走
+#[tauri::command]
+pub async fn library_import(handle: tauri::AppHandle, app: State<'_, App>, paths: Vec<PathBuf>) -> R<Value> {
+    let core = app.core.clone();
+    let r = core
+        .import_paths(&paths, |k, n| {
+            use tauri::Emitter;
+            let _ = handle.emit("captae://import", json!({"done": k, "total": n}));
+        })
+        .await
+        .map_err(e)?;
+    for id in r.added.iter().chain(r.existed.iter()) {
+        if let Ok(Some(a)) = core.lib.get(*id) {
+            crate::asset_scope::allow_assets(&handle, [&a]);
+        }
+    }
+    core.emit_library();
+    Ok(json!(r))
+}
+
+/// 素材库的「复制文件」：把这些素材的文件本身放进剪贴板（文件不在了的跳过）。
+/// 异步命令、放到别的线程上做：读素材库、开剪贴板（Windows 上剪贴板被占着时会重试）都不卡窗口
+#[tauri::command]
+pub async fn copy_files(app: State<'_, App>, ids: Vec<i64>) -> R<usize> {
+    let core = app.core.clone();
+    tokio::task::spawn_blocking(move || {
+        let paths: Vec<PathBuf> = ids.iter().filter_map(|id| core.lib.get(*id).ok().flatten()).filter(|a| a.exists).map(|a| a.path).collect();
+        if paths.is_empty() {
+            return Err(tr!("文件已经不在了"));
+        }
+        captae_core::share::copy_files(&paths).map_err(e)?;
+        Ok(paths.len())
+    })
+    .await
+    .map_err(e)?
+}
+
+/// 下载页输入框：这个链接素材库里有没有（「素材库里已有 · 打开」）。和插件的「下载过了」同一套规则（native_host::check）：
+/// 录直播、只下一段、存的网页和整站不算；只查库、不联网
+/// 异步命令：Tauri 的同步命令在主线程上跑，素材库被别的写入占着锁时会卡住窗口（输入框每停 300ms 就问一次）
+#[tauri::command]
+pub async fn library_find_url(app: State<'_, App>, url: String) -> R<Option<serde_json::Value>> {
+    let canon = captae_core::detect::canonical(&url);
+    let mut urls = vec![url.clone()];
+    if canon != url {
+        urls.push(canon);
+    }
+    let r = captae_core::native_host::CheckReq { urls, page_url: None };
+    let v = captae_core::native_host::check(&app.core.lib, &app.core.paths, &r).map_err(e)?;
+    Ok((v["found"] == true).then(|| serde_json::json!({"id": v["assetId"], "title": v["title"]})))
+}
+
 /// 只从素材库里去掉记录，不碰文件（文件已经不在了时用）
 #[tauri::command]
 pub fn library_remove(app: State<App>, id: i64) -> R<()> {

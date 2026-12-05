@@ -361,5 +361,19 @@
   "语音识别没有完成：{reason}": "Speech recognition didn't finish: {reason}",
   "语音识别没有完成（退出码 {code}）": "Speech recognition didn't finish (exit code {code})",
   "建 Python 环境失败：环境里没有 pip。再点一次安装会重新建": "Couldn't create the Python environment: it has no pip. Click Install again to rebuild it",
-  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "The speech recognition components can't start: this computer is missing Microsoft's Visual C++ runtime. Install it, reopen Captae, then try again: {url}"
+  "语音识别组件起不来：这台电脑缺少微软的 Visual C++ 运行库。装上以后重新打开 Captae 再试：{url}": "The speech recognition components can't start: this computer is missing Microsoft's Visual C++ runtime. Install it, reopen Captae, then try again: {url}",
+  "这台电脑上没有中日韩文字的字体，烧进画面会是方框。先装上 Noto CJK 字体（Ubuntu、Debian：sudo apt install fonts-noto-cjk），再试": "This computer has no Chinese, Japanese or Korean font, so the burned-in subtitles would show up as boxes. Install the Noto CJK fonts first (Ubuntu, Debian: sudo apt install fonts-noto-cjk), then try again",
+  "搜字幕里说的话": "Search what's said in subtitles",
+  "读一条素材的逐句字幕": "Read an item's timed subtitles",
+  "没有选句子": "No lines selected",
+  "找不到这个素材，可能已经从素材库里移除了": "Can't find this item. It may have been removed from the library",
+  "「{title}」的文件已经不在了": "The file for “{title}” is no longer there",
+  "拼成一段只支持视频；声音可以一句一句剪": "Only videos can be joined. Audio can be cut one line at a time",
+  "找不到 ffprobe，没法读文件信息。重新安装 Captae 可以修好": "Can't find ffprobe, so file details can't be read. Reinstalling Captae should fix this",
+  "换成普通编码重来": "Switched to regular encoding and started over",
+  "腾讯元宝": "Tencent Yuanbao",
+  "用来下微信视频号。元宝账号有被封的先例，建议用不常用的号": "Used to download from WeChat Channels. Yuanbao accounts have been banned before, so use one you don't rely on",
+  "这是一个视频，不是频道、播放列表或播客，订阅不了": "This is a single video, not a channel, playlist or podcast, so it can't be subscribed to",
+  "已经订阅过了": "Already subscribed",
+  "这是一条帖子，不是频道、播放列表或播客，订阅不了": "This is a single post, not a channel, playlist or podcast, so it can't be subscribed to"
 }

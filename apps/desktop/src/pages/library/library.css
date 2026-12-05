@@ -667,6 +667,10 @@
 .lib-srt {
   max-height: 180px;
 }
+/* 双语字幕的预览：一句两行（译文、原文）照原样换行 */
+.lib-srt span {
+  white-space: pre-line;
+}
 .lib-srt .more {
   margin: 6px 0 0;
   font-size: 11.5px;
@@ -996,4 +1000,189 @@
   font: 12px/1.5 var(--mono);
   color: var(--ink-3);
   overflow-wrap: anywhere;
+}
+
+/* ---------------- 搜索时「字幕里说到的」（CueHits.tsx，第 2 批） ----------------
+ * 网格上面一组一组的白卡（和网格卡片同一层：不透明、--sh-card），每组左边封面、右边标题和最多 3 句。
+ * 搜到的字只加粗、不另上颜色（只有一个强调色）。行的悬停即时（列表行）；勾选框、剪刀悬停、键盘聚焦、勾上时才出现（120ms ease） */
+.lib-cues {
+  margin: 2px 0 18px;
+}
+.lib-cues-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 0 2px 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.lib-cues-head b {
+  margin-left: 6px;
+  font-weight: 560;
+  color: var(--ink-2);
+}
+.lib-cues-head .end {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+.lib-cue-group {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 10px 8px;
+  margin-bottom: 8px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--sh-card);
+}
+.lib-cue-thumb {
+  position: relative;
+  align-self: start;
+  width: 128px;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--well);
+}
+.lib-cue-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lib-cue-thumb .lib-wave {
+  height: 100%;
+}
+.lib-cue-body {
+  min-width: 0;
+}
+.lib-cue-body ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lib-cue-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.lib-cue-title b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 560;
+  color: var(--ink);
+}
+.lib-cue-title span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.lib-cue-line {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+.lib-cue-line[data-on] {
+  background: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lib-cue-line:hover {
+    background: var(--hover);
+  }
+}
+.lib-cue-line .go {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.lib-cue-line .at {
+  flex: none;
+  width: 40px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+}
+.lib-cue-line .tx {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-2);
+  align-self: center;
+}
+.lib-cue-line mark {
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+/* 勾选框一直在（设计稿 b2-1，看得出能勾）；剪刀平时不占眼睛：有鼠标时悬停、键盘聚焦才出现（课 Practical Animation Tips：悬停效果只给有鼠标的设备），
+ * 触屏上没有悬停，一直显示 */
+.lib-cue-line > :last-child {
+  opacity: 0;
+  transition: opacity var(--t-hover) ease;
+}
+.lib-cue-line:focus-within > :last-child {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lib-cue-line:hover > :last-child {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .lib-cue-line > :last-child {
+    opacity: 1;
+  }
+}
+.lib-cue-more {
+  margin: 2px 0 0 26px;
+  font-size: 12px;
+}
+.lib-cue-all {
+  margin: 0 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-cue-line > :last-child {
+    transition: none;
+  }
+}
+
+/* 字幕面板：翻译打开时「字幕里写：只要译文 / 原文 + 译文」那一行（标题在左、分段控件占满右边） */
+.lib-subopt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 2px;
+  padding-left: 2px;
+}
+.lib-subopt .lib-flabel {
+  flex: none;
+  margin: 0;
+}
+.lib-subopt > :last-child {
+  flex: 1;
 }

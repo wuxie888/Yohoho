@@ -2,6 +2,9 @@
 
 简体中文 |Read english version here: [English](README.en.md)
 
+<a href="https://trendshift.io/repositories/382919?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382919" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/382919/daily" alt="sol1560%2FCaptae | Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/382919?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382919" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/382919/daily?language=Rust" alt="sol1560%2FCaptae | Trendshift" width="250" height="55"/></a>
+
 A local media downloader and manager for macOS, Windows, and Linux. Paste a link, or click "Download" next to a video in your browser, and Captae picks the quality, downloads it, saves it as a file that's easy to work with, and adds it to a media library you can search by subtitles.
 
 AI assistants like Claude and Cursor can also use it through MCP to download videos, find footage, and transcribe it. All your files, media, and login sessions stay on your own computer. Open source, licensed under AGPL-3.0.
@@ -17,18 +20,20 @@ Claude、Cursor 这些 AI 助手也能通过 MCP 让它下载、找素材、转�
   下载前能看每一档清晰度多大；播放列表、多视频帖子、B 站分 P 可以挑着下；可以只下视频里的一段（输入框的「+」›「只下一段…」）；正在直播的可以「从现在开始录」，录够了「停止并保存」。
 - **要登录的也能下**：在 Captae 自带的登录窗口里登录一次，或者用浏览器插件带上浏览器里的登录状态（见下面「登录」）。
 - **说清楚为什么下不了**：要登录、要验证、地区限制、被网络拦截、视频已删除、受 DRM 保护……每种都有对应的说法和下一步按钮，不是一句笼统的「失败」。
-- **素材库**：下好的文件自动入库，按标题、标签和字幕里的话搜；转换格式（MP4、WebM、MOV、ProRes、MP3、FLAC……）、精确剪辑、拼接、换音轨、生成和烧录字幕、在访达中显示。
+- **素材库**：下好的文件自动入库，按标题、标签和字幕里的话搜；搜到字幕里的某句话时列出是哪一句、第几秒，点一下从那一秒开始播，也能剪出这一句、把几句拼成一段；转换格式（MP4、WebM、MOV、ProRes、MP3、FLAC……）、精确剪辑、拼接、换音轨、生成和烧录字幕（翻译以后可以原文、译文都留着，做成双语字幕）、在访达中显示；重新编码时用显卡加速，显卡编不了自动换回普通编码。
+  本机的视频、声音、图片（或者装着它们的文件夹）直接拖进窗口就放进素材库，文件留在原来的位置；「复制文件」以后能粘贴到访达或剪辑软件里。
   可以用你自己的 AI 模型（DeepSeek、OpenAI、本地的 Ollama……，自己填密钥）按内容分好类、加标签，分好的类能改名、合并，新下载的自动放进去；发过去的只有标题、简介和来源，看不出内容时附上封面和字幕的开头一段（最多 300 字）。
 - **语音转文字**：没有字幕的视频在本机识别成字幕和文字稿（faster-whisper，声音不上传）。
 - **发给 AI**：把一个视频整理成文字稿 + 关键画面，放进剪贴板，贴进 AI 对话就能让它理解视频内容。
-- **复制了链接也能下**：复制了视频链接、1 分钟内打开 Captae，它在下载页问一句要不要下（复制的那一刻什么都不弹）；Captae 里也能直接粘贴。
+- **复制了链接也能下**：复制了视频链接、1 分钟内打开 Captae，它在下载页问一句要不要下（复制的那一刻什么都不弹）；Captae 里也能直接粘贴。抖音、小红书、B 站这些 App「分享」复制出来的一段文字也认，只取里面的链接；一次粘几条链接，回车全部开始下载。在 macOS 和 Linux 上，从浏览器地址栏把链接拖进 Captae 也会开始下载（Windows 上请粘贴）。
+- **订阅频道**：订阅 YouTube、B 站的频道和播放列表、播客的 RSS，Captae 开着时每 6 小时查一次，有新视频时侧栏「订阅」旁边写几个；可以只提醒，也可以查到就自动下载。粘频道、播放列表的链接时也能顺手订阅。
 - **浏览器插件**：网页里的视频旁边出现下载按钮和清晰度菜单，右下角显示进度；工具栏面板列出这一页能下的视频、声音和图片，最近找到的也会出现在 Captae 的侧栏里。
   YouTube、X、小红书、B 站、TikTok、抖音、Instagram、Facebook 上，「下载」按钮直接放进网站自己的那一排按钮里（点赞、分享旁边），信息流里每条帖子下的就是这条帖子的视频；
-  小红书图文和 X 的图片帖能直接下原图；有字幕的视频，菜单里能单独下字幕（SRT）。
+  小红书图文和 X 的图片帖能直接下原图；Captae 里粘小红书图文笔记（要先在 Captae 里登录小红书）、抖音图集的链接也能下，实况图存成苹果的实况照片；有字幕的视频，菜单里能单独下字幕（SRT）。
 - **存网页**：在网页上点右键「把这个网页存下来」，或者插件面板里「存下 › 存成网页」，整个网页存成一个 .html，图片、字体、样式和视频当时的画面都在文件里，断网也能打开；Captae 开着就放进素材库。
 - **复刻整站**：右键「复刻整站…」，把网页（可以连同链接到的同站网页，最多 30 页）打开时的每个请求原样录下来放进素材库；以后打开时 Captae 在你的电脑上回放，原网站的脚本照样运行，能点能翻页，断网也行。
 - **用 AI 复刻成可改的工程**：电脑上装着 [magpie](https://github.com/yetone/magpie) 时，可以让 magpie 里的模型照复刻下来的网页写一份干净的 HTML / CSS 工程，写好以后和原网页截图对照、差得多就再改（最多 3 轮）。用的是 magpie 里的模型额度。
-- **AI 助手**：MCP 服务器提供下载、转换、字幕、剪辑、拼接、查素材库、给素材分类、预设、发给 AI 等工具；你可以整个关掉，或者只开放一部分，每次调用都有记录。
+- **AI 助手**：MCP 服务器提供下载、转换、字幕、剪辑、拼接、查素材库、搜字幕里的话、给素材分类、预设、发给 AI 等工具；还有几个看视频用的提示词模板（镜头和画面、结构、要点和金句、能剪出来的片段），由你自己的 AI 来跑。你可以整个关掉，或者只开放一部分，每次调用都有记录。
 - **多种语言**：界面、提示和命令行支持简体中文、English、繁體中文、日本語、한국어、Deutsch、Español、Français，默认跟随系统，设置里可以换。
 
 | | |
@@ -68,7 +73,8 @@ Claude、Cursor 这些 AI 助手也能通过 MCP 让它下载、找素材、转�
 
 - 网页视频靠附带的 [yt-dlp](https://github.com/yt-dlp/yt-dlp)（安装包里自带，每天自动检查更新），覆盖上千个网站。网站改版以后 yt-dlp 可能暂时读不了，
   Captae 会说「下载引擎暂时读不了这个网站」，引导你用浏览器插件在网页里下（插件直接拿网页里正在播放的媒体地址）。
-- yt-dlp 本来就不支持的网站、图片帖（小红书图文、抖音图集、Flickr……）同样引导用插件。微信视频号暂不支持。
+- yt-dlp 本来就不支持的网站、图片帖（Flickr、pixiv……）同样引导用插件；小红书图文、抖音图集在 Captae 里粘链接也能下。
+- **微信视频号**：粘分享出来的链接（`weixin.qq.com/sph/…`）能下，画质是分享预览用的那一档（常见 720p），不是原画。借你在 Captae 里登录的腾讯元宝来解析，元宝账号有被封的先例，建议登录一个不常用的号；第一次下之前 Captae 会把这些说清楚。视频是加密的，下完在你的电脑上解开。网页版的视频号地址不行。
 - **不做 DRM**：Netflix、Disney+、Spotify、Apple Music、各家视频网站的 VIP 内容这类受数字版权保护的，Captae 认出来就直接说不能下载，不会尝试绕过。会员内容没登录只能拿到试看片段时，也算失败、不入库。
 - 不自动识别或代填验证码：遇到人机验证，Captae 打开网页让你自己点。
 
@@ -176,23 +182,10 @@ scripts/build-release.sh                          # 准备附带程序、打 dmg
 更多：交接文档 `HANDOFF.md`（现状、测试情况、还没做的）、设计和架构 `docs/DESIGN.md`、界面规范 `docs/design/README.md`、动效规范 `docs/MOTION.md`、多语言 `docs/I18N.md`、
 许可证和商业模式 `docs/LICENSING.md`、给 AI 助手的说明 `skills/captae/SKILL.md`。
 
-## 路线图
-
-许可证会随着项目长大一步步放宽：
-
-| 什么时候 | Captae 自己的代码用什么许可证 |
-|---|---|
-| 现在 | AGPL-3.0-or-later |
-| GitHub 上达到 5000 个 star | 开始逐步切换到 MIT |
-| GitHub 上达到 1 万个 star | 开始切换到 Unlicense（放进公有领域） |
-
-这是一个长期投入，意味着我们会重写很多底层的东西：每一块都要确认里面所有的代码都能换成新许可证，换不了的就重写。
-只涉及 Captae 自己的代码；安装包附带的 yt-dlp、FFmpeg、aria2 这些独立程序一直保留它们自己的许可证。做法见 `docs/LICENSING.md`。
-为了到时候能换，提 PR 前要先同意贡献者协议（CLA），见 `CONTRIBUTING.md`。
 
 ## 许可证
 
-Captae 自己的代码是 AGPL-3.0-or-later 许可（`LICENSE`），以后的切换计划见上面「路线图」。安装包附带的 yt-dlp、FFmpeg、aria2 是独立程序，各自保留自己的许可证（含 GPL），
+Captae 自己的代码是 AGPL-3.0-or-later 许可（`LICENSE`）。安装包附带的 yt-dlp、FFmpeg、aria2 是独立程序，各自保留自己的许可证（含 GPL），
 界面用到的开源组件、字体和图片见 `THIRD_PARTY_NOTICES.md` 和 `licenses/`。
 
 ## 赞助
@@ -214,3 +207,10 @@ Volae 是客户关系和增长系统，卖给公司或个人的生意都能用�
 ## 友情链接
 
 - [LINUX DO](https://linux.do)：中文技术社区，聊开发、AI、开源软件和各种好用的工具。
+
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=sol1560/Captae&type=Date&theme=dark" />
+  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=sol1560/Captae&type=Date" />
+  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=sol1560/Captae&type=Date" />
+</picture>

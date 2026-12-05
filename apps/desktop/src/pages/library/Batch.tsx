@@ -1,7 +1,7 @@
 // 多选：网格底部浮着的工具条（磨砂玻璃）——已选几项、转成 MP4、拼接、加标签、完成；以及拼接的确认弹窗。
 // 工具条进出照课程 03/06 的工具栏：从下面 20px 浮上来 + 淡入，弹簧 0.3s、不回弹；退场原路回去。
 // 工具条本身是磨砂玻璃，不给它加 blur 滤镜（filter 会让 backdrop-filter 失效，也不给 backdrop-filter 做动画，BRIEF-v2）。
-import { ArrowDown01Icon, ArrowUp01Icon, Exchange01Icon, FolderLibraryIcon, GitMergeIcon, Tag01Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowUp01Icon, Copy01Icon, Exchange01Icon, FolderLibraryIcon, GitMergeIcon, Tag01Icon } from "@hugeicons/core-free-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,14 @@ import { Popover } from "@/components/ui/popover";
 import { TextField } from "@/components/ui/text-field";
 import { Tooltip } from "@/components/ui/tooltip";
 import { t, tx } from "@/i18n";
+import { COPY_FILES_TIP } from "@/lib/os";
 import { fileSrc } from "@/lib/bridge";
 import { clock } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { Icon, TipIcon } from "@/parts";
-import { concat, convertMany, tagMany } from "./act";
+import { concat, convertMany, copyFiles, tagMany } from "./act";
 import { setCategoryMany } from "./categories";
-import { concatable, concatInfo, needMp4, type Asset } from "./model";
+import { concatable, concatInfo, isWeb, needMp4, type Asset } from "./model";
 
 export function BatchBar({ picked, tags, onClear, onDone }: { picked: Asset[]; tags: [string, number][]; onClear: () => void; onDone: () => void }) {
   const reduce = useReducedMotion();
@@ -65,6 +66,11 @@ export function BatchBar({ picked, tags, onClear, onDone }: { picked: Asset[]; t
         <Tooltip content={vids.length < 2 ? t("选两段以上的视频") : t("按选中的先后顺序拼成一个视频")}>
           <Button size="sm" variant="ghost" icon={<Icon icon={GitMergeIcon} size={14} />} disabled={vids.length < 2} onClick={() => setCatOpen(true)}>
             {t("拼接")}
+          </Button>
+        </Tooltip>
+        <Tooltip content={t(COPY_FILES_TIP)}>
+          <Button size="sm" variant="ghost" icon={<Icon icon={Copy01Icon} size={14} />} disabled={!picked.some((a) => a.exists && !isWeb(a))} onClick={() => copyFiles(picked.filter((a) => !isWeb(a)))}>
+            {t("复制文件")}
           </Button>
         </Tooltip>
         <span className="lib-anchor">

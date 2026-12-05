@@ -6,6 +6,7 @@ import {
   AiBrain01Icon,
   Album02Icon,
   Download04Icon,
+  RssIcon,
   FileVideoIcon,
   Folder01Icon,
   Image01Icon,
@@ -25,13 +26,14 @@ import { shortcut } from "@/lib/os";
 import { go, useRoute, type Page } from "@/lib/route";
 import { isActive, useApp } from "@/lib/store";
 import { CaptaeLogo, Icon, MiniRing, type HugeIcon } from "@/parts";
+import { useSubsNew } from "@/pages/subs/store";
 import { Checklist } from "@/dialogs/Onboarding";
 import { downloadSniffed, openDialog } from "./actions";
 import { UpdateRow } from "./AppUpdate";
 
 const SNIFF_ICON: Record<string, HugeIcon> = { list: PlayListIcon, film: FileVideoIcon, music: MusicNote01Icon, image: Image01Icon };
 /** Yohoho：侧栏导航和「浏览器里发现的」用软陶图标 */
-const NAV_CLAY: Partial<Record<Page, ClayName>> = { downloads: "download", library: "library", agent: "agent", extension: "extension" };
+const NAV_CLAY: Partial<Record<Page, ClayName>> = { downloads: "download", library: "library", subs: "subs", agent: "agent", extension: "extension" };
 const SNIFF_CLAY: Record<string, ClayName> = { list: "web", film: "video", music: "audio", image: "image" };
 /** 侧栏「浏览器里发现的」最多放几条 */
 const SIDE_FOUND = 3;
@@ -77,9 +79,12 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
     };
   }, [jobs]);
 
+  // 订阅：还没处理的新视频有几个
+  const subsNew = useSubsNew();
   const nav: [Page, HugeIcon, string, number | ""][] = [
     ["downloads", Download04Icon, t("下载§侧栏、顶栏里的页面名（Downloads）"), open || ""],
     ["library", Album02Icon, t("素材库"), libraryCount || ""],
+    ["subs", RssIcon, t("订阅"), subsNew || ""],
     ["agent", AiBrain01Icon, t("AI 助手"), ""],
     ["extension", PuzzleIcon, t("浏览器插件"), ""],
   ];
@@ -124,7 +129,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
               aria-current={page === id && !(id === "library" && libCat) ? "page" : undefined}
               onClick={() => (id === "library" ? go("library", { cat: "" }) : go(id))}
             >
-              <Clay name={NAV_CLAY[id] ?? "download"} size={22} />
+              {NAV_CLAY[id] ? <Clay name={NAV_CLAY[id]} size={22} /> : <Icon icon={icon} size={16} />}
               {label}
               {count !== "" && <span className="count">{count}</span>}
             </button>

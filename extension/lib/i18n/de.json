@@ -394,5 +394,8 @@
     "one": "Dieser Beitrag hat {n} Video, und Captae konnte nicht erkennen, welches auf der Seite zu sehen ist. Deshalb wurde nichts an die KI gesendet. Wähle in Captae aus, was du herunterladen willst, und sende es nach dem Download aus der Mediathek an die KI.",
     "other": "Dieser Beitrag hat {n} Videos, und Captae konnte nicht erkennen, welches auf der Seite zu sehen ist. Deshalb wurde nichts an die KI gesendet. Wähle in Captae aus, was du herunterladen willst, und sende es nach dem Download aus der Mediathek an die KI."
   },
-  "视频还在切换，等它开始播放再点下载。": "Das Video wechselt gerade noch. Warte, bis es abgespielt wird, und lade es dann herunter."
+  "视频还在切换，等它开始播放再点下载。": "Das Video wechselt gerade noch. Warte, bis es abgespielt wird, und lade es dann herunter.",
+  "图片比例": "Bildformat",
+  "填满": "Füllen",
+  "原比例": "Original"
 }

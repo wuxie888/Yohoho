@@ -22,6 +22,7 @@ mod app_update;
 mod asset_scope;
 mod category_cmds;
 mod clip_ask;
+mod drag_link;
 mod ext_cmds;
 mod login;
 mod media_server;
@@ -30,6 +31,7 @@ mod remote_cmds;
 #[cfg(target_os = "macos")]
 mod menu;
 mod open_browser;
+mod subs_cmds;
 mod task_cmds;
 
 type R<T> = Result<T, String>;
@@ -382,8 +384,8 @@ async fn task_subtitle(st: State<'_, App>, id: i64, opts: SubOpts, burn: bool) -
             let mut v = serde_json::to_value(&r)?;
             v["preview"] = json!(r.list.iter().take(6).map(|c| (captae_core::util::clock(c.start).max("0:00".into()), c.text.clone())).collect::<Vec<_>>());
             if burn {
-                // 导出的格式可能是 TXT（没有时间轴），烧录一律用字幕内容另写的 SRT
-                let b = captae_core::subtitle::burn(&c2, &p2, &r.list, |x| rep.pct(0.6 + x * 0.4)).await?;
+                // 导出的格式可能是 TXT（没有时间轴），烧录用字幕内容另写一份：平常是 SRT，双语是两种样式的 ASS（subtitle::burn_result）
+                let b = captae_core::subtitle::burn_result(&c2, &p2, &r, |x| rep.pct(0.6 + x * 0.4)).await?;
                 v["burnedId"] = json!(c2.import_file(&b, Some(id), None).await?);
                 v["burned"] = json!(b);
             }
@@ -460,7 +462,7 @@ fn route_of(href: &str) -> String {
         None => href.split_once('?').unwrap_or((href, "")),
     };
     let page = path.trim_start_matches('/').trim_start_matches("app-").trim_end_matches(".html");
-    let page = if matches!(page, "downloads" | "library" | "agent" | "extension") { page } else { "downloads" };
+    let page = if matches!(page, "downloads" | "library" | "subs" | "agent" | "extension") { page } else { "downloads" };
     if hash.is_empty() {
         format!("/{page}")
     } else {
@@ -560,6 +562,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // 主窗口不跳去别的网站：Linux 上从网页拖进来的链接会让它直接打开那个网页，拦下来当成拖进来的链接下载（drag_link.rs）
+        .plugin(drag_link::nav_guard())
         // Captae 自己的更新（app_update.rs）：只在 Rust 里用，页面不直接调插件（没给 updater:* 权限）
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
@@ -634,6 +638,18 @@ fn main() {
                     captae_core::categorize::sweep(&c).await;
                 });
             }
+            // 旧素材回填逐句字幕（搜台词，2026-11-30）：启动 30 秒后，把有文字稿、旁边有 .srt / .vtt 的读进来，一次最多 500 条，不联网
+            {
+                let c = core.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                    if captae_core::subtitle::backfill_cues(&c, 500).await > 0 {
+                        c.emit_library();
+                    }
+                });
+            }
+            // 订阅：定时查有没有新的（subs_cmds.rs）
+            subs_cmds::schedule(core.clone());
             // core 事件 → 页面
             let mut rx = core.subscribe();
             let h = app.handle().clone();
@@ -660,7 +676,7 @@ fn main() {
             quit_on_signals(app.handle().clone());
             // --page library：页面还没加载，直接把地址换成 index.html#/library（单页应用按 # 选页面）
             if let (Some(p), Some(w)) = (start_page.as_deref(), app.get_webview_window("main")) {
-                if matches!(p, "downloads" | "library" | "agent" | "extension") {
+                if matches!(p, "downloads" | "library" | "subs" | "agent" | "extension") {
                     if let Ok(mut u) = w.url() {
                         u.set_path("/index.html");
                         u.set_fragment(Some(&format!("/{p}")));
@@ -871,7 +887,8 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'stat
             boot, set_settings, set_presets, preset_check, take_sniffed, library_count, add_job, job_action, set_variant, pause_all, resume_all,
             reveal, open_path, copy_text, read_clipboard, clip_ask::clip_check, media_server::media_src, choose_save_dir, save_dir_label, window_ctl, library_query, library_tags,
             task_convert, task_subtitle, task_trim, js_log, deps_status, open_url, install_whisper, extension_path, extension_install_help,
-            library_cmds::library_get, library_cmds::library_remove, library_cmds::library_trash, library_cmds::library_share,
+            subs_cmds::subs_list, subs_cmds::sub_add, subs_cmds::sub_update, subs_cmds::sub_remove, subs_cmds::sub_check, subs_cmds::sub_item,
+            library_cmds::library_get, library_cmds::library_find_url, library_cmds::library_import, library_cmds::copy_files, drag_link::drag_link, library_cmds::library_cues_search, library_cmds::library_cues, library_cmds::task_cut_lines, library_cmds::library_remove, library_cmds::library_trash, library_cmds::library_share,
             library_cmds::library_frames, library_cmds::library_waveform, library_cmds::subtitle_tracks, library_cmds::pick_audio_file,
             library_cmds::task_concat, library_cmds::site_open, library_cmds::site_project_dir, library_cmds::site_open_project, library_cmds::site_snapshot,
             category_cmds::library_categories, category_cmds::category_save, category_cmds::category_delete, category_cmds::category_merge,

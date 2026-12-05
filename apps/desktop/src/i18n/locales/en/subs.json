@@ -1,0 +1,49 @@
+{
+  "Captae 开着时每{n}小时查一次；关着时不查，打开后补查": {
+    "one": "Captae checks every {n} hour while it's open. When it's closed, it checks once you open it",
+    "other": "Captae checks every {n} hours while it's open. When it's closed, it checks once you open it"
+  },
+  "YouTube、哔哩哔哩的频道和播放列表，播客的 RSS 都可以。Captae 开着时每 6 小时查一次": "YouTube and Bilibili channels and playlists, and podcast RSS feeds all work. Captae checks every 6 hours while it's open",
+  "{n}个 · {when}查过": {
+    "one": "{n} · Checked {when}",
+    "other": "{n} · Checked {when}"
+  },
+  "今天": "Today",
+  "昨天": "Yesterday",
+  "更早": "Earlier",
+  "从「新的」里拿掉": "Removes it from “New”",
+  "取消订阅": "Unsubscribe",
+  "取消订阅了": "Unsubscribed",
+  "只提醒": "Just let me know",
+  "只看它的": "Show only this",
+  "已加进下载": "Added to downloads",
+  "打开网页": "Open page",
+  "播客": "Podcast",
+  "改回新的": "Mark as new",
+  "新出的": "New",
+  "新的": "New",
+  "新的 · {n}": "New · {n}",
+  "有新的时": "When there's something new",
+  "有新视频时这里会列出来，侧栏「订阅」旁边也会写几个": "New videos show up here, and the count appears next to “Subscriptions” in the sidebar",
+  "查不了": "Can't check",
+  "没有新的": "Nothing new",
+  "现在已经有的算看过，以后出的才提醒你": "What's there now counts as seen. You'll hear about what comes out next",
+  "现在查一遍": "Check now",
+  "看全部": "Show all",
+  "看哪些": "Show",
+  "自动下载": "Download automatically",
+  "自动下载 · {fmt}": "Download automatically · {fmt}",
+  "订阅一个频道": "Subscribe to a channel",
+  "订阅一个频道…": "Subscribe to a channel…",
+  "订阅的频道": "Subscriptions",
+  "订阅频道，有新视频时告诉你": "Subscribe to channels and hear about new videos",
+  "这一条的更多操作": "More actions for this item",
+  "频道、播放列表或播客 RSS 的链接": "Link to a channel, playlist, or podcast RSS feed",
+  "没下成": "Didn't download",
+  "不要了§订阅里不想下的那一条": "Not interested",
+  "{n}个订阅没查成": {
+    "one": "{n} subscription couldn't be checked",
+    "other": "{n} subscriptions couldn't be checked"
+  },
+  "订阅§订阅页「订阅一个频道…」弹层里的提交按钮，动词": "Subscribe"
+}

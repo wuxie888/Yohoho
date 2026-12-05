@@ -77,7 +77,8 @@ export const untitled = (j: Job) => !!j.untitled || !j.title || j.title === j.sr
 
 export const isHls = (j: Job) => j.eng === "M3U8";
 
-export const progress = (j: Job) => (j.size > 0 ? Math.min(1, j.got / j.size) : 0);
+/** 下载进度 0–1。图集按张算（每张多大事先不知道） */
+export const progress = (j: Job) => (j.gallery ? (j.gallery.n ? Math.min(1, j.gallery.done / j.gallery.n) : 0) : j.size > 0 ? Math.min(1, j.got / j.size) : 0);
 
 /** 剩余时间：26 秒 / 3 分 12 秒；速度为 0 时不显示 */
 export function etaOf(j: Job): string {
@@ -113,8 +114,11 @@ export const variantName = (j: Job) => (j.vars?.[j.vIdx] ?? j.vars?.[0])?.p ?? "
 
 /** 保存到哪：已经有文件就用文件所在的文件夹，否则用设置里的，再否则按类型（系统文件夹的叫法，docs/I18N.md 8.3；Windows、Linux 是「视频」） */
 export function saveDirOf(j: Job, s: Settings | null): string {
+  // 图集的 path 就是放图的那个文件夹（「图片 › Captae › 帖子标题」），不截掉一层
+  if (j.path && j.gallery) return home(j.path);
   if (j.path) return home(j.path.replace(/[/\\][^/\\]*$/, ""));
   if (s?.saveDir) return home(s.saveDir);
+  if (j.gallery) return t("图片 › Captae");
   return j.audio ? t("音乐 › Captae") : t(MOVIES_CAPTAE);
 }
 
@@ -144,6 +148,13 @@ function flowOf(j: Job, s: Settings | null): Flow {
     return {
       names: [t("读取直播信息"), t("录制§步骤名"), t("整理成能播放的文件"), t("放进素材库")],
       subs: [isHls(j) ? j.src.split("/")[0] : site, undefined, undefined, dir],
+      at: { probe: 0, pick: 0, dl: 1, merge: 2, post: 2 },
+    };
+  // 图集：读帖子、一张一张下原图、放进素材库（每张一条，同一个来源）
+  if (j.gallery)
+    return {
+      names: [t("读取帖子"), t("下载原图"), t("放进素材库")],
+      subs: [site, j.gallery.live ? t("{n}张，其中{live}张实况", { n: j.gallery.n, live: j.gallery.live }) : t("{n}张", { n: j.gallery.n }), dir],
       at: { probe: 0, pick: 0, dl: 1, merge: 2, post: 2 },
     };
   if (isHls(j))
@@ -179,7 +190,8 @@ export function stepsOf(j: Job, s: Settings | null, fresh: [number, number] | nu
         st = "err";
         sub = j.fail?.message || j.err || t("没有成功");
       } else if (j.state === "queue") sub = j.boost ? t("正在开始…") : t("排队中 · 最多同时下载{n}个", { n: s?.concurrency ?? 3 });
-      else if (j.state === "pause") sub = j.choose ? t("选好要下载的视频后继续") : t("已暂停 · 已下载的{size}会保留", { size: mb(j.got) });
+      // 重新打开 Captae 后恢复出来的暂停任务不记已下载多少（core queue.rs restore_queue），got 是 0：不写「已下载的 0 MB」，点继续照样接着下
+      else if (j.state === "pause") sub = j.choose ? t("选好要下载的视频后继续") : j.got > 0 ? t("已暂停 · 已下载的{size}会保留", { size: mb(j.got) }) : t("已暂停 · 已下载的部分会保留");
       else if (j.phase === "probe") sub = t("正在打开网页");
       else if (j.phase === "pick") sub = t("选一个清晰度，倒计时结束自动用{quality}", { quality: variantName(j) });
       else if (j.live && (j.phase === "merge" || j.phase === "post")) sub = j.rec?.interrupted ? t("上次退出时还在录，正在整理录到的部分") : t("正在保存录到的部分");
@@ -286,7 +298,7 @@ export const FMT: Record<FmtChoice, { label: string; req: FmtReq }> = {
   flac: { label: N_("只要声音 · FLAC"), req: { quality: null, format: "FLAC", audio_only: true } },
 };
 /** 保存格式的名字（按当前语言）；「MP4 · 1080p」这种没有要翻的，原样 */
-export const fmtLabel = (k: FmtChoice) => tAny(FMT[k].label);
+export const fmtLabel = (k: FmtChoice) => tAny(FMT[k]?.label ?? k);
 export const MAIN_FMTS: FmtChoice[] = ["best", "1080p", "720p", "mp3"];
 export const MORE_FMTS: FmtChoice[] = ["webm", "mkv", "keep", "aac", "flac"];
 

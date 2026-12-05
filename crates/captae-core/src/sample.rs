@@ -58,6 +58,9 @@ fn io_fail(e: std::io::Error) -> Failure {
 
 /// 下一小段。失败时给出分类好的原因。整个过程最多 900 秒（测试脚本等 960 秒；到点时 yt-dlp、ffmpeg 一起结束）
 pub async fn run(tools: &Toolbox, http: &reqwest::Client, o: &Opts) -> Result<Sampled, Failure> {
+    if crate::channels::is_share(&o.url) {
+        return Err(Failure::new(ErrorCode::Unsupported, tr!("微信视频号不能先试看一段，直接下载"), "wechat channels"));
+    }
     // 跳转包装、B 站语言前缀、Dropbox 分享页、Commons 文件页先理顺（和真实下载一样）
     let o = &Opts { url: detect::canonical(&o.url), mb: o.mb, dir: o.dir.clone(), headers: o.headers.clone() };
     match tokio::time::timeout(Duration::from_secs(900), run_inner(tools, http, o)).await {
@@ -161,6 +164,8 @@ async fn probe_first(tools: &Toolbox, http: &reqwest::Client, o: &Opts, note: &(
     let pr = ytdlp::ProbeReq { url: &o.url, headers: &o.headers, item: None, record_live: false, note, auth: None, extra: extra.clone() };
     Ok(match ytdlp::probe_url(tools, http, &pr).await? {
         ytdlp::Probed::Video { raw, extra, .. } => (raw, extra, None),
+        ytdlp::Probed::Gallery(_) => return Err(Failure::new(ErrorCode::NoMedia, tr!("这是图集，没有视频，用不着试看片段"), "gallery")),
+        ytdlp::Probed::Channels(_) => return Err(Failure::new(ErrorCode::Unsupported, tr!("微信视频号不能先试看一段，直接下载"), "wechat channels")),
         ytdlp::Probed::List { entries, .. } => {
             // 播放列表、多视频帖子：只下第一个
             let n = entries.len();
@@ -171,6 +176,8 @@ async fn probe_first(tools: &Toolbox, http: &reqwest::Client, o: &Opts, note: &(
             match ytdlp::probe_url(tools, http, &pr).await? {
                 ytdlp::Probed::Video { raw, extra, .. } => (raw, extra, Some(n)),
                 ytdlp::Probed::List { .. } => return Err(Failure::new(ErrorCode::NoMedia, tr!("列表里的第一个还是列表，没有能直接下的视频"), "nested playlist")),
+                ytdlp::Probed::Gallery(_) => return Err(Failure::new(ErrorCode::NoMedia, tr!("这是图集，没有视频，用不着试看片段"), "gallery in list")),
+                ytdlp::Probed::Channels(_) => return Err(Failure::new(ErrorCode::Unsupported, tr!("微信视频号不能先试看一段，直接下载"), "wechat channels in list")),
             }
         }
     })

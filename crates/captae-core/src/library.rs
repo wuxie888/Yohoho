@@ -67,6 +67,61 @@ CREATE TABLE IF NOT EXISTS asset_cache (
   at       INTEGER NOT NULL,
   PRIMARY KEY (asset_id, key)
 );
+-- 逐句字幕（2026-11-30，参考 sdown）：每条素材每种语言一份，搜台词时能知道是哪一句、第几秒。
+-- src：platform 网站字幕 / whisper 本地识别 / translated 翻译出来的 / file 旁边已有的字幕文件读进来的。
+-- 全文检索用外部内容的 FTS5（文字只存一份），三个触发器同步；删素材时外键连带删掉，触发器跟着删索引
+CREATE TABLE IF NOT EXISTS cues (
+  id       INTEGER PRIMARY KEY,
+  asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  lang     TEXT NOT NULL DEFAULT '',
+  src      TEXT NOT NULL DEFAULT '',
+  start_ms INTEGER NOT NULL,
+  end_ms   INTEGER NOT NULL,
+  text     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cues_asset ON cues(asset_id, lang, start_ms);
+-- 订阅（subs.rs）：关注的频道、播放列表、播客；sub_items 是里面出过的条目（state：old / new / queued / done / failed / skipped）
+CREATE TABLE IF NOT EXISTS subs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  url         TEXT NOT NULL UNIQUE,
+  list_key    TEXT UNIQUE,                 -- 网站 + 列表编号（同一个频道换个写法也认得出），读不到编号时是 NULL
+  kind        TEXT NOT NULL,               -- channel / playlist / podcast
+  title       TEXT NOT NULL,
+  plat        TEXT NOT NULL DEFAULT '',    -- 网站代号（login::site_key）
+  thumb       TEXT,
+  mode        TEXT NOT NULL DEFAULT 'notify',  -- notify 只提醒 / auto 自动下载
+  fmt         TEXT NOT NULL DEFAULT 'best',
+  created_at  INTEGER NOT NULL,
+  last_check  INTEGER NOT NULL DEFAULT 0,
+  fails       INTEGER NOT NULL DEFAULT 0,
+  error       TEXT
+);
+CREATE TABLE IF NOT EXISTS sub_items (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  sub_id    INTEGER NOT NULL REFERENCES subs(id) ON DELETE CASCADE,
+  item_key  TEXT NOT NULL,
+  url       TEXT NOT NULL,
+  title     TEXT NOT NULL,
+  dur       TEXT,
+  thumb     TEXT,
+  seen_at   INTEGER NOT NULL,
+  state     TEXT NOT NULL,
+  job_id    INTEGER,
+  asset_id  INTEGER,
+  UNIQUE(sub_id, item_key)
+);
+CREATE INDEX IF NOT EXISTS sub_items_job ON sub_items(job_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS cues_fts USING fts5(text, content = 'cues', content_rowid = 'id', tokenize = 'trigram');
+CREATE TRIGGER IF NOT EXISTS cues_ai AFTER INSERT ON cues BEGIN
+  INSERT INTO cues_fts(rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS cues_ad AFTER DELETE ON cues BEGIN
+  INSERT INTO cues_fts(cues_fts, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+CREATE TRIGGER IF NOT EXISTS cues_au AFTER UPDATE ON cues BEGIN
+  INSERT INTO cues_fts(cues_fts, rowid, text) VALUES ('delete', old.id, old.text);
+  INSERT INTO cues_fts(rowid, text) VALUES (new.id, new.text);
+END;
 CREATE TABLE IF NOT EXISTS agent_calls (
   id        INTEGER PRIMARY KEY,
   at        INTEGER NOT NULL,
@@ -78,6 +133,22 @@ CREATE TABLE IF NOT EXISTS agent_calls (
   ms        INTEGER
 );
 "#;
+
+/// 搜台词的结果（search_cues）：total 句、分布在 assets 个素材里；groups 是前几个素材、每个前几句
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct CueSearch {
+    pub total: usize,
+    pub assets: usize,
+    pub groups: Vec<CueGroup>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CueGroup {
+    pub asset: Asset,
+    pub lines: Vec<crate::subtitle::Cue>,
+    /// 这个素材里还有几句（没放进 lines 的）
+    pub more: usize,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Asset {
@@ -218,6 +289,12 @@ pub struct Library {
 }
 
 impl Library {
+    /// 同一个 SQLite 里别的表（订阅 subs.rs）用：拿着连接做一件事
+    pub(crate) fn with_db<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let db = self.db.lock().unwrap();
+        f(&db)
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         let db = Connection::open(path).with_context(|| crate::tr!("打开素材库失败：{path}", path = path.display()))?;
         db.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -423,6 +500,127 @@ impl Library {
         let db = self.db.lock().unwrap();
         let mut st = db.prepare_cached("SELECT * FROM assets WHERE path = ?1")?;
         Ok(st.query_row([p.display().to_string()], |r| Self::row(&db, r)).optional()?)
+    }
+
+    // ------------------------------------------------------------------ 逐句字幕（搜台词）
+
+    /// 换掉这条素材这种语言的逐句字幕（一个事务）；cues 空就是删掉这一份
+    pub fn set_cues(&self, asset_id: i64, lang: &str, src: &str, cues: &[crate::subtitle::Cue]) -> Result<()> {
+        let mut db = self.db.lock().unwrap();
+        let tx = db.transaction()?;
+        tx.execute("DELETE FROM cues WHERE asset_id = ?1 AND lang = ?2", params![asset_id, lang])?;
+        {
+            let mut st = tx.prepare_cached("INSERT INTO cues(asset_id, lang, src, start_ms, end_ms, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+            for c in cues.iter().filter(|c| !c.text.trim().is_empty()) {
+                st.execute(params![asset_id, lang, src, (c.start * 1000.0).round() as i64, (c.end * 1000.0).round() as i64, c.text.trim()])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// 这条素材有哪几种语言的逐句字幕：[(语言, 来源, 句数)]，原文（不是翻译出来的）排前面
+    pub fn cue_langs(&self, asset_id: i64) -> Result<Vec<(String, String, i64)>> {
+        let db = self.db.lock().unwrap();
+        let mut st = db.prepare_cached(
+            "SELECT lang, MIN(src), COUNT(*) FROM cues WHERE asset_id = ?1 GROUP BY lang ORDER BY MIN(src) = 'translated', COUNT(*) DESC",
+        )?;
+        let rows = st.query_map([asset_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 某条素材的逐句字幕。lang 不给时取原文那一份（cue_langs 的第一个）。回 (语言, 句子)
+    pub fn cues(&self, asset_id: i64, lang: Option<&str>) -> Result<(String, Vec<crate::subtitle::Cue>)> {
+        let lang = match lang {
+            Some(l) => l.to_string(),
+            None => match self.cue_langs(asset_id)?.into_iter().next() {
+                Some((l, _, _)) => l,
+                None => return Ok((String::new(), vec![])),
+            },
+        };
+        let db = self.db.lock().unwrap();
+        let mut st = db.prepare_cached("SELECT start_ms, end_ms, text FROM cues WHERE asset_id = ?1 AND lang = ?2 ORDER BY start_ms")?;
+        let rows = st.query_map(params![asset_id, lang], |r| {
+            Ok(crate::subtitle::Cue { start: r.get::<_, i64>(0)? as f64 / 1000.0, end: r.get::<_, i64>(1)? as f64 / 1000.0, text: r.get(2)? })
+        })?;
+        Ok((lang, rows.collect::<rusqlite::Result<_>>()?))
+    }
+
+    /// 有文字稿、还没有逐句字幕的素材（旧素材回填用；不含网页、整站）
+    pub fn without_cues(&self, limit: usize) -> Result<Vec<Asset>> {
+        let db = self.db.lock().unwrap();
+        let mut st = db.prepare_cached(
+            "SELECT * FROM assets a WHERE a.transcript != '' AND a.kind IN ('video', 'audio')
+               AND NOT EXISTS (SELECT 1 FROM cues c WHERE c.asset_id = a.id)
+               AND NOT EXISTS (SELECT 1 FROM asset_cache k WHERE k.asset_id = a.id AND k.key = 'cues_backfill')
+             ORDER BY a.created_at DESC LIMIT ?1",
+        )?;
+        let rows = st.query_map([limit as i64], |r| Self::row(&db, r))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 搜台词：哪些素材的哪几句话里有这几个字。3 个字以上走全文检索（短语匹配），不到 3 个字（中文两个字的词很常见）退回 LIKE。
+    /// 按素材分组、素材按入库时间倒序；每个素材取前 per 句（按时间），另报这个素材还有几句；最多 max_assets 个素材。
+    /// 命中的句子最多看 5000 句（常见的字也不至于把整张表读出来），total 是看到的句数
+    pub fn search_cues(&self, q: &str, per: usize, max_assets: usize) -> Result<CueSearch> {
+        self.search_cues_in(q, None, per, max_assets)
+    }
+
+    /// 同上，kind 给了时只搜这一类素材（video / audio）。同一条素材同一时刻原文和译文都搜到时只算一句（原文那句）
+    pub fn search_cues_in(&self, q: &str, kind: Option<&str>, per: usize, max_assets: usize) -> Result<CueSearch> {
+        let text = q.trim();
+        let mut out = CueSearch::default();
+        if text.is_empty() {
+            return Ok(out);
+        }
+        let hits: Vec<(i64, i64, i64, String)> = {
+            let db = self.db.lock().unwrap();
+            let base = "SELECT c.asset_id, c.start_ms, c.end_ms, c.text FROM cues c JOIN assets a ON a.id = c.asset_id";
+            let order = " ORDER BY a.created_at DESC, c.asset_id, c.start_ms, c.src = 'translated' LIMIT 5000";
+            let (cond, arg) = if text.chars().count() >= 3 {
+                ("c.id IN (SELECT rowid FROM cues_fts WHERE cues_fts MATCH ?1)", format!("\"{}\"", text.replace('"', "\"\"")))
+            } else {
+                ("c.text LIKE ?1 ESCAPE '\\'", format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")))
+            };
+            let only = if kind.is_some() { " AND a.kind = ?2" } else { "" };
+            let mut st = db.prepare_cached(&format!("{base} WHERE {cond}{only}{order}"))?;
+            let map = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?));
+            let rows: Vec<(i64, i64, i64, String)> = match kind {
+                Some(k) => st.query_map(params![arg, k], map)?.collect::<rusqlite::Result<_>>()?,
+                None => st.query_map([arg], map)?.collect::<rusqlite::Result<_>>()?,
+            };
+            // 同一条素材同一时刻的几句（原文和译文）只留第一句（排序让原文在前）
+            let mut out: Vec<(i64, i64, i64, String)> = Vec::with_capacity(rows.len());
+            for h in rows {
+                if out.last().is_some_and(|l| l.0 == h.0 && l.1 == h.1) {
+                    continue;
+                }
+                out.push(h);
+            }
+            out
+        };
+        out.total = hits.len();
+        let mut i = 0;
+        while i < hits.len() {
+            let id = hits[i].0;
+            let mut j: usize = i;
+            while j < hits.len() && hits[j].0 == id {
+                j += 1;
+            }
+            out.assets += 1;
+            if out.groups.len() < max_assets {
+                if let Some(a) = self.get(id)? {
+                    let lines = hits[i..j]
+                        .iter()
+                        .take(per)
+                        .map(|h| crate::subtitle::Cue { start: h.1 as f64 / 1000.0, end: h.2 as f64 / 1000.0, text: h.3.clone() })
+                        .collect();
+                    out.groups.push(CueGroup { asset: a, lines, more: (j - i).saturating_sub(per) as usize });
+                }
+            }
+            i = j;
+        }
+        Ok(out)
     }
 
     pub fn transcript(&self, id: i64) -> Result<String> {
@@ -887,6 +1085,55 @@ mod tests {
         l.add(&a("Sintel 原声", "audio", "YouTube", "/m/Sintel.mp3", &["配乐"])).unwrap();
         l
     }
+    #[test]
+    fn cues_search_and_sync() {
+        use crate::subtitle::Cue;
+        let l = lib();
+        let c = |s: f64, t: &str| Cue { start: s, end: s + 3.0, text: t.into() };
+        // 1 是 Sintel（先入库）、2 是 Tears of Steel
+        l.set_cues(1, "zh", "platform", &[c(40.0, "我在找一条龙，小小的"), c(212.0, "她背着刀穿过雪山"), c(488.0, "龙往北边的山谷飞去了"), c(760.0, "洞穴深处传来龙的叫声"), c(800.0, "")]).unwrap();
+        l.set_cues(2, "en", "whisper", &[c(55.0, "the old church is our lab now"), c(301.0, "if the robots win there is no tomorrow")]).unwrap();
+        // 空的一句不存；按时间读回来
+        let (lang, got) = l.cues(1, None).unwrap();
+        assert_eq!((lang.as_str(), got.len(), got[0].start), ("zh", 4, 40.0));
+        // 两个字：LIKE；每个素材取前 3 句，另报还有几句
+        let r = l.search_cues("龙", 3, 50).unwrap();
+        assert_eq!((r.total, r.assets, r.groups.len()), (3, 1, 1));
+        let r = l.search_cues("北边", 3, 50).unwrap();
+        assert_eq!((r.total, r.groups[0].lines[0].start), (1, 488.0));
+        let r = l.search_cues("找一条龙", 2, 50).unwrap();
+        assert_eq!(r.groups[0].lines[0].text, "我在找一条龙，小小的");
+        // 三个字以上：全文检索（不分大小写），引号不出错
+        let r = l.search_cues("ROBOTS win", 3, 50).unwrap();
+        assert_eq!((r.total, r.groups[0].asset.id), (1, 2));
+        assert_eq!(l.search_cues("\"church", 3, 50).unwrap().total, 0);
+        assert_eq!(l.search_cues("%", 3, 50).unwrap().total, 0, "LIKE 的通配符要转义");
+        // 每个素材取前 2 句、还有 1 句
+        let r = l.search_cues("龙", 2, 50).unwrap();
+        assert_eq!((r.groups[0].lines.len(), r.groups[0].more), (2, 1));
+        // 换掉同一种语言的那一份：旧的从索引里删掉
+        l.set_cues(1, "zh", "whisper", &[c(1.0, "只剩这一句")]).unwrap();
+        assert_eq!(l.search_cues("找一条龙", 3, 50).unwrap().total, 0);
+        assert_eq!(l.search_cues("只剩这一句", 3, 50).unwrap().total, 1);
+        // 另一种语言是另一份；译文排后面
+        l.set_cues(1, "en", "translated", &[c(1.0, "only this line left")]).unwrap();
+        assert_eq!(l.cue_langs(1).unwrap().iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), vec!["zh", "en"]);
+        // 原文和译文同一时刻都搜到：只算一句（原文那句）
+        l.set_cues(2, "zh", "translated", &[c(55.0, "老教堂现在是我们的 lab")]).unwrap();
+        let r = l.search_cues("lab", 3, 50).unwrap();
+        assert_eq!((r.total, r.groups[0].lines[0].text.as_str()), (1, "the old church is our lab now"));
+        // 只搜某一类
+        assert_eq!(l.search_cues_in("robots", Some("audio"), 3, 50).unwrap().total, 0);
+        assert_eq!(l.search_cues_in("robots", Some("video"), 3, 50).unwrap().total, 1);
+        // 删素材：逐句字幕和索引一起没了（外键连带删、触发器删索引）
+        l.remove(2).unwrap();
+        assert_eq!(l.search_cues("robots", 3, 50).unwrap().total, 0);
+        assert_eq!(l.cues(2, None).unwrap().1.len(), 0);
+        // 有文字稿、没有逐句的：回填的候选
+        l.set_transcript(3, "原声没有逐句").unwrap();
+        assert_eq!(l.without_cues(10).unwrap().iter().map(|a| a.id).collect::<Vec<_>>(), vec![3]);
+    }
+
     #[test]
     fn filters() {
         let l = lib();

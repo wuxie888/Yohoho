@@ -161,5 +161,9 @@
   "下载新版本": "Downloading the new version",
   "自动更新 Captae": "Update Captae automatically",
   "有新版本时在后台下载好，点「重新打开」装上（要输入密码）。只连接 GitHub 查版本，不发送任何个人信息": "Downloads new versions in the background. Click “Relaunch” to install (you'll be asked for your password). Only contacts GitHub to check the version and sends no personal information",
-  "有新版本时在后台下载好，下次打开 Captae 就是新版。只连接 GitHub 查版本，不发送任何个人信息": "Downloads new versions in the background, so the next time you open Captae it's up to date. Only contacts GitHub to check the version and sends no personal information"
+  "有新版本时在后台下载好，下次打开 Captae 就是新版。只连接 GitHub 查版本，不发送任何个人信息": "Downloads new versions in the background, so the next time you open Captae it's up to date. Only contacts GitHub to check the version and sends no personal information",
+  "收起说明": "Hide notes",
+  "{version} 有什么新内容": "What's new in {version}",
+  "用显卡加速转换": "Use the graphics card to convert",
+  "转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码": "Converting and burning in subtitles use the graphics card: much faster, with slightly larger files. If it can't, Captae switches back to regular encoding"
 }
