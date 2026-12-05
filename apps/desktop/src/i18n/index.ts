@@ -15,6 +15,7 @@
 //
 // 当前语言：设置里的 language（空 = 跟随系统，系统语言由后端在启动快照里给），换语言时先加载词表，
 // 再让整个界面重新挂一次（store 的 lang 变了，main.tsx 的 Root 用它当 key）。
+import { brandify } from "@/brand";
 import { createElement, Fragment, type ReactNode } from "react";
 import type { Key } from "./keys";
 
@@ -157,7 +158,7 @@ export function t(key: Key, params?: Params): string {
 /** 不在代码里写死的原文（站点名、存下来的来源名……）：有译文用译文，没有原样返回 */
 export function tAny(key: string, params?: Params): string {
   const [tpl, cjk] = lookup(key, params?.n);
-  return params ? fill(tpl, params, cjk) : tpl;
+  return brandify(params ? fill(tpl, params, cjk) : tpl);
 }
 
 /** 只标出「这句要进词表」，原样返回（gettext 的 N_）：模块顶层的常量用它，显示时再 t(x) */

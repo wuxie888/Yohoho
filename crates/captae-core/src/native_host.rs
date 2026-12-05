@@ -21,9 +21,9 @@ use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const HOST_NAME: &str = "app.captae.bridge";
+pub const HOST_NAME: &str = crate::brand::HOST_NAME;
 /// 插件 ID，由 manifest.json 里的 `key` 固定。开发时加载的未打包插件 ID 不同，可以用 --extension-id 覆盖。
-pub const CHROME_EXTENSION_ID: &str = "docjnhebpmdchlahmhkjladmehlcfkcp";
+pub const CHROME_EXTENSION_ID: &str = crate::brand::CHROME_EXTENSION_ID;
 
 // ------------------------------------------------------------------ 注册
 
@@ -1437,7 +1437,7 @@ mod tests {
             let arc = browsers(&o.home).into_iter().find(|b| b.id == "arc").unwrap();
             assert!(arc.manifest().to_string_lossy().contains("Arc/User Data/NativeMessagingHosts"));
             let aside = browsers(&o.home).into_iter().find(|b| b.id == "aside").unwrap();
-            assert!(aside.manifest().ends_with("Library/Application Support/Aside/NativeMessagingHosts/app.captae.bridge.json"));
+            assert!(aside.manifest().ends_with(&format!("Library/Application Support/Aside/NativeMessagingHosts/{HOST_NAME}.json")));
             assert!(status(&opera_only).ok);
         }
         // --all：所有浏览器都写（同一个位置只写一次）
@@ -1481,7 +1481,7 @@ mod tests {
         // Snap 版、Chrome Dev 的目录
         let snap = browsers(&o.home).into_iter().find(|b| b.id == "chromium-snap").unwrap();
         assert_eq!(snap.sandbox, Some(Sandbox::Snap));
-        assert!(snap.manifest().ends_with("snap/chromium/common/chromium/NativeMessagingHosts/app.captae.bridge.json"));
+        assert!(snap.manifest().ends_with(&format!("snap/chromium/common/chromium/NativeMessagingHosts/{HOST_NAME}.json")));
         let dev = browsers(&o.home).into_iter().find(|b| b.id == "chrome-dev").unwrap();
         assert!(dev.manifest().starts_with(o.home.join(".config/google-chrome-unstable")));
         // 便携模式：CAPTAE_HOME 经 flatpak-spawn 的 --env 带过去
@@ -1702,7 +1702,7 @@ mod tests {
             .add(&crate::library::NewAsset { kind: "video".into(), title: "V".into(), source_url: "https://a.com/720.m3u8".into(), page_url: "https://a.com/watch/1".into(), path: file, ..Default::default() })
             .unwrap();
         let r = check(&lib, &paths, &CheckReq { urls: vec!["https://a.com/1080.m3u8".into(), "https://a.com/720.m3u8".into()], page_url: None }).unwrap();
-        let movies = if cfg!(target_os = "macos") { "影片 › Captae" } else { "视频 › Captae" };
+        let movies = if cfg!(target_os = "macos") { "影片 › Yohoho" } else { "视频 › Yohoho" };
         assert_eq!((r["found"].as_bool(), r["assetId"].as_i64(), r["where"].as_str()), (Some(true), Some(id), Some(movies)));
         let r = check(&lib, &paths, &CheckReq { urls: vec!["https://a.com/other.mp4".into()], page_url: Some("https://a.com/watch/1".into()) }).unwrap();
         assert_eq!(r["assetId"].as_i64(), Some(id));

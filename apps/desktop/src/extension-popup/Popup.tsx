@@ -8,6 +8,7 @@
 // 「带上这个网站的登录状态」：按网站记（主域名），默认开；关掉的网站下载、读取信息时不读 cookies（后台 background.js 的「登录状态」一节）。
 // 录直播的那一行：不放进度环，写「正在录制 · 已录 12:34」（按秒走，等宽数字，不做动画），底下一行「取消录制」「停止并保存」；
 // 取消会删掉录到的，先在这一行里问一句（照桌面端的说法），再点一次「取消录制」才生效。
+import { BRAND } from "@/brand";
 import {
   AiBrain01Icon,
   AlertCircleIcon,
@@ -516,7 +517,7 @@ function Shell({ conn, onGear, onOpen, loading, children }: { conn: Conn | null;
     <div className="xp" data-conn={conn ?? undefined}>
       <header className="xp-head">
         <CaptaeLogo size={20} />
-        <b>Captae</b>
+        <b>{BRAND.name}</b>
         <span className="st">
           {loading ? <Spinner size={12} label={t("正在连接 Captae")} /> : conn && <span className="cp-live" data-off={conn !== "ok" || undefined} data-tone={conn === "ok" ? undefined : "warn"} />}
           {label}

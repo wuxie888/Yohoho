@@ -4,6 +4,7 @@
  * 图标来自 Hugeicons Free（MIT，https://hugeicons.com，版权 2025 Hugeicons），
  * 只取了用到的几个，路径数据原样，描边粗细由外层 <svg> 统一给（和桌面端一样 1.75）。 */
 
+import { LOGO } from './brand.js';
 import { tr, decimal } from './i18n.js';
 
 const ICONS = {
@@ -72,13 +73,17 @@ export function icon(name, size = 16, stroke = 1.75) {
 /** Captae 的标：黑色圆角方块 + 白色取景框和圆点（和应用图标、桌面端侧栏是同一个） */
 let logoSeq = 0;
 export function logo(size = 20) {
-  const id = 'cx-logo-' + (++logoSeq);
-  tpl.innerHTML = `<svg xmlns="${SVG_NS}" class="cx-logo" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" focusable="false">
-<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e30"/><stop offset="1" stop-color="#0e0e0f"/></linearGradient></defs>
-<path d="M0 18C0 5.4 5.4 0 18 0h28c12.6 0 18 5.4 18 18v28c0 12.6-5.4 18-18 18H18C5.4 64 0 58.6 0 46Z" fill="url(#${id})"/>
-<g transform="translate(14.6 14.6) scale(1.45)" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
-<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.6"/></g></svg>`;
-  return tpl.content.firstElementChild;
+  // Yohoho：用品牌图标（lib/brand.js 里内嵌的图）
+  const img = document.createElement('img');
+  img.className = 'cx-logo';
+  img.src = LOGO;
+  img.width = size;
+  img.height = size;
+  img.alt = '';
+  img.setAttribute('aria-hidden', 'true');
+  img.style.borderRadius = '26%';
+  logoSeq++;
+  return img;
 }
 
 /** 进度环（16px）：p 是 0–1；busy 时是一个慢慢呼吸的点（还不知道进度）。

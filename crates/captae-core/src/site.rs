@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(other.status(), 403);
         let page = c.get(format!("{base}/x")).header(header::ACCEPT, "text/html").send().await.unwrap();
         assert_eq!(page.status(), 403);
-        assert!(page.text().await.unwrap().contains("要从 Captae 打开"));
+        assert!(page.text().await.unwrap().contains("要从 Yohoho 打开"));
         // 插件的 AI 复刻页用 x-captae-token 头
         assert_eq!(c.get(format!("{base}/__captae/manifest")).header("x-captae-token", &o.token).send().await.unwrap().status(), 200);
 

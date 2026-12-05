@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Captae",
+  "name": "Yohoho",
   "version": "0.4.0",
   "description": "__MSG_description__",
   "default_locale": "en",
@@ -12,7 +12,7 @@
   },
   "action": {
     "default_popup": "popup/index.html",
-    "default_title": "Captae",
+    "default_title": "Yohoho",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png"
@@ -61,7 +61,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "lib/kit.js",
+        "lib/kit.js", "lib/brand.js",
         "lib/i18n.js",
         "lib/xcard.js",
         "lib/article.js",
@@ -80,6 +80,6 @@
       ]
     }
   ],
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5VNNkYYNCOA53HBqfbi58YI+UqpE0/PTShcfl6XrcprflDeRu1ZG1pq7E/9ZdHtLlIgYlK6vNYHSI1NvIUwxlQtQE7qxj1J2UfRiGewVP4sDFOc4vEvtYuT07FdP5UKQjX2CIke8CgSdbm9wns89hojcjgpw6YWqOPiGE6fGDPPgYMR/qOuEbWQFZ0i2Dp21KItTnwS15nLtPZa06ka8QGVx+/c7B2aCbqZvSQ6WidqJ3TsKUukCR1qUXHvDJhSLMj1dMkU0ZU05CeXl60UfeXC2bzRsR/5OfAPC2hyjfpfOuX+NL4EapwZ/j5sBz9FXM4cbkN6nRwSeBNwhsWTIJQIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvICtpYDSQL/tiiWDTyeoJjSAwcSQ2D7ThuDulfD1Xn4eI4Rct9gfHaGU6gX2N+18YVUt9EoLuKg3iAI5mph9v+9fj5XpWaelutaVKBuxFY5kj2MLatmllOX0FpgTOyanfAo5qy67eau/L534eWpLmK7jzHgytWOFA6rsupoDi5EJFoEZAHhc8kk14OjL4pKczPpjDpdoF/a5r9i7y6ycQXO3jz0TpoxO1KYts99KVHLmDay9fv0QGgJN8JH51CeXTYA6mDjY6Ujt9Je1kdPk6e817/2YDJjf5xg8sNnKuyxHmuHBG3vuyPjz+tvjiDt9AT3qh8XIEiqPh5V5JxsdmwIDAQAB",
   "minimum_chrome_version": "111"
 }

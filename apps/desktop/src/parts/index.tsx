@@ -1,5 +1,7 @@
 // 自己写的小部件：affectUI 免费组件里没有的（logo、进度条、步骤时间线、倒计时、状态互换、站点图标、纸张格式图标）。
 // 动效数值都来自课程，注释里的「配方 x」对应 docs/MOTION.md 的小节。
+import { ProgressRider } from "@/brand-parts";
+import { BRAND } from "@/brand";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
@@ -26,6 +28,7 @@ const MARK = "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 
 
 /** Captae 的 logo：黑色圆角方块 + 白色取景框和圆点 */
 export function CaptaeLogo({ size = 22 }: { size?: number }) {
+  if (BRAND.icon) return <img src={BRAND.icon} width={size} height={size} alt="" aria-hidden style={{ flex: "none", display: "block", borderRadius: "22.5%" }} />;
   // 页面上可能同时有好几个 logo（侧栏、空页面），渐变的 id 要各不相同；useId 的结果带特殊字符，去掉再用
   const gid = "cp-logo-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return (
@@ -145,6 +148,7 @@ export function ProgressBar({ p, tone, indeterminate, tick = 300, label }: { p: 
       style={{ ["--tick" as string]: `${tick}ms` }}
     >
       <i style={indeterminate ? undefined : { clipPath: `inset(0 ${(1 - v) * 100}% 0 0 round 99px)` }} />
+      {!indeterminate && tone !== "paused" && <ProgressRider v={v} />}
     </div>
   );
 }

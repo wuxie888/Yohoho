@@ -9,6 +9,7 @@
  * 用哪种语言由后台定（background.js 的 syncLang）：跟 Captae 实际用的语言（插件里显示的错误说法、任务记录是 Captae 生成的，同一种语言才不混）；
  * 电脑上没有 Captae、从没连上过时用浏览器的界面语言。 */
 
+import { brandify } from './brand.js';
 let cur = 'zh-CN';
 let dict = {};
 let en = {};
@@ -65,6 +66,10 @@ const gap = (a, b) => !!a && !!b && ((CJK.test(a) && ALNUM.test(b)) || (ALNUM.te
 
 /** 不在代码里写死的原文：有译文用译文，没有原样返回 */
 export function tAny(key, params) {
+  return brandify(tAnyRaw(key, params));
+}
+
+function tAnyRaw(key, params) {
   const [tpl, cjk] = lookup(key, params && params.n);
   if (!params) return tpl;
   return tpl.replace(/\{(\w+)\}/g, (m, name, off) => {

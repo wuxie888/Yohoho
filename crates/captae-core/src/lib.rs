@@ -4,6 +4,7 @@
 //! 本库不链接它们的代码。
 
 pub mod agent;
+pub mod brand;
 pub mod categorize;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]

@@ -409,7 +409,7 @@ pub fn radio(raw: impl Into<String>) -> Failure {
 
 /// 「Captae 还不认识这个网站」：说法和去掉插件提示的短说法
 fn unknown_site() -> (String, String) {
-    (tr!("Captae 还不认识这个网站，可以用浏览器插件在网页里下"), tr!("Captae 还不认识这个网站"))
+    (tr!("Yohoho 还不认识这个网站，可以用浏览器插件在网页里下"), tr!("Captae 还不认识这个网站"))
 }
 
 /// 从链接看得出是图片帖的网站和路径（yt-dlp 对它们说 Unsupported URL，或者干脆没有这个网站）。
@@ -686,7 +686,7 @@ fn msg_text(code: ErrorCode, url: &str, lower: &str) -> String {
             Some(_) => tr!("{site}要先在网页里确认一下（人机验证）", site = s),
             None => tr!("网站要先在网页里确认一下（人机验证）"),
         },
-        ErrorCode::Drm => tr!("这个视频受版权保护（DRM），Captae 不能下载"),
+        ErrorCode::Drm => tr!("这个视频受版权保护（DRM），Yohoho 不能下载"),
         ErrorCode::Geo => {
             if lower.contains("may be deleted") {
                 // B 站等网站分不清：「可能删了，也可能有地区限制」
@@ -1502,7 +1502,7 @@ mod tests {
     fn drm() {
         let yt = "ERROR: [youtube] abcdefghijk: This video is DRM protected";
         let f = classify(yt, YT);
-        assert_eq!((f.code, f.message.as_str(), f.code.action()), (ErrorCode::Drm, "这个视频受版权保护（DRM），Captae 不能下载", "none"));
+        assert_eq!((f.code, f.message.as_str(), f.code.action()), (ErrorCode::Drm, "这个视频受版权保护（DRM），Yohoho 不能下载", "none"));
         let known = "ERROR: The requested site is known to use DRM protection. It will NOT be supported.\n       Please DO NOT open an issue, unless you have evidence that the video is not DRM protected";
         assert_eq!(code(known, "https://www.netflix.com/watch/80100172"), ErrorCode::Drm);
         assert_eq!(code("不支持的加密方式 SAMPLE-AES（可能是 DRM 保护的视频）", "https://a.com/x.m3u8"), ErrorCode::Drm);
@@ -1587,7 +1587,7 @@ mod tests {
         assert!(!is_wechat_channels("https://weixin.qq.com/"));
         assert_eq!(wechat_channels("https://weixin.qq.com/sph/x").message, "微信视频号暂不支持");
         let f = classify("ERROR: Unsupported URL: https://example.com/some/page", "https://example.com/some/page");
-        assert_eq!((f.code, f.message.as_str()), (ErrorCode::Unsupported, "Captae 还不认识这个网站，可以用浏览器插件在网页里下"));
+        assert_eq!((f.code, f.message.as_str()), (ErrorCode::Unsupported, "Yohoho 还不认识这个网站，可以用浏览器插件在网页里下"));
     }
 
     #[test]

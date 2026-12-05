@@ -171,13 +171,13 @@ mod tests {
         let zh = with_lang(Lang::ZhCn, Labels::now);
         assert_eq!(
             all(&zh),
-            ["关于 Captae", "服务", "隐藏 Captae", "隐藏其他", "全部显示", "退出 Captae", "文件", "关闭窗口", "编辑", "撤销", "重做", "剪切", "拷贝", "粘贴", "全选", "显示", "进入全屏幕", "窗口", "最小化", "缩放", "帮助"]
+            ["关于 Yohoho", "服务", "隐藏 Yohoho", "隐藏其他", "全部显示", "退出 Yohoho", "文件", "关闭窗口", "编辑", "撤销", "重做", "剪切", "拷贝", "粘贴", "全选", "显示", "进入全屏幕", "窗口", "最小化", "缩放", "帮助"]
         );
         let en = with_lang(Lang::En, Labels::now);
         assert_eq!(
             all(&en),
             [
-                "About Captae", "Services", "Hide Captae", "Hide Others", "Show All", "Quit Captae", "File", "Close Window", "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
+                "About Yohoho", "Services", "Hide Yohoho", "Hide Others", "Show All", "Quit Yohoho", "File", "Close Window", "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
                 "View", "Enter Full Screen", "Window", "Minimize", "Zoom", "Help"
             ]
         );

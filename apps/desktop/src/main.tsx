@@ -7,6 +7,8 @@ import { MotionConfig, MotionGlobalConfig } from "motion/react";
 import { StrictMode, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./theme.css";
+import "./brand.css";
+import { applyBrand } from "./brand";
 import { loadAndSetLang, parseLang, setCatalogs } from "./i18n";
 import { invoke, setupMock } from "./lib/bridge";
 import { boot, useApp } from "./lib/store";
@@ -16,6 +18,8 @@ import { LoginBar } from "./shell/LoginBar";
 import { Window } from "./shell/Window";
 
 setCatalogs(import.meta.glob("./i18n/locales/*/*.json", { import: "default" }));
+
+applyBrand();
 
 async function start() {
   const mocked = await setupMock().catch((e) => {

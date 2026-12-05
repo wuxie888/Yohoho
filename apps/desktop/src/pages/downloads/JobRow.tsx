@@ -2,6 +2,7 @@
 // 动效（配方 c1、c3、c7、g3）：进场 opacity + 上方 8px、弹簧 0.4s 不回弹；退场 opacity + scale .95、150ms；
 // 其余行同时让位（列表外层 AnimatePresence popLayout + 这里的 layout）；状态块用 Swap 互换；暂停和继续的图标用 IconSwap。
 // 进度、速度、剩余时间这些数字每秒变好几次，不做动画，只用等宽数字防抖（配方 c6）。
+import { Mascot } from "@/brand-parts";
 import { AlertCircleIcon, Copy01Icon, MoreHorizontalIcon, PauseIcon, PlayIcon, RepeatIcon, SecurityCheckIcon, SquareLock02Icon, StopIcon } from "@hugeicons/core-free-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { memo, useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
@@ -233,7 +234,7 @@ function Block({ j, view, waitKind, site, ahead, shake, onAskCancel }: BlockProp
       const info = failInfo(j);
       return (
         <div className="cp-block cp-note" data-tone="err" data-shake={shake || undefined}>
-          <Icon icon={AlertCircleIcon} size={16} />
+          <Mascot name="glance" size={44} className="yh-note-mascot" />
           <div className="grow">
             {info.title}
             {info.hint && <small>{info.hint}</small>}

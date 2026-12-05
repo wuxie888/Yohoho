@@ -57,7 +57,9 @@ pub fn tools_list(s: &crate::config::Settings) -> Value {
             })
         })
         .collect();
-    json!({"tools": tools})
+    // Yohoho：工具说明和参数说明里的 Captae 统一换成品牌名
+    let v = json!({"tools": tools});
+    serde_json::from_str(&crate::brand::brandify(v.to_string())).unwrap_or(v)
 }
 
 /// 给 AI 看的固定说明：只用英文，不跟界面语言（docs/I18N.md 第 1 节）
@@ -167,8 +169,8 @@ pub async fn handle(backend: &Arc<dyn Backend>, session: &Session, msg: Value) -
             Ok(json!({
                 "protocolVersion": ver,
                 "capabilities": {"tools": {"listChanged": true}},
-                "serverInfo": {"name": "captae", "title": "Captae", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": INSTRUCTIONS
+                "serverInfo": {"name": crate::brand::MCP_KEY, "title": crate::brand::NAME, "version": env!("CARGO_PKG_VERSION")},
+                "instructions": crate::brand::brandify(INSTRUCTIONS.to_string())
             }))
         }
         "ping" => Ok(json!({})),
@@ -485,7 +487,7 @@ pub fn merge_config(existing: &str, entry: &Value) -> Result<String> {
     let mut m = parse_config(existing)?;
     let servers = m.entry("mcpServers").or_insert_with(|| json!({}));
     let Some(obj) = servers.as_object_mut() else { bail!(tr!("配置文件里的 mcpServers 不是对象，Captae 没有改动它")) };
-    obj.insert("captae".into(), entry.clone());
+    obj.insert(crate::brand::MCP_KEY.into(), entry.clone());
     let mut s = serde_json::to_string_pretty(&Value::Object(m))?;
     s.push('\n');
     Ok(s)
@@ -496,12 +498,12 @@ pub fn plan_config(path: &Path, entry: &Value) -> Result<ConfigPlan> {
     let text = if exists { std::fs::read_to_string(path)? } else { String::new() };
     let m = parse_config(&text)?;
     let servers = m.get("mcpServers").and_then(Value::as_object);
-    let previous = servers.and_then(|s| s.get("captae")).cloned();
-    let others = servers.map(|s| s.keys().filter(|k| *k != "captae").cloned().collect()).unwrap_or_default();
+    let previous = servers.and_then(|s| s.get(crate::brand::MCP_KEY)).cloned();
+    let others = servers.map(|s| s.keys().filter(|k| *k != crate::brand::MCP_KEY).cloned().collect()).unwrap_or_default();
     Ok(ConfigPlan {
         path: path.to_path_buf(),
         exists,
-        snippet: serde_json::to_string_pretty(&json!({"mcpServers": {"captae": entry}}))?,
+        snippet: serde_json::to_string_pretty(&json!({"mcpServers": {crate::brand::MCP_KEY: entry}}))?,
         unchanged: previous.as_ref() == Some(entry),
         previous,
         others,
@@ -726,19 +728,19 @@ mod tests {
         let w = write_config(&p, &entry).unwrap();
         assert!(w.backup.is_none());
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
-        assert_eq!(v["mcpServers"]["captae"], entry);
+        assert_eq!(v["mcpServers"][crate::brand::MCP_KEY], entry);
         // 再写一次：一模一样，不动文件也不备份
         assert!(write_config(&p, &entry).unwrap().unchanged);
 
         // 已有别的服务器和其他设置：保留，原文件备份
         let p = client_config_path("claude", home.path()).unwrap();
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        let orig = r#"{"globalShortcut":"Cmd+Space","mcpServers":{"fs":{"command":"npx","args":["x"]},"captae":{"command":"old"}}}"#;
+        let orig = r#"{"globalShortcut":"Cmd+Space","mcpServers":{"fs":{"command":"npx","args":["x"]},"yohoho":{"command":"old"}}}"#;
         std::fs::write(&p, orig).unwrap();
         let plan = plan_config(&p, &entry).unwrap();
         assert_eq!(plan.others, vec!["fs".to_string()]);
         assert_eq!(plan.previous, Some(json!({"command": "old"})));
-        assert!(plan.snippet.contains("\"captae\""));
+        assert!(plan.snippet.contains("\"yohoho\""));
         let w = write_config(&p, &entry).unwrap();
         let bak = w.backup.unwrap();
         assert!(bak.file_name().unwrap().to_string_lossy().starts_with("claude_desktop_config.json"));
@@ -747,7 +749,7 @@ mod tests {
         let v: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["globalShortcut"], "Cmd+Space");
         assert_eq!(v["mcpServers"]["fs"]["command"], "npx");
-        assert_eq!(v["mcpServers"]["captae"], entry);
+        assert_eq!(v["mcpServers"][crate::brand::MCP_KEY], entry);
         // 原来的键顺序保留
         assert!(text.find("globalShortcut").unwrap() < text.find("mcpServers").unwrap());
         // 第二次备份不覆盖第一次的
@@ -765,7 +767,7 @@ mod tests {
         // 空文件当成空配置
         std::fs::write(&p, "").unwrap();
         write_config(&p, &entry).unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&p).unwrap()).unwrap()["mcpServers"]["captae"], entry);
+        assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&p).unwrap()).unwrap()["mcpServers"][crate::brand::MCP_KEY], entry);
     }
 
     /// 各平台客户端配置文件的位置；Windows 的路径写进 JSON 时反斜杠要转义
@@ -797,6 +799,6 @@ mod tests {
         let text = merge_config("", &entry).unwrap();
         assert!(text.contains(r#""command": "C:\\Program Files\\Captae\\captae.exe""#), "{text}");
         let v: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(v["mcpServers"]["captae"]["command"], r"C:\Program Files\Captae\captae.exe");
+        assert_eq!(v["mcpServers"][crate::brand::MCP_KEY]["command"], r"C:\Program Files\Captae\captae.exe");
     }
 }

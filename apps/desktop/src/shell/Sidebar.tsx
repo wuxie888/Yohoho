@@ -1,5 +1,7 @@
 // 侧栏（蓝本：Perplexity Computer Mac 版的侧栏）：logo、导航、进行中、浏览器里发现的、预设、AI 助手状态。
 // 侧栏是最高频的操作：悬停和选中都即时，不做过渡（实测 m2 I 节也是一帧切换；配方 a）。
+import { BrandMark, Clay } from "@/brand-parts";
+import type { ClayName } from "@/brand";
 import {
   AiBrain01Icon,
   Album02Icon,
@@ -28,6 +30,9 @@ import { downloadSniffed, openDialog } from "./actions";
 import { UpdateRow } from "./AppUpdate";
 
 const SNIFF_ICON: Record<string, HugeIcon> = { list: PlayListIcon, film: FileVideoIcon, music: MusicNote01Icon, image: Image01Icon };
+/** Yohoho：侧栏导航和「浏览器里发现的」用软陶图标 */
+const NAV_CLAY: Partial<Record<Page, ClayName>> = { downloads: "download", library: "library", agent: "agent", extension: "extension" };
+const SNIFF_CLAY: Record<string, ClayName> = { list: "web", film: "video", music: "audio", image: "image" };
 /** 侧栏「浏览器里发现的」最多放几条 */
 const SIDE_FOUND = 3;
 /** 侧栏「分类」最多放几个（其余在素材库的筛选里） */
@@ -103,8 +108,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
       <div className="cp-side-scroll">
         <div className="cp-brand">
           <button className="cp-brand-home" onClick={() => go("downloads")} aria-label={t("Captae，回到下载")}>
-            <CaptaeLogo size={22} />
-            Captae
+            <BrandMark />
           </button>
           <span className="end">
             <IconButton icon={Search01Icon} label={t("搜索素材 {key}", { key: shortcut("K") })} size="sm" onClick={() => go("library", { search: true })} />
@@ -120,7 +124,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
               aria-current={page === id && !(id === "library" && libCat) ? "page" : undefined}
               onClick={() => (id === "library" ? go("library", { cat: "" }) : go(id))}
             >
-              <Icon icon={icon} size={16} />
+              <Clay name={NAV_CLAY[id] ?? "download"} size={22} />
               {label}
               {count !== "" && <span className="count">{count}</span>}
             </button>
@@ -153,7 +157,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
           found.map((s) => (
             <button key={s.url} className="cp-side-row" title={t("点一下下载 · {meta}", { meta: s.m })} onClick={() => downloadSniffed(s.url)}>
               <span className="glyph">
-                <Icon icon={SNIFF_ICON[s.i] ?? FileVideoIcon} size={15} />
+                <Clay name={SNIFF_CLAY[s.i] ?? "video"} size={18} />
               </span>
               <span className="t">{s.t}</span>
               <span className="cp-dot-new" aria-label={t("新发现")} />
@@ -208,7 +212,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
             {presets.map((p) => (
               <button key={p.name} className="cp-side-row" onClick={() => go("agent", { tab: "presets" })}>
                 <span className="glyph">
-                  <Icon icon={SparklesIcon} size={15} />
+                  <Clay name="preset" size={18} />
                 </span>
                 <span className="t">{p.name}</span>
                 <span className="trail num">{p.steps.length}</span>

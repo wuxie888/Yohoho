@@ -38,9 +38,9 @@ impl Paths {
     pub fn default_for_user() -> Result<Self> {
         let none = || anyhow::anyhow!(crate::tr!("找不到用户目录"));
         let data = if cfg!(windows) {
-            directories::ProjectDirs::from_path(PathBuf::from("Captae")).ok_or_else(none)?.data_local_dir().to_path_buf()
+            directories::ProjectDirs::from_path(PathBuf::from(crate::brand::DIR_APP)).ok_or_else(none)?.data_local_dir().to_path_buf()
         } else {
-            directories::ProjectDirs::from("app", "Captae", "Captae").ok_or_else(none)?.data_dir().to_path_buf()
+            directories::ProjectDirs::from(crate::brand::DIR_QUALIFIER, crate::brand::DIR_ORG, crate::brand::DIR_APP).ok_or_else(none)?.data_dir().to_path_buf()
         };
         let ud = directories::UserDirs::new().ok_or_else(none)?;
         let home = ud.home_dir().to_path_buf();
@@ -49,7 +49,8 @@ impl Paths {
         let music = ud.audio_dir().map(Path::to_path_buf).unwrap_or_else(|| home.join("Music"));
         let pics = ud.picture_dir().map(Path::to_path_buf).unwrap_or_else(|| home.join("Pictures"));
         let docs = ud.document_dir().map(Path::to_path_buf).unwrap_or_else(|| home.join("Documents"));
-        Ok(Self::under(data, movies.join("Captae"), music.join("Captae"), pics.join("Captae"), docs.join("Captae")))
+        let f = crate::brand::FOLDER;
+        Ok(Self::under(data, movies.join(f), music.join(f), pics.join(f), docs.join(f)))
     }
 
     /// 测试和便携模式：全部放在一个目录下面。
@@ -300,11 +301,11 @@ mod tests {
         let p = Paths::portable(Path::new("/nonexistent/captae-test"));
         let f = p.movies.join("a.mp4");
         let mac = cfg!(target_os = "macos");
-        assert_eq!(p.human_dir(&f), if mac { "影片 › Captae" } else { "视频 › Captae" });
+        assert_eq!(p.human_dir(&f), if mac { "影片 › Yohoho" } else { "视频 › Yohoho" });
         crate::i18n::with_lang(crate::i18n::Lang::En, || {
-            assert_eq!(p.human_dir(&f), if mac { "Movies › Captae" } else { "Videos › Captae" });
-            assert_eq!(p.human_dir(&p.music.join("a.mp3")), "Music › Captae");
-            assert_eq!(p.human_dir(&p.pictures.join("a.jpg")), "Pictures › Captae");
+            assert_eq!(p.human_dir(&f), if mac { "Movies › Yohoho" } else { "Videos › Yohoho" });
+            assert_eq!(p.human_dir(&p.music.join("a.mp3")), "Music › Yohoho");
+            assert_eq!(p.human_dir(&p.pictures.join("a.jpg")), "Pictures › Yohoho");
         });
         assert_eq!(p.human_dir(Path::new("/nonexistent/x/a.mp4")), "/nonexistent/x");
     }
@@ -350,12 +351,12 @@ mod tests {
         let Ok(p) = Paths::default_for_user() else { return };
         let d = p.data.to_string_lossy().replace('\\', "/");
         if cfg!(target_os = "macos") {
-            assert!(d.ends_with("Library/Application Support/app.Captae.Captae"), "{d}");
+            assert!(d.ends_with(&format!("Library/Application Support/{}.{}.{}", crate::brand::DIR_QUALIFIER, crate::brand::DIR_ORG, crate::brand::DIR_APP)), "{d}");
         } else if cfg!(windows) {
-            assert!(d.ends_with("/Captae/data") && !d.contains("Roaming"), "{d}");
+            assert!(d.ends_with(&format!("/{}/data", crate::brand::DIR_APP)) && !d.contains("Roaming"), "{d}");
         } else {
-            assert!(d.ends_with("/captae"), "{d}");
+            assert!(d.ends_with(&format!("/{}", crate::brand::DIR_APP.to_lowercase())), "{d}");
         }
-        assert!(p.movies.ends_with("Captae"));
+        assert!(p.movies.ends_with(crate::brand::FOLDER));
     }
 }

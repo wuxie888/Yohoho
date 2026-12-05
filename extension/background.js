@@ -33,7 +33,7 @@ async function syncLang(code) {
   for (const tab of await chrome.tabs.query({})) badge(tab.id);
 }
 
-const HOST = 'app.captae.bridge';
+const HOST = 'app.yohoho.bridge';
 const MAX_ITEMS = 60;
 const VERSION = chrome.runtime.getManifest().version;
 

@@ -150,7 +150,7 @@ async fn webview(app: &AppHandle, inner: &Arc<Inner>) -> Result<tauri::Webview> 
     if let Some(w) = app.get_webview(VIEW) {
         return Ok(w);
     }
-    let win = tauri::window::WindowBuilder::new(app, WINDOW).title("Captae").visible(false).focused(false).skip_taskbar(true).inner_size(SIZE.0, SIZE.1).build()?;
+    let win = tauri::window::WindowBuilder::new(app, WINDOW).title(captae_core::brand::NAME).visible(false).focused(false).skip_taskbar(true).inner_size(SIZE.0, SIZE.1).build()?;
     let i2 = inner.clone();
     let i3 = inner.clone();
     #[allow(unused_mut)]

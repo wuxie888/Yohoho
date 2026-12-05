@@ -854,7 +854,7 @@ mod deb {
         let text = tr!("输入密码来安装 Captae 的更新");
         let tries: [(&str, Vec<String>); 2] = [
             ("zenity", vec!["--password".into(), format!("--title={text}")]),
-            ("kdialog", vec!["--title".into(), "Captae".into(), "--password".into(), text.clone()]),
+            ("kdialog", vec!["--title".into(), captae_core::brand::NAME.into(), "--password".into(), text.clone()]),
         ];
         for (prog, args) in tries {
             if captae_core::tools::which(prog).is_none() {

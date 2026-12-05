@@ -1605,7 +1605,7 @@ mod tests {
         // youtube-f7f8d2：付费电影，yt-dlp 读到的是预告片（id 不一样）
         let movie = json!({"id": "XbR2BJZyaRo", "extractor_key": "Youtube", "duration": 147, "title": "KUNG FU PANDA 4", "channel": "YouTube Movies"});
         let f = youtube_paid("https://www.youtube.com/watch?v=TrD-Woa_8Rk", &movie).unwrap();
-        assert_eq!((f.code, f.message.as_str()), (ErrorCode::Drm, "这是付费电影，没购买只能下到 2 分 27 秒的预告片；完整版受版权保护（DRM），Captae 不能下载"));
+        assert_eq!((f.code, f.message.as_str()), (ErrorCode::Drm, "这是付费电影，没购买只能下到 2 分 27 秒的预告片；完整版受版权保护（DRM），Yohoho 不能下载"));
         assert!(youtube_paid("https://www.youtube.com/watch?v=XbR2BJZyaRo", &movie).is_none());
         // 播放列表嵌入地址 /embed/videoseries：路径里的「videoseries」正好 11 个字符，像一个视频 id。
         // 读到的是跟过去的那一条，按实际读的地址比，不会误报付费电影

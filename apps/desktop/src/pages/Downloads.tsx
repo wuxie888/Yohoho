@@ -3,6 +3,7 @@
 // 主区不到 900px 宽时，详情改成盖在列表右边的浮卡，点了任务才出来。
 // 功能和旧界面（ui/js/page-downloads.js）逐条对齐：链接识别、保存格式、@ 预设、三个页签、全部暂停、同时下载几个、
 // 排队位置和「马上开始」、M3U8 选清晰度倒计时、分段、下载记录、取消确认、剪贴板提示、#/downloads?t= 和 ?paste 跳转。
+import { Mascot } from "@/brand-parts";
 import {
   CheckmarkCircle02Icon,
   Delete02Icon,
@@ -312,7 +313,7 @@ export function Downloads() {
       <motion.main key="empty" ref={mainRef} className="cp-main solo" initial={fadeIn} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
         <div className="cp-empty" data-tauri-drag-region>
           <div className="cp-empty-in">
-            <CaptaeLogo size={44} />
+            <Mascot name="laugh" size={150} className="yh-hero" />
             <h2>{t("粘贴链接，开始下载")}</h2>
             <p>{t("YouTube、B 站、X、抖音等上千个网站都可以，M3U8 和直链也行")}</p>
             <div className="cp-empty-clip">{clipCard}</div>

@@ -11,6 +11,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 /// 写给 AI 助手看的 Skill 说明，和仓库里的 skills/captae/SKILL.md 是同一份。
 const SKILL_MD: &str = include_str!("../../../../skills/captae/SKILL.md");
 
+/// Yohoho：Skill 里的名字换成品牌名（命令行程序名照旧是 captae）
+fn skill_md() -> String {
+    captae_core::brand::brandify(SKILL_MD.to_string()).replacen("name: captae", &format!("name: {}", captae_core::brand::MCP_KEY), 1)
+}
+
 fn home(app: &AppHandle) -> R<PathBuf> {
     app.path().home_dir().map_err(|_| tr!("找不到用户目录"))
 }
@@ -35,7 +40,7 @@ pub fn agent_info(app: AppHandle, st: State<App>) -> R<Value> {
         "dirs": {"movies": p.movies, "music": p.music, "pictures": p.pictures, "shares": p.shares},
         "configs": {"claude": config_path(&app, "claude")?, "cursor": config_path(&app, "cursor")?},
         "mcpCommand": mcp_command(),
-        "skill": SKILL_MD,
+        "skill": skill_md(),
     }))
 }
 
@@ -77,14 +82,14 @@ pub async fn pick_folder(app: AppHandle, title: Option<String>) -> R<Option<Stri
 #[tauri::command]
 pub async fn export_skill(app: AppHandle) -> R<Option<String>> {
     let Some(dir) = pick(&app, &tr!("导出 Skill 到…")).await? else { return Ok(None) };
-    let dir = dir.join("captae");
+    let dir = dir.join(captae_core::brand::MCP_KEY);
     std::fs::create_dir_all(&dir).map_err(|x| tr!("这个文件夹不能写入：{err}", err = x))?;
     let f = dir.join("SKILL.md");
-    if f.exists() && std::fs::read_to_string(&f).map(|t| t != SKILL_MD).unwrap_or(true) {
+    if f.exists() && std::fs::read_to_string(&f).map(|t| t != skill_md()).unwrap_or(true) {
         let b = captae_core::util::unique_path(dir.join("SKILL.md.bak"));
         std::fs::rename(&f, &b).map_err(e)?;
     }
-    std::fs::write(&f, SKILL_MD).map_err(e)?;
+    std::fs::write(&f, skill_md()).map_err(e)?;
     Ok(Some(f.display().to_string()))
 }
 

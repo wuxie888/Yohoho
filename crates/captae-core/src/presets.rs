@@ -177,14 +177,14 @@ impl Preset {
         let home = ud.as_ref().map(|u| u.home_dir().to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
         let l = label.unwrap_or("");
         if l.contains("文稿") {
-            return ud.as_ref().and_then(|u| u.document_dir().map(Path::to_path_buf)).unwrap_or_else(|| home.join("Documents")).join("Captae");
+            return ud.as_ref().and_then(|u| u.document_dir().map(Path::to_path_buf)).unwrap_or_else(|| home.join("Documents")).join(crate::brand::FOLDER);
         }
         if l.contains("Final Cut") {
             // 建的文件夹名跟着界面语言（英文 Final Cut Media）
             return ud.as_ref().and_then(|u| u.video_dir().map(Path::to_path_buf)).unwrap_or_else(|| home.join("Movies")).join(tr!("Final Cut 素材"));
         }
         let clean = l.trim_matches(|c| c == '「' || c == '」').replace("文件夹", "");
-        home.join(if clean.trim().is_empty() { "Captae" } else { clean.trim() })
+        home.join(if clean.trim().is_empty() { crate::brand::FOLDER } else { clean.trim() })
     }
 }
 

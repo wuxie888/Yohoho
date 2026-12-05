@@ -1,0 +1,69 @@
+# Yohoho 改造说明
+
+本分支（`naiwa`）基于 [Captae](https://github.com/sol1560/Captae)（AGPL-3.0-or-later）改造，以 Yohoho 品牌发布，所有改动同样遵循 AGPL-3.0-or-later。
+
+## 品牌信息
+
+| 项目 | 值 |
+|---|---|
+| 名字 | Yohoho（中英文都写 Yohoho） |
+| Bundle ID | `app.yohoho.desktop`（开发版用 `app.yohoho.dev`） |
+| 数据目录 | macOS `~/Library/Application Support/app.Yohoho.Yohoho`，Windows `%LOCALAPPDATA%\Yohoho`，Linux `~/.local/share/yohoho` |
+| 下载文件夹 | 影片 / 音乐 / 图片 / 文稿 › Yohoho |
+| 插件通信名 | `app.yohoho.bridge` |
+| 插件 ID | `hbdkoallpanfnmpncoeceabmfbndhnnk`（manifest 里的 key；私钥在仓库外面，不进 Git） |
+| AI 助手配置里的名字 | `yohoho` |
+| 图标 | 草帽船长奶蛙，源文件在品牌目录 `brand/v4/final2/` |
+
+## 怎么改的
+
+原则：原项目的代码尽量不碰。品牌相关的东西集中在几个新文件里，原文件只留很小的钩子，以后合并原项目的更新时冲突只落在这些钩子上。
+
+- **桌面端界面**
+  - `apps/desktop/src/brand.ts`：名字、图标、字标、软陶图标、奶蛙表情；`brandify()` 在 i18n 出口把界面文字里的 Captae 换成 Yohoho，`ZH_COPY` 改几句简体中文文案
+  - `apps/desktop/src/brand-parts.tsx`：侧栏的图标加字标、软陶图标、奶蛙表情、进度条上的冲浪奶蛙
+  - `apps/desktop/src/brand.css`：奶白奶黄配色、圆体标题、更大的圆角、更粗的图标笔画，以及原项目 theme.css 里写死蓝色的几处
+  - 钩子：`i18n/index.ts`（tAny 出口）、`main.tsx`（加载样式）、`parts/index.tsx`（logo、进度条）、`shell/Sidebar.tsx`（侧栏标和软陶图标）、`pages/Downloads.tsx`（第一次打开的奶蛙）、`pages/downloads/JobRow.tsx`（失败提示的奶蛙）、`extension-popup/Popup.tsx`
+- **Rust**
+  - `crates/captae-core/src/brand.rs`：名字、数据目录、文件夹名、插件通信名和 ID、AI 助手配置名；`brandify()` 在 `tr!` 的出口换名
+  - 钩子：`i18n.rs`、`config.rs`、`presets.rs`、`native_host.rs`、`mcp.rs`（AI 助手看到的说明和工具清单整份换名）、桌面端几个窗口标题、导出的 Skill
+- **应用身份**：`apps/desktop/src-tauri/tauri.yohoho.conf.json` 叠在原项目的 `tauri.conf.json` 上（名字、Bundle ID、窗口、图标、版权、更新地址），图标在 `icons-yohoho/`
+- **浏览器插件**：manifest 的名字和 key、`background.js` 的通信名、图标、`lib/brand.js`（网页上按钮里的标、文字换名）、`_locales` 的说明
+
+## 刻意没改的
+
+- crate 名（captae-core 等）、命令行程序名 `captae`、环境变量 `CAPTAE_HOME` 这些：用户看不到，改了会让合并原项目的更新变得很难
+- `README.md`、`docs/`：原项目的文档，Yohoho 的说明写在这里
+- 菜单栏图标：Captae 本身没有常驻菜单栏，品牌稿里的菜单栏图标先留着
+
+## 编译和运行
+
+```sh
+cd apps/desktop && npm ci && npm run build && cd ../..
+OVER=$(python3 -c "import json; o=json.load(open('apps/desktop/src-tauri/tauri.yohoho.conf.json')); o['identifier']='app.yohoho.dev'; print(json.dumps(o))")
+TAURI_CONFIG="$OVER" cargo build -p captae-desktop -p captae-cli
+CAPTAE_HOME=/tmp/yohoho_home target/debug/captae-desktop
+```
+
+开发版一定设 `CAPTAE_HOME`，原因见 `docs/DESIGN.md` 第 11 节。
+
+## 合并原项目的更新
+
+```sh
+git fetch upstream
+git merge upstream/main
+# 冲突一般只在上面列的钩子里：保留原项目的改动，再把钩子加回去
+cd apps/desktop && npx tsc --noEmit -p . && cd ../..
+cargo test -p captae-core --lib && cargo test -p captae-desktop
+node --test scripts/test-extension.mjs
+```
+
+原项目新加的测试如果断言界面文字里有「Captae」，在 Yohoho 里要改成「Yohoho」（`brandify` 会换掉）。
+
+## 上线前待办
+
+- 自己的 GitHub 仓库，然后把插件面板里「下载安装包」的地址（`extension-popup/Popup.tsx` 的 `RELEASES_URL`）换过去
+- 更新服务器和自己的更新签名钥匙：`tauri.yohoho.conf.json` 里的更新地址现在是不可解析的 `.invalid` 占位，公钥还是原项目的
+- 打包脚本（`scripts/build-release*.sh`、签名、检查脚本）按 Yohoho.app 的名字和 `tauri.yohoho.conf.json` 调整
+- Apple 开发者账号签名和公证；Windows 安装程序里的名字
+- 全站文案按 Yohoho 的口吻过一遍（标题里的逗号句号）

@@ -296,7 +296,7 @@ async fn store_webview(app: &AppHandle, avoid_site: bool) -> anyhow::Result<taur
     // 和网站那块同一个数据目录、同样的设置（Windows 上同一个用户数据目录的几个 WebView2 environment 设置必须一样：两边都用 Tauri 的默认值）。
     // 不打开任何网页（about:blank 时 Tauri 不加载），哪儿也不许去；不显示、不进任务栏
     let w = tauri::WebviewWindowBuilder::new(app, STORE, WebviewUrl::External("about:blank".parse()?))
-        .title("Captae")
+        .title(captae_core::brand::NAME)
         .visible(false)
         .focused(false)
         .skip_taskbar(true)
