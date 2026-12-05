@@ -472,6 +472,10 @@ fn engine_lag(e: &str, all: &str, st: Option<u16>) -> Option<Detail> {
         "keyerror(",
         "'nonetype' object",
         "object has no attribute",
+        // 提取器取网页里的数据失败（西瓜视频「Failed to get SSR_HYDRATED_DATA」，2026-11-30 实测）
+        "failed to get ",
+        "failed to parse ",
+        "unable to parse ",
     ];
     if has(e, LAG) {
         return base();
@@ -1576,6 +1580,14 @@ mod tests {
         assert_eq!(f.code, ErrorCode::Unavailable);
         assert!(f.raw.contains("Resource not found"));
         assert_eq!(http_status(404, "https://a.com/x.mp4").message, "文件不存在（404），链接可能已经失效");
+    }
+
+    #[test]
+    fn extractor_failed_to_get() {
+        // 实测：西瓜视频，网页里取不到数据时 yt-dlp 只说一句英文
+        let f = classify("ERROR: [Ixigua] 7048076937620619790: Failed to get SSR_HYDRATED_DATA", "https://www.ixigua.com/7048076937620619790");
+        assert_eq!(f.code, ErrorCode::Unsupported);
+        assert!(f.message.contains("下载引擎暂时读不了这个网站"), "{}", f.message);
     }
 
     #[test]
