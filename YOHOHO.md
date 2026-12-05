@@ -1,6 +1,6 @@
 # Yohoho 改造说明
 
-本分支（`naiwa`）基于 [Captae](https://github.com/sol1560/Captae)（AGPL-3.0-or-later）改造，以 Yohoho 品牌发布，所有改动同样遵循 AGPL-3.0-or-later。
+本仓库基于 [Captae](https://github.com/sol1560/Captae)（AGPL-3.0-or-later）改造，以 Yohoho 品牌发布，所有改动同样遵循 AGPL-3.0-or-later。
 
 ## 品牌信息
 
