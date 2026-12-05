@@ -18,7 +18,7 @@ use std::time::Duration;
 pub const REPORT_HOST: &str = "captae-page.invalid";
 
 /// 页面里要接住哪些请求的回应：地址里含这一段的。桌面端建 webview 时按这张表生成脚本，所以要接新的请求得加在这里
-pub const APIS: &[&str] = &["/aweme/v1/web/aweme/detail/"];
+pub const APIS: &[&str] = &["/aweme/v1/web/aweme/detail/", crate::kuaishou::API];
 
 /// 接住的一份回应能不能用
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

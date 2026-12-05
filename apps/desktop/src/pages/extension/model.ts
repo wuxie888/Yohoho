@@ -108,7 +108,8 @@ export function testSteps(test: ExtTest, st: ExtStatus | null): { steps: Step[];
   let first: Step;
   if (host.ok) first = { label: t("已经告诉浏览器怎么找到 Captae"), sub: joinList(reg) || t("浏览器§测试结果：登记好的浏览器说不出名字时"), s: "done", fresh: true };
   else if (host.missing) first = { label: t("浏览器还不知道怎么找到 Captae"), sub: t("没找到 Captae 自带的 captae 程序，重新安装 Captae 试试"), s: "err" };
-  else if (host.wrapperOk === false) first = { label: t("登记的不是现在这个 Captae"), sub: t("点「修复」重新登记一次"), s: "err" };
+  // 一个都没登记过时包装脚本也不在，wrapperOk 同样是 false：那是「还没登记」，不是「登记的不是现在这个」
+  else if (host.wrapperOk === false && reg.length) first = { label: t("登记的不是现在这个 Captae"), sub: t("点「修复」重新登记一次"), s: "err" };
   else if (reg.length && miss.length) first = { label: t("有的浏览器还没登记"), sub: t("还没登记：{missing}；{done} 已经登记了", { missing: joinList(miss), done: joinList(reg) }), s: "err" };
   else first = { label: t("浏览器还不知道怎么找到 Captae"), sub: t("点「修复」登记一次"), s: "err" };
   const second: Step = !host.ok

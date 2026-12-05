@@ -142,7 +142,7 @@ export function Browsers({ st, reload }: { st: ExtStatus | null; reload: () => v
           {needFix && (
             <div className="cp-set-row">
               <div>
-                <b>{host?.wrapperOk === false ? t("登记的不是现在这个 Captae") : t("有浏览器还没登记")}</b>
+                <b>{host?.wrapperOk === false && host.browsers?.some((b) => b.registered) ? t("登记的不是现在这个 Captae") : t("有浏览器还没登记")}</b>
                 <small>{t("新装的浏览器，Captae 下次打开时会自动登记，也可以现在就登记")}</small>
               </div>
               <Button size="sm" variant="secondary" className="cp-pill" loading={busySlow} onClick={fix}>

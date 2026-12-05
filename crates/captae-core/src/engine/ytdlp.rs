@@ -34,7 +34,7 @@ pub fn info_from_json(v: &Value) -> MediaInfo {
         .unwrap_or_default();
     subs.sort();
     MediaInfo {
-        title: s("title"),
+        title: s("title").map(|t| tidy_title(v.get("extractor_key").or_else(|| v.get("extractor")).and_then(Value::as_str), &t)),
         description: s("description"),
         uploader: s("uploader").or_else(|| s("channel")),
         duration: v.get("duration").and_then(Value::as_f64),
@@ -48,6 +48,69 @@ pub fn info_from_json(v: &Value) -> MediaInfo {
         subtitles: subs,
         live_status: s("live_status"),
     }
+}
+
+/// Facebook 的标题前面常带着「119 reactions · 1.4K shares | 」这样的互动数（Reels、视频页都有），文件名和素材库标题都不要它
+/// （2026-11-30 实测：存成了「119 reactions · 1.4K shares ｜ Asif Nawab Butt on Reels.mp4」）
+pub fn tidy_title(extractor: Option<&str>, title: &str) -> String {
+    if !extractor.is_some_and(|e| e.eq_ignore_ascii_case("facebook")) {
+        return title.to_string();
+    }
+    let counts = ["reaction", "view", "comment", "share", "like", "play"];
+    let mut t = title.trim();
+    if let Some((head, rest)) = t.split_once(" | ") {
+        let h = head.to_ascii_lowercase();
+        if h.starts_with(|c: char| c.is_ascii_digit()) && counts.iter().any(|w| h.contains(w)) && !rest.trim().is_empty() {
+            t = rest.trim();
+        }
+    }
+    let t = t.strip_suffix(" | Facebook").unwrap_or(t).trim();
+    if t.is_empty() { title.to_string() } else { t.to_string() }
+}
+
+/// 存 MP4 时会真下的那个格式有多大。下载时 MP4 按 `-S vcodec:h264,…` 先挑 H.264（剪辑软件、QuickTime 都能打开），
+/// 而 `-J` 顶层的 filesize 是不带这条规则选的（YouTube 上是 4K 的 VP9 / AV1）：不按这里算，界面写约 723 MB、下完只有 268 MB 的 1080p（2026-11-30 实测）。
+/// 不是 MP4、只要声音、格式表里没有 H.264 时返回 None，照旧用顶层的大小
+pub fn estimate_for(raw: &Value, req: &AddRequest) -> Option<u64> {
+    if req.audio_only || !req.format.as_deref().unwrap_or("MP4").eq_ignore_ascii_case("MP4") {
+        return None;
+    }
+    let formats = raw.get("formats")?.as_array()?;
+    let dur = raw.get("duration").and_then(Value::as_f64);
+    let text = |f: &Value, k: &str| f.get(k).and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+    let num = |f: &Value, k: &str| f.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    let size = |f: &Value| {
+        f.get("filesize").and_then(Value::as_u64).or_else(|| f.get("filesize_approx").and_then(Value::as_u64)).or_else(|| {
+            let tbr = f.get("tbr").and_then(Value::as_f64)?;
+            Some((tbr * 1000.0 / 8.0 * dur?) as u64)
+        })
+    };
+    let limit = req.quality.as_deref().and_then(|q| q.trim_end_matches('p').parse::<f64>().ok());
+    let short = |f: &Value| {
+        let (w, h) = (num(f, "width"), num(f, "height"));
+        if w > 0.0 && h > 0.0 { w.min(h) } else { h }
+    };
+    let h264 = |f: &Value| {
+        let c = text(f, "vcodec");
+        c.starts_with("avc") || c.starts_with("h264")
+    };
+    let video = formats
+        .iter()
+        .filter(|f| h264(f) && limit.is_none_or(|l| short(f) <= l))
+        .max_by(|a, b| (short(a), num(a, "tbr")).partial_cmp(&(short(b), num(b, "tbr"))).unwrap_or(std::cmp::Ordering::Equal))?;
+    let mut bytes = size(video)?;
+    let has_audio = !matches!(text(video, "acodec").as_str(), "none" | "");
+    if !has_audio {
+        let audio = formats
+            .iter()
+            .filter(|f| text(f, "vcodec") == "none" && !matches!(text(f, "acodec").as_str(), "none" | ""))
+            .max_by(|a, b| {
+                let key = |f: &Value| (text(f, "ext") == "m4a", num(f, "abr").max(num(f, "tbr")));
+                key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal)
+            });
+        bytes += audio.and_then(size).unwrap_or(0);
+    }
+    Some(bytes)
 }
 
 /// 下载时要知道的视频形状：竖屏（清晰度按短边，选格式要按宽度）、单张图片（不装进 MP4）
@@ -530,6 +593,10 @@ async fn probe_url_uncached(tools: &Toolbox, http: &reqwest::Client, r: &ProbeRe
     }
     // 抖音的视频、图集：yt-dlp 读不了，从看不见的网页里读（只有桌面端有，见 douyin.rs）
     if let Some(res) = crate::douyin::probe(http, &start, r.note).await {
+        return res;
+    }
+    // 快手的视频：下载引擎没有快手的提取器，同样从看不见的网页里读（只有桌面端有，见 kuaishou.rs）
+    if let Some(res) = crate::kuaishou::probe(http, &start, r.note).await {
         return res;
     }
     let mut url = start.clone();
@@ -1198,6 +1265,12 @@ pub async fn download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &
 /// 存成 info.json 给下载用之前理一下。Giphy 的媒体地址看到浏览器式的 `Accept: text/html` 就回网页
 /// （下到的 .mp4 其实是 6 万字节的 HTML，FIXES 第 8 项），改成 `*/*`（浏览器的 <video> 就是这样请求的）
 pub fn prepare_info(v: &mut Value) {
+    if let Some(t) = v.get("title").and_then(Value::as_str) {
+        let tidy = tidy_title(v.get("extractor_key").or_else(|| v.get("extractor")).and_then(Value::as_str), t);
+        if tidy != t {
+            v["title"] = Value::String(tidy);
+        }
+    }
     fn fix(f: &mut Value) {
         let giphy = f.get("url").and_then(Value::as_str).and_then(|u| url::Url::parse(u).ok()).and_then(|u| u.host_str().map(|h| h == "giphy.com" || h.ends_with(".giphy.com"))).unwrap_or(false);
         if giphy {
@@ -1452,6 +1525,40 @@ mod tests {
         assert_eq!(parse_line("CAPTAE|F|/a/b.mp4"), Line::File("/a/b.mp4".into()));
         assert!(matches!(parse_line("[download] foo"), Line::Other(_)));
     }
+    #[test]
+    fn facebook_title_without_counts() {
+        let fb = Some("Facebook");
+        assert_eq!(tidy_title(fb, "119 reactions · 1.4K shares | Asif Nawab Butt on Reels"), "Asif Nawab Butt on Reels");
+        assert_eq!(tidy_title(fb, "2.3K views · 41 reactions | My cat | Facebook"), "My cat");
+        assert_eq!(tidy_title(fb, "Cooking show | Facebook"), "Cooking show");
+        assert_eq!(tidy_title(fb, "Just a title"), "Just a title");
+        // 别的网站不动
+        assert_eq!(tidy_title(Some("Youtube"), "119 reactions | x"), "119 reactions | x");
+        let mut raw = serde_json::json!({"extractor_key": "Facebook", "title": "119 reactions · 1.4K shares | Asif Nawab Butt on Reels"});
+        prepare_info(&mut raw);
+        assert_eq!(raw["title"], "Asif Nawab Butt on Reels");
+    }
+
+    #[test]
+    fn mp4_estimate_follows_h264() {
+        // YouTube：4K 只有 VP9，H.264 最高 1080p；存 MP4 时会下 1080p 的 H.264 加 m4a
+        let raw = serde_json::json!({"duration": 634.0, "filesize_approx": 723_000_000, "formats": [
+            {"format_id": "313", "vcodec": "vp9", "acodec": "none", "width": 3840, "height": 2160, "filesize": 650_000_000, "tbr": 8200.0},
+            {"format_id": "137", "vcodec": "avc1.640028", "acodec": "none", "width": 1920, "height": 1080, "filesize": 258_000_000, "tbr": 3250.0},
+            {"format_id": "136", "vcodec": "avc1.4d401f", "acodec": "none", "width": 1280, "height": 720, "filesize": 120_000_000, "tbr": 1500.0},
+            {"format_id": "140", "vcodec": "none", "acodec": "mp4a.40.2", "ext": "m4a", "filesize": 10_000_000, "abr": 129.0},
+            {"format_id": "251", "vcodec": "none", "acodec": "opus", "ext": "webm", "filesize": 9_000_000, "abr": 140.0}
+        ]});
+        let mp4 = AddRequest { url: "https://www.youtube.com/watch?v=x".into(), ..Default::default() };
+        assert_eq!(estimate_for(&raw, &mp4), Some(268_000_000));
+        let p720 = AddRequest { quality: Some("720p".into()), ..mp4.clone() };
+        assert_eq!(estimate_for(&raw, &p720), Some(130_000_000));
+        let webm = AddRequest { format: Some("WebM".into()), ..mp4.clone() };
+        assert_eq!(estimate_for(&raw, &webm), None);
+        let audio = AddRequest { audio_only: true, ..mp4.clone() };
+        assert_eq!(estimate_for(&raw, &audio), None);
+    }
+
     #[test]
     fn selectors() {
         let mut r = AddRequest::default();

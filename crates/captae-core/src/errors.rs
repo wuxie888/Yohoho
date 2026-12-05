@@ -948,6 +948,11 @@ fn cert_detail() -> Detail {
 
 /// 归类，再加上（需要时）比 `msg` 更具体的一句话、细分（reason）和去掉插件提示的短说法（brief）。
 fn classify_detail(text: &str, url: &str) -> Detail {
+    // 西瓜视频的网页版已经不放视频了：链接跳到手机页，只有「打开西瓜视频查看」，网页里没有视频（2026-12-06 实测）。
+    // 下载引擎还会把编号读错一位、报「要验证」，照那个说法用户会白白去验证
+    if url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h == "ixigua.com" || h.ends_with(".ixigua.com"))).unwrap_or(false) {
+        return Detail::says(ErrorCode::Unsupported, tr!("西瓜视频的网页版已经不放视频了，只能在西瓜 App 里看，下载不了")).brief(tr!("西瓜视频的网页版已经不放视频了"));
+    }
     let all = text.to_lowercase().replace(['\u{2019}', '\u{2018}'], "'");
     let e = focus(text);
     use ErrorCode::*;
@@ -1583,9 +1588,16 @@ mod tests {
     }
 
     #[test]
+    fn ixigua_web_gone() {
+        let f = classify("ERROR: [Ixigua] 704807693762061979: Cookies (not necessarily logged in) are needed", "https://www.ixigua.com/7048076937620619790");
+        assert_eq!(f.code, ErrorCode::Unsupported);
+        assert!(f.message.contains("西瓜视频的网页版已经不放视频了"), "{}", f.message);
+    }
+
+    #[test]
     fn extractor_failed_to_get() {
         // 实测：西瓜视频，网页里取不到数据时 yt-dlp 只说一句英文
-        let f = classify("ERROR: [Ixigua] 7048076937620619790: Failed to get SSR_HYDRATED_DATA", "https://www.ixigua.com/7048076937620619790");
+        let f = classify("ERROR: [Example] 123: Failed to get SSR_HYDRATED_DATA", "https://video.example.com/123");
         assert_eq!(f.code, ErrorCode::Unsupported);
         assert!(f.message.contains("下载引擎暂时读不了这个网站"), "{}", f.message);
     }
@@ -1792,7 +1804,8 @@ mod tests {
         assert_eq!(c("ERROR: [Bandcamp:album] hellbound-hammered: Got client challenge webpage response with chrome-152:windows-10; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= ", "https://devilshour.bandcamp.com/album/hellbound-hammered").code, ErrorCode::NeedVerify);
         // ixigua-2cad08
         let f = c("ERROR: [Ixigua] 704807693762061979: Cookies (not necessarily logged in) are needed", "https://www.ixigua.com/7048076937620619790");
-        assert_eq!((f.code, f.message.as_str()), (ErrorCode::NeedVerify, "西瓜视频要先在网页里确认一下（人机验证）"));
+        // Yohoho：西瓜的网页版已经不放视频了（2026-12-06 实测），不再让用户去验证
+        assert_eq!((f.code, f.message.as_str()), (ErrorCode::Unsupported, "西瓜视频的网页版已经不放视频了，只能在西瓜 App 里看，下载不了"));
         // patreon-a22409
         let f = c("ERROR: [patreon] 160575377: You do not have access to this post", "https://www.patreon.com/koalagardens/posts/your-exclusive-160575377");
         assert_eq!((f.code, f.message.as_str()), (ErrorCode::NeedLogin, "这个视频要登录 Patreon 才能看"));

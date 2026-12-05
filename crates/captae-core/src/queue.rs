@@ -1172,12 +1172,14 @@ impl Core {
                                 let _ = tokio::fs::write(&info_json, b).await;
                             }
                             let title = ytdlp::title_or(&info, &d.host);
+                            // 存 MP4 时按会真下的 H.264 格式算大小（ytdlp::estimate_for）
+                            let est = ytdlp::estimate_for(&raw, &req).or(info.filesize);
                             h.update(|j| {
                                 j.title = title;
                                 j.untitled = false;
                                 j.dur = ytdlp::dur_label(&info);
                                 j.thumb = info.thumbnail.clone();
-                                if let Some(sz) = info.filesize {
+                                if let Some(sz) = est {
                                     j.size = mb(sz as f64);
                                 }
                                 if image {
@@ -1370,7 +1372,7 @@ impl Core {
                     std::fs::metadata(p).and_then(|m| m.modified()).map(|t| t.elapsed().map(|e| e.as_secs() < 1800).unwrap_or(false)).unwrap_or(false)
                 });
                 // 抖音：信息太旧（排队、暂停久了）时 yt-dlp 自己重新解析会失败，从看不见的网页重新读一次（douyin.rs）
-                if ij.is_none() && crate::douyin::handles(&job.url) {
+                if ij.is_none() && (crate::douyin::handles(&job.url) || crate::kuaishou::handles(&job.url)) {
                     h.update(|j| j.log(tr!("正在读取视频信息")));
                     let nh = h.clone();
                     let note = move |s: String| {
