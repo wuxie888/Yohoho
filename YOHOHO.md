@@ -30,13 +30,32 @@
 - **应用身份**：`apps/desktop/src-tauri/tauri.yohoho.conf.json` 叠在原项目的 `tauri.conf.json` 上（名字、Bundle ID、窗口、图标、版权、更新地址），图标在 `icons-yohoho/`
 - **浏览器插件**：manifest 的名字和 key、`background.js` 的通信名、图标、`lib/brand.js`（网页上按钮里的标、文字换名）、`_locales` 的说明
 
+## Yohoho 自己加的功能和修复
+
+- 快手：`crates/captae-core/src/kuaishou.rs`，桌面端从看不见的网页里读（下载引擎没有快手）
+- 西瓜：网页版已经不放视频了，直接说清楚
+- 存 MP4 时按会真下的 H.264 格式预估大小（`ytdlp.rs` 的 `estimate_for`）
+- Facebook 标题去掉前面的点赞、分享数（`ytdlp.rs` 的 `tidy_title`）
+- 下载引擎「Failed to get / Failed to parse」这类报错算「暂时读不了这个网站」
+- 插件页一个浏览器都没登记时的说法
+
+这些都不是品牌相关的，可以整理成 PR 交给 Captae 原作者。
+
 ## 刻意没改的
 
 - crate 名（captae-core 等）、命令行程序名 `captae`、环境变量 `CAPTAE_HOME` 这些：用户看不到，改了会让合并原项目的更新变得很难
 - `README.md`、`docs/`：原项目的文档，Yohoho 的说明写在这里
 - 菜单栏图标：Captae 本身没有常驻菜单栏，品牌稿里的菜单栏图标先留着
 
-## 编译和运行
+## 打安装包（macOS）
+
+```sh
+scripts/yohoho-release-macos.sh
+```
+
+打出来的 dmg 在 `target/release/bundle/dmg/`。现在只做本地签名（没有我们自己的 Developer ID 证书），装的人第一次打开要到「系统设置 › 隐私与安全性」里点「仍要打开」。
+
+## 编译和运行（开发版）
 
 ```sh
 cd apps/desktop && npm ci && npm run build && cd ../..
@@ -64,6 +83,6 @@ node --test scripts/test-extension.mjs
 
 - 自己的 GitHub 仓库，然后把插件面板里「下载安装包」的地址（`extension-popup/Popup.tsx` 的 `RELEASES_URL`）换过去
 - 更新服务器和自己的更新签名钥匙：`tauri.yohoho.conf.json` 里的更新地址现在是不可解析的 `.invalid` 占位，公钥还是原项目的
-- 打包脚本（`scripts/build-release*.sh`、签名、检查脚本）按 Yohoho.app 的名字和 `tauri.yohoho.conf.json` 调整
+- macOS 打包脚本已经有了（`scripts/yohoho-release-macos.sh`）；Windows、Linux 的打包脚本还是原项目的，要另写
 - Apple 开发者账号签名和公证；Windows 安装程序里的名字
 - 全站文案按 Yohoho 的口吻过一遍（标题里的逗号句号）
