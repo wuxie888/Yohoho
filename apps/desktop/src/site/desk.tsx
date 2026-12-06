@@ -6,11 +6,13 @@ import { GithubIcon } from "@hugeicons/core-free-icons";
 import { LinkButton } from "./bits";
 import { copy, GITHUB } from "./copy";
 import { shotOf } from "./shots";
+import { HeroIcon } from "./yohoho";
 
 function Hello() {
   const h = copy.hero;
   return (
     <>
+      <HeroIcon />
       <p className="site-eyebrow site-in" style={{ "--d": "0ms" } as CSSProperties}>
         {h.eyebrow}
       </p>

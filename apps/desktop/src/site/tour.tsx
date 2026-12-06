@@ -9,6 +9,7 @@ import { CaptaeLogo, Icon, ProgressBar, SiteIcon } from "@/parts";
 import { copy } from "./copy";
 import { t } from "@/i18n";
 import { shotOf } from "./shots";
+import { tourScenes } from "./yohoho";
 import bbb from "@/dev/img/bbb-frank.jpg";
 import edEmo from "@/dev/img/ed-emo-proog.jpg";
 import edPlatform from "@/dev/img/ed-platform.jpg";
@@ -435,7 +436,7 @@ function AiExtra() {
 type Scene = { id: string; anchor?: string; kicker: string; title: string; body: string; Art: (p: ArtProps) => ReactNode; Extra?: () => ReactNode };
 
 /** 每一站；渲染时才读文案，所以写成函数（模块加载时还没定语言） */
-const scenes = (): Scene[] => [
+const scenes = (): Scene[] => tourScenes([
   { id: "pick", kicker: copy.pick.kicker, title: copy.pick.title, body: copy.pick.body, Art: PickArt },
   { id: "login", kicker: copy.login.kicker, title: copy.login.title, body: copy.login.body, Art: LoginArt },
   { id: "reasons", kicker: copy.reasons.kicker, title: copy.reasons.title, body: copy.reasons.body, Art: ReasonsArt },
@@ -445,7 +446,7 @@ const scenes = (): Scene[] => [
   { id: "extension", anchor: "extension", kicker: copy.extension.kicker, title: copy.extension.title, body: copy.extension.body, Art: ExtensionArt, Extra: ExtensionExtra },
   { id: "ai", anchor: "ai", kicker: copy.ai.kicker, title: copy.ai.title, body: copy.ai.body, Art: AiArt, Extra: AiExtra },
   { id: "send", kicker: copy.send.kicker, title: copy.send.title, body: copy.send.body, Art: SendArt },
-];
+], (copy as unknown as { subs: { kicker: string; title: string; body: string } }).subs);
 
 /* ---------------- 窄屏、减少动态效果：排成普通卡片 ---------------- */
 

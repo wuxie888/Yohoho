@@ -15,6 +15,7 @@ import { copy } from "./copy";
 import { lang } from "./i18n";
 import { TourList } from "./tour";
 import { siteScenes } from "./yohoho-core";
+import { posterOf, scrollIdle } from "./yohoho";
 
 /* ---------------- 每个窗口：开哪一页、点哪些东西 ---------------- */
 
@@ -163,7 +164,7 @@ function Row({
         )}
       </div>
       <div className="stack-win-wrap">
-        <div className="stack-win" ref={box} style={{ "--k": k } as CSSProperties} data-live={mode === "live" || undefined} onMouseLeave={onLeave}>
+        <div className="stack-win" ref={box} style={{ "--k": k, ...posterOf(s.id) } as CSSProperties} data-live={mode === "live" || undefined} onMouseLeave={onLeave}>
           {load && <iframe ref={setFrame} className="stack-frame" src={src} title={copy.a11y.screenAlt.replace("{page}", tx.kicker)} tabIndex={mode === "live" ? 0 : -1} />}
           {mode !== "live" &&
             (mode === "over" ? (
@@ -271,7 +272,7 @@ function Wide() {
           const R = r.getBoundingClientRect();
           const near = R.top < H * 1.6 && R.bottom > -H * 0.8;
           const far = R.top > H * 2.4 || R.bottom < -H * 1.6;
-          if (near) setLoaded((a) => (a[i] ? a : a.map((v, k) => v || k === i)));
+          if (near && scrollIdle()) setLoaded((a) => (a[i] ? a : a.map((v, k) => v || k === i)));
           else if (far && modesRef.current[i] !== "live") setLoaded((a) => (a[i] ? a.map((v, k) => v && k !== i) : a));
         });
         const { i, d } = activeOf();

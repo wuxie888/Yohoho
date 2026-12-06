@@ -20,6 +20,7 @@ const LENIS_OPTIONS = {
 const GLIDE = { duration: 1.6, easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) };
 
 let lenis: Lenis | null = null;
+const NATIVE_SCROLL = true;
 
 const offsetOf = (el: HTMLElement) => (el.hasAttribute("data-exact") ? 0 : -80);
 
@@ -35,6 +36,9 @@ export function scrollToTarget(target: HTMLElement | number, offset?: number) {
 }
 
 export function startSmoothScroll(): () => void {
+  // Yohoho：不开 Lenis，用浏览器原生滚动。原项目特意调得「黏、沉」（滚轮 ×0.45、lerp 0.06），用起来像卡；
+  // 而且 Lenis 在主线程上算每一帧，演示窗口加载时主线程一忙，整页跟着顿。原生滚动由合成线程做，不受影响。页内跳转的平滑交给 CSS 的 scroll-behavior
+  if (NATIVE_SCROLL) return () => {};
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   lenis = new Lenis(LENIS_OPTIONS);
   let raf = 0;

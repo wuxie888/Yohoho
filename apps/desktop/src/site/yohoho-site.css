@@ -35,3 +35,103 @@
 .site-trust > :nth-child(3) {
   display: none;
 }
+
+/* 原生滚动（smooth.ts 不开 Lenis）：页内跳转平滑滑过去 */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* 演示窗口的截图垫底（yohoho.tsx 的 posterOf） */
+.stack-win {
+  background-size: cover;
+  background-position: top left;
+}
+
+/* ---------------- 首屏：App 图标领头，标题再大一号 ---------------- */
+.site-hero {
+  padding-top: 128px;
+}
+.yh-hero-icon {
+  display: block;
+  margin: 0 auto 6px;
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 14px 22px rgb(150 70 10 / 0.18));
+}
+.site-hero h1 {
+  margin-top: 14px;
+  font-size: clamp(40px, 6.4vw, 76px);
+  letter-spacing: 0;
+}
+.site-lede {
+  font-size: 18px;
+}
+
+/* 支持的网站：八个一排，图标统一大小 */
+.site-sites ul {
+  gap: 10px 24px;
+}
+.site-sites .cp-site-ico {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------------- 功能窗口：字栏宽一点，字大一号 ---------------- */
+.stack-row {
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2.3fr);
+  gap: 56px;
+}
+.stack-row[data-side="right"] {
+  grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr);
+}
+.stack-text h3 {
+  font-size: clamp(26px, 2.5vw, 36px);
+  line-height: 1.22;
+}
+.stack-text .site-body {
+  margin-top: 16px;
+  font-size: 16.5px;
+  line-height: 1.75;
+  max-width: 24em;
+}
+.stack-text .site-points.small li {
+  font-size: 15px;
+}
+.stack-caption {
+  font-size: 14.5px;
+}
+
+/* ---------------- 窄屏导览里订阅那一站：订阅页的两块真截图 ---------------- */
+.yh-subs-art {
+  position: absolute;
+  inset: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--well);
+}
+.yh-subs-art img {
+  display: block;
+  border-radius: 12px;
+  box-shadow: var(--sh-card);
+}
+.yh-subs-art .feed {
+  width: 100%;
+}
+.yh-subs-art .chan {
+  width: 74%;
+  align-self: flex-end;
+}
+
+/* ---------------- 不用注册 免费开源：两张卡片并排，窄屏一张一行 ---------------- */
+@media (max-width: 760px) {
+  .site-trust {
+    grid-template-columns: 1fr;
+  }
+}

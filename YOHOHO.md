@@ -67,6 +67,14 @@ scripts/yohoho-release-macos.sh
   3. `bibikey run --wait-for-approval --credential 299云服务器 -- scripts/yohoho-publish-update.sh`：先传包和 dmg，最后换 `latest.json`
 - 测更新：拿上一版的 .app 用 `CAPTAE_HOME=<空目录>` 打开（不碰正式数据），一分钟后会查到新版、在后台下好，设置 › 关于 里点「重新打开」
 
+## 官网（site 分支 只做设计 没上线）
+
+- 原项目的官网换装：版式和真窗口演示都是原项目的，Yohoho 的部分在 `apps/desktop/src/site/yohoho*.ts(x)` 和 `yohoho-site.css`，原文件只留几处钩子
+- 文案：`yohoho-core.ts` 的 `ZH`（简体中文全文）和 `LOCAL`（其他 7 种语言盖掉「电脑手机都能用」「存进设备」那几处 加上订阅）
+- 本地看：`cd apps/desktop && npm run build:site`，再在 `dist-site` 里 `python3 -m http.server 8765`
+- 界面变了要重拍截图（宽屏垫底图、窄屏截图、插件面板，8 种语言）：先 `npx vite build -c vite.popup.config.ts --mode mock`，开着上面的 8765，再跑 `scripts/yohoho-site-shots.cjs`
+- 上线时更新服务器要给官网的域名加 CORS，不然网页读不到 `latest.json`，下载列表只能用构建时的版本
+
 ## 编译和运行（开发版）
 
 ```sh

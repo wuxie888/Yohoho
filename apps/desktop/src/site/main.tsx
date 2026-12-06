@@ -17,7 +17,7 @@ import "@/theme.css";
 import "./site.css";
 import "@/brand.css";
 import "./yohoho-site.css";
-import { SiteName } from "./yohoho";
+import { SiteName, SiteMark, siteList } from "./yohoho";
 import { Button } from "@/components/ui/button";
 import { CaptaeLogo, Icon, SiteIcon } from "@/parts";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
@@ -155,21 +155,14 @@ function Nav({ onLang }: { onLang: (l: Lang) => void }) {
 /* ---------------- 支持的网站 ---------------- */
 
 function Sites() {
-  const list = [
-    ["youtube", "YouTube"],
-    ["bilibili", t("哔哩哔哩")],
-    ["x", "X"],
-    ["douyin", t("抖音")],
-    ["tiktok", "TikTok"],
-    ["instagram", "Instagram"],
-  ];
+  const list = siteList();
   return (
     <section className="site-sites" aria-label={copy.a11y.sites}>
       <p>{copy.sites.lead}</p>
       <ul>
         {list.map(([k, name]) => (
           <li key={name}>
-            <SiteIcon site={k} size={16} />
+            <SiteMark site={k} size={16} />
             {name}
           </li>
         ))}

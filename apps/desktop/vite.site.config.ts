@@ -9,14 +9,15 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zhCN } from "./src/site/copy";
 import { fetchLatestRelease, installersOf, LATEST_API } from "./src/site/release";
 
 const src = fileURLToPath(new URL("./src", import.meta.url));
 const out = fileURLToPath(new URL("./dist-site", import.meta.url));
-const demoHtml = fileURLToPath(new URL("./dist-mock/index.html", import.meta.url));
+const demoDir = fileURLToPath(new URL("./dist-demo", import.meta.url));
+const demoHtml = join(demoDir, "index.html");
 const SITE = "https://captae.app";
 // 和 App 的语言一样（src/i18n/index.ts 的 LANGS）
 const LANGS = ["zh-CN", "zh-TW", "en", "ja", "ko", "de", "es", "fr"];
@@ -52,23 +53,25 @@ function localized(): Plugin {
 }
 
 function demo(): Plugin {
+  // Yohoho：演示版不再是单个 HTML，是 npm run build:demo 出的一整个文件夹（vite.demo.config.ts，base 是 /demo/）
   const need = () => {
-    if (!existsSync(demoHtml)) throw new Error("没有演示版：先在 apps/desktop 里 npm run build:mock");
+    if (!existsSync(demoHtml)) throw new Error("没有演示版：先在 apps/desktop 里 npm run build:demo");
   };
   return {
     name: "captae-site-demo",
     configureServer(server) {
       server.middlewares.use("/demo", (req, res, next) => {
-        if (req.url && req.url !== "/" && !req.url.startsWith("/?")) return next();
         need();
-        res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.end(readFileSync(demoHtml));
+        const path = (req.url ?? "/").split("?")[0]!;
+        const file = path === "/" ? demoHtml : join(demoDir, path);
+        if (!existsSync(file)) return next();
+        if (file.endsWith(".html")) res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(readFileSync(file));
       });
     },
     closeBundle() {
       need();
-      mkdirSync(join(out, "demo"), { recursive: true });
-      copyFileSync(demoHtml, join(out, "demo", "index.html"));
+      cpSync(demoDir, join(out, "demo"), { recursive: true });
     },
   };
 }
