@@ -1,6 +1,7 @@
 // Captae 自己的更新：界面这边的操作（后端 src-tauri/src/app_update.rs，做法见 docs/DESIGN.md 第 15 节）。
 // 状态在 store 的 appUpdate 里（启动时取一次，之后靠 app_update 事件）。
 // 「重新打开」：有正在下载、正在录的任务时先弹窗问一句（shell/AppUpdate.tsx 的 RestartDialog），没有就直接装、重新打开。
+import { BRAND } from "@/brand";
 import { useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { errText, invoke, openUrl } from "./bridge";
@@ -9,7 +10,7 @@ import { upcomingNotes } from "./releaseNotes";
 import { getState, isActive, setState } from "./store";
 import type { AppUpdateStatus, Job } from "./types";
 
-const RELEASES = "https://github.com/sol1560/Captae/releases";
+const RELEASES = BRAND.releases;
 
 /** 「0.10.0」比「0.9.2」新：按点分开逐段比数字（和插件 background.js 的 newerVersion 一样） */
 export function newerVersion(a: string, b: string): boolean {

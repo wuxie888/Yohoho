@@ -20,6 +20,8 @@ export const BRAND = {
   name: "Yohoho",
   icon: iconUrl,
   wordmark: wordmarkUrl,
+  /** 更新说明和安装包（应用里「在网页上看完整说明」、插件面板里「下载安装包」） */
+  releases: "https://github.com/wuxie888/Yohoho/releases",
 };
 
 const UPSTREAM = "Captae";
@@ -30,9 +32,22 @@ const ZH_COPY: Record<string, string> = {
   "粘贴链接，开始下载": "贴个链接 奶蛙去拿",
 };
 
+/** Yohoho 查更新连的是自己的服务器（tauri.yohoho.conf.json 的 updater），不是原项目说的 GitHub。各语言的原文里换掉这一句 */
+const SWAP: [string, string][] = [
+  ["只连接 GitHub 查版本", "只连接 Yohoho 的更新服务器查版本"],
+  ["只連線 GitHub 查版本", "只連線 Yohoho 的更新伺服器查版本"],
+  ["Only contacts GitHub to check the version", "Only contacts the Yohoho update server to check the version"],
+  ["バージョンの確認で GitHub に接続するだけで", "バージョンの確認で Yohoho の更新サーバーに接続するだけで"],
+  ["버전 확인을 위해 GitHub에만 연결하며", "버전 확인을 위해 Yohoho 업데이트 서버에만 연결하며"],
+  ["Verbindet sich nur mit GitHub, um die Version zu prüfen", "Verbindet sich nur mit dem Yohoho-Updateserver, um die Version zu prüfen"],
+  ["Solo se conecta a GitHub para comprobar la versión", "Solo se conecta al servidor de actualizaciones de Yohoho para comprobar la versión"],
+  ["Se connecte uniquement à GitHub pour vérifier la version", "Se connecte uniquement au serveur de mises à jour de Yohoho pour vérifier la version"],
+];
+
 /** 界面文字里的 Captae 换成品牌名。中文和英文之间的空格按品牌名首尾是不是中文来留或去 */
 export function brandify(s: string): string {
   if (ZH_COPY[s]) return ZH_COPY[s];
+  for (const [a, b] of SWAP) if (s.includes(a)) s = s.replace(a, b);
   if (!s.includes(UPSTREAM) || BRAND.name === UPSTREAM) return s;
   const headCjk = CJK.test(BRAND.name[0]);
   const tailCjk = CJK.test(BRAND.name[BRAND.name.length - 1]);

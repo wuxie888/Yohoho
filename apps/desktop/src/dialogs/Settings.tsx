@@ -2,6 +2,7 @@
 // 分组用浅灰圆角块装设置行（macOS 系统设置的写法），不用彩色标签。
 // 弹窗用 affectUI 的 Dialog，进退场用它自带的（退场曲线在 theme.css 里换成了 ease-out）。
 // 「已登录的网站」「检查更新」「代理现状」的命令由第一、第二阶段提供：后端还没有这些命令时，对应的那一块不显示。
+import { BRAND } from "../brand";
 import { Add01Icon, Logout01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -533,7 +534,7 @@ function AboutCaptae({ s }: { s: Settings }) {
       <div className="cp-group">
         <div className="cp-set-row">
           <div>
-            <b>Captae {st.current}</b>
+            <b>{BRAND.name} {st.current}</b>
             <small>{sub}</small>
             {st.state === "downloading" && (
               <div className="cp-tprog">

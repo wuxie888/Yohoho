@@ -38,6 +38,7 @@
 - Facebook 标题去掉前面的点赞、分享数（`ytdlp.rs` 的 `tidy_title`）
 - 下载引擎「Failed to get / Failed to parse」这类报错算「暂时读不了这个网站」
 - 插件页一个浏览器都没登记时的说法
+- 设置 › 关于：版本号前写 Yohoho；「只连接 GitHub 查版本」各语言都改成连 Yohoho 的更新服务器（`brand.ts` 的 `SWAP`）
 
 这些都不是品牌相关的，可以整理成 PR 交给 Captae 原作者。
 
@@ -54,6 +55,17 @@ scripts/yohoho-release-macos.sh
 ```
 
 打出来的 dmg 在 `target/release/bundle/dmg/`。现在只做本地签名（没有我们自己的 Developer ID 证书），装的人第一次打开要到「系统设置 › 隐私与安全性」里点「仍要打开」。
+
+## 自动更新
+
+- 更新服务器：`https://yohoho.wuxie.space`（299 服务器上的 `/srv/yohoho`，前门 Caddy 的 `/srv/edge/caddy/sites/yohoho.caddy`），应用每天查一次 `latest.json`
+- 更新签名钥匙：私钥 `../keys/updater.key`（仓库外面，密码在钥匙串「Yohoho updater signing key」），公钥写在 `tauri.yohoho.conf.json`。私钥丢了，已经装了的 Yohoho 就再也收不到更新，要备份
+- Yohoho 自己的版本号从 1.0.0 开始，写在 `tauri.yohoho.conf.json` 的 `version`，和 Captae 的 0.x 分开
+- 发一版：
+  1. 改 `tauri.yohoho.conf.json` 的 `version`，写 `apps/desktop/release-notes/<版本>.json`（至少要简体中文）
+  2. `scripts/yohoho-release-macos.sh`：打 dmg、更新包，签名，写 `latest.json`
+  3. `bibikey run --wait-for-approval --credential 299云服务器 -- scripts/yohoho-publish-update.sh`：先传包和 dmg，最后换 `latest.json`
+- 测更新：拿上一版的 .app 用 `CAPTAE_HOME=<空目录>` 打开（不碰正式数据），一分钟后会查到新版、在后台下好，设置 › 关于 里点「重新打开」
 
 ## 编译和运行（开发版）
 
@@ -81,8 +93,7 @@ node --test scripts/test-extension.mjs
 
 ## 上线前待办
 
-- 自己的 GitHub 仓库，然后把插件面板里「下载安装包」的地址（`extension-popup/Popup.tsx` 的 `RELEASES_URL`）换过去
-- 更新服务器和自己的更新签名钥匙：`tauri.yohoho.conf.json` 里的更新地址现在是不可解析的 `.invalid` 占位，公钥还是原项目的
+- 仓库 github.com/wuxie888/Yohoho 现在是私有的：「在网页上看完整说明」和插件面板的「下载安装包」都指向它的 Releases（`brand.ts` 的 `BRAND.releases`），公开并按 `v<版本>` 发 Release 以后才打得开。AGPL 也要求给用户能拿到源码
 - macOS 打包脚本已经有了（`scripts/yohoho-release-macos.sh`）；Windows、Linux 的打包脚本还是原项目的，要另写
 - Apple 开发者账号签名和公证；Windows 安装程序里的名字
 - 全站文案按 Yohoho 的口吻过一遍（标题里的逗号句号）

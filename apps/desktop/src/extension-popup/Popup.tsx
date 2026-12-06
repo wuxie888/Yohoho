@@ -78,7 +78,7 @@ const OS = (() => {
 const WAKE_FAILED = OS === "mac" ? N_("没能打开 Captae。在「应用程序」里打开它，再点一次。") : OS === "win" ? N_("没能打开 Captae。从开始菜单打开它，再点一次。") : N_("没能打开 Captae。从应用列表里打开它，再点一次。");
 const OPEN_APP = OS === "mac" ? N_("打开 Captae（在「应用程序」里）。") : OS === "win" ? N_("打开 Captae（在开始菜单里）。") : N_("打开 Captae（在应用列表里）。");
 /** 下载安装包的地方（GitHub 上最新的 Release） */
-const RELEASES_URL = "https://github.com/sol1560/Captae/releases/latest";
+const RELEASES_URL = `${BRAND.releases}/latest`;
 const INSTALL_APP = OS === "mac" ? N_("打开 Captae 的安装包，把 Captae 拖进「Applications」。") : OS === "win" ? N_("运行 Captae 的安装程序。") : N_("安装 Captae（.deb 包或 AppImage）。");
 
 export function Popup() {

@@ -1,0 +1,17 @@
+{
+  "version": "1.0.1",
+  "notes": {
+    "zh-CN": [
+      "**快手**：贴快手的视频链接就能下",
+      "**大小预估更准**：存 MP4 时显示的就是真会下的那个清晰度和大小",
+      "**西瓜视频**：网页版已经不放视频了，会直接告诉你，不用白去验证",
+      "**Facebook**：文件名不再带点赞和分享数"
+    ],
+    "en": [
+      "**Kuaishou**: paste a Kuaishou video link to download it",
+      "**Better size estimates**: for MP4 the size shown is the quality you will actually get",
+      "**Xigua Video**: its website no longer plays videos, Yohoho now says so instead of asking you to verify",
+      "**Facebook**: file names no longer start with reaction and share counts"
+    ]
+  }
+}

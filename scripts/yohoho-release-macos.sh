@@ -53,7 +53,8 @@ else
 fi
 
 # ---------- dmg ----------
-ver="$(plutil -extract version raw -o - "$TAURI_DIR/tauri.conf.json")"
+# Yohoho 自己的版本号写在 tauri.yohoho.conf.json（和 Captae 的 0.x 分开，从 1.0.0 开始）
+ver="$(plutil -extract version raw -o - "$TAURI_DIR/tauri.yohoho.conf.json")"
 arch="$(uname -m)"
 [[ "$arch" == arm64 ]] && arch=aarch64
 dmg="$ROOT/target/release/bundle/dmg/${NAME}_${ver}_${arch}.dmg"
@@ -73,12 +74,58 @@ if [[ "$identity" != "-" ]]; then
   codesign --force --timestamp --sign "$identity" "$dmg"
 fi
 
+# ---------- 应用内更新用的包 ----------
+# 打包好的 app 原样打成 tar.gz（同 build-release.sh：不带 ._ 文件和扩展属性，先查硬链接），用 Yohoho 的更新私钥签名，
+# 用 tauri.yohoho.conf.json 里的公钥核对一遍，再写 latest.json。上传用 scripts/yohoho-publish-update.sh
+updater_dir="$ROOT/target/release/bundle/updater"
+tgz="$updater_dir/${NAME}_${ver}_${arch}.app.tar.gz"
+key="${YOHOHO_UPDATER_KEY:-$ROOT/../keys/updater.key}"
+if [[ -f "$key" ]]; then
+  if [[ -n "$(find "$app" -type f -links +1 -print -quit)" ]]; then
+    echo "$NAME.app 里有硬链接，更新插件解不开" >&2
+    exit 1
+  fi
+  mkdir -p "$updater_dir"
+  rm -f "$tgz" "$tgz.sig" "$updater_dir/latest.json"
+  (cd "$(dirname "$app")" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$tgz" "$(basename "$app")")
+  pw="$(security find-generic-password -a yohoho -s 'Yohoho updater signing key' -w)"
+  (cd /tmp && TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$pw" npx -y @tauri-apps/cli@2 signer sign -f "$key" --app-version "$ver" "$tgz" >/dev/null)
+  unset pw
+  python3 -I "$ROOT/scripts/check-update-sig.py" "$tgz" "$ver" "$TAURI_DIR/tauri.yohoho.conf.json"
+  base="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugins"]["updater"]["endpoints"][0].rsplit("/",1)[0])' "$TAURI_DIR/tauri.yohoho.conf.json")"
+  python3 -I - "$updater_dir" "$ver" "$base" "$(basename "$tgz")" "$ROOT/apps/desktop/release-notes/$ver.json" <<'PY'
+import datetime, json, os, sys
+d, ver, base, pkg, notes_file = sys.argv[1:]
+notes = ""
+if os.path.exists(notes_file):
+    n = json.load(open(notes_file, encoding="utf-8"))
+    if n.get("version") != ver or not n["notes"].get("zh-CN"):
+        sys.exit("更新说明的版本号不对，或者没有简体中文")
+    notes = json.dumps(n["notes"], ensure_ascii=False, separators=(",", ":"))
+sig = open(os.path.join(d, pkg + ".sig"), encoding="utf-8").read().strip()
+entry = {"url": f"{base}/{pkg}", "signature": sig}
+out = {
+    "version": ver,
+    "notes": notes,
+    "pub_date": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+    # 现在只发 macOS（Apple 芯片）。Tauri 先找「系统-芯片-安装方式」，没有再找「系统-芯片」，两个都写上
+    "platforms": {"darwin-aarch64-app": entry, "darwin-aarch64": entry},
+}
+json.dump(out, open(os.path.join(d, "latest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+print("latest.json：版本 " + ver)
+PY
+  echo "更新包：${tgz}（$(du -h "$tgz" | cut -f1)）"
+else
+  echo "没有更新签名私钥（${key}），不打应用内更新用的包"
+fi
+
 # ---------- 检查 ----------
 rc=0
 check() { if eval "$2"; then echo "  ✓ $1"; else echo "  ✗ $1" >&2; rc=1; fi; }
 plist="$app/Contents/Info.plist"
 echo "检查 ${app}"
 check "名字是 $NAME" '[[ "$(plutil -extract CFBundleName raw -o - "$plist")" == "$NAME" ]]'
+check "版本是 $ver" '[[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "$ver" ]]'
 check "Bundle ID 是 app.yohoho.desktop" '[[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == "app.yohoho.desktop" ]]'
 check "最低系统 12.0" '[[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$plist")" == "12.0" ]]'
 for b in captae ffmpeg ffprobe aria2c deno; do
