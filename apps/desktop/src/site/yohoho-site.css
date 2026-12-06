@@ -1,0 +1,37 @@
+/* Yohoho 的官网换装：叠在 site.css 和 brand.css（奶白奶黄、圆体）后面。版式和真窗口都是原项目的，这里只改颜色、字和几处去掉的东西 */
+
+/* 标题用 Yohoho 的圆体 */
+.site-hero h1,
+.site-section h2,
+.site-final h2,
+.stack-text h2,
+.stack-text h3,
+.site-card h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.yh-site-wm {
+  display: block;
+  width: auto;
+}
+
+/* 去掉空的小标签：首屏标题上面的胶囊、各段标题上面的小字（Yohoho 的文案没有这些） */
+.site-eyebrow:empty,
+.site-kicker:empty {
+  display: none;
+}
+
+/* 要点列表不用打勾符号 */
+.site-points li > svg,
+.site-arrow-link svg {
+  display: none;
+}
+
+/* 「未来可期」是原项目自己的计划，Yohoho 只留「不用注册」「免费开源」两张 */
+.site-trust {
+  grid-template-columns: repeat(2, 1fr);
+}
+.site-trust > :nth-child(3) {
+  display: none;
+}

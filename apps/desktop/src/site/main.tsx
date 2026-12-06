@@ -15,6 +15,9 @@ import {
 } from "@hugeicons/core-free-icons";
 import "@/theme.css";
 import "./site.css";
+import "@/brand.css";
+import "./yohoho-site.css";
+import { SiteName } from "./yohoho";
 import { Button } from "@/components/ui/button";
 import { CaptaeLogo, Icon, SiteIcon } from "@/parts";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
@@ -126,9 +129,9 @@ function LangMenu({ onLang }: { onLang: (l: Lang) => void }) {
 function Nav({ onLang }: { onLang: (l: Lang) => void }) {
   return (
     <nav className="site-nav glass" aria-label={copy.a11y.nav}>
-      <a className="site-brand" href="#top" aria-label="Captae">
+      <a className="site-brand" href="#top" aria-label="Yohoho">
         <CaptaeLogo size={26} />
-        <span>Captae</span>
+        <SiteName />
       </a>
       <div className="site-nav-links">
         <a href="#features">{copy.nav.features}</a>
@@ -266,7 +269,7 @@ function Footer() {
       <div className="site-foot-top">
         <span className="site-brand">
           <CaptaeLogo size={22} />
-          <span>Captae</span>
+          <SiteName h={19} />
         </span>
         <p>{copy.footer.tagline}</p>
         <nav aria-label={copy.a11y.footer}>

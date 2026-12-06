@@ -1,6 +1,7 @@
 // 和后端说话的唯一入口：调用 Tauri 命令、收事件、把本地文件变成能在 <img> 里用的地址。
 // 在浏览器里打开（不是 Captae 里）时，只有网址带 ?mock 才会用演示数据，方便截图和检查界面；
 // 演示数据在 src/dev/，Captae 里永远不会加载它。
+import { brandMock } from "@/brand";
 import { convertFileSrc, invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "@/i18n";
@@ -27,7 +28,7 @@ export async function setupMock(): Promise<boolean> {
   if (!(import.meta.env.DEV || import.meta.env.MODE === "mock")) return false;
   if (native || !new URLSearchParams(location.search).has("mock")) return false;
   const m = await import("../dev/mock");
-  mock = m.createMock();
+  mock = brandMock(m.createMock());
   return true;
 }
 

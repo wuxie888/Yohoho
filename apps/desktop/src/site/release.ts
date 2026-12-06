@@ -2,6 +2,7 @@
 // 构建时 vite.site.config.ts 也用它先问一次 GitHub；页面里怎么用见 download.tsx。
 // 只认安装包：macOS 的 .dmg、Windows 的 -setup.exe / .msi、Linux 的 .deb / .rpm / .AppImage；源码包、校验文件不列。
 import { GITHUB_REPO, RELEASES } from "./copy";
+import { fetchYohohoRelease } from "./yohoho-core";
 
 export type Os = "mac" | "win" | "linux";
 export type Arch = "arm64" | "x64";
@@ -64,6 +65,7 @@ export function installersOf(r: Release): Installer[] {
 
 /** 问一次 GitHub。连不上、被限流（不登录时每个 IP 每小时 60 次）、这一版没有安装包，都返回 null */
 export async function fetchLatestRelease(init?: RequestInit): Promise<Release | null> {
+  if (fetchYohohoRelease) return fetchYohohoRelease(init); // Yohoho：读自己的更新服务器（site/yohoho.tsx）
   try {
     const res = await fetch(LATEST_API, { ...init, headers: { Accept: "application/vnd.github+json", ...init?.headers } });
     if (!res.ok) return null;

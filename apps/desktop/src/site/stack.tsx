@@ -14,6 +14,7 @@ import { ArrowGlyph } from "./bits";
 import { copy } from "./copy";
 import { lang } from "./i18n";
 import { TourList } from "./tour";
+import { siteScenes } from "./yohoho-core";
 
 /* ---------------- 每个窗口：开哪一页、点哪些东西 ---------------- */
 
@@ -23,10 +24,10 @@ type Step =
   | { pause: number }
   | { clipboard: string }; // 告诉演示版「刚复制了这个链接」（它照真后端那样弹出提示）
 
-type Scene = { id: string; anchor?: string; full: boolean; page: string; steps: Step[]; text: () => { kicker: string; title: string; body: string }; points?: () => string[] };
+type Scene = { id: string; anchor?: string; full: boolean; page: string; steps: Step[]; text: () => { kicker: string; title: string; body: string }; points?: () => string[]; caption?: () => string };
 
 const LINK = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
-const SCENES: Scene[] = [
+const SCENES: Scene[] = siteScenes([
   {
     id: "pick",
     full: false,
@@ -95,7 +96,7 @@ const SCENES: Scene[] = [
     steps: [{ q: ".lib-tile:not([aria-hidden])", i: 0 }, { q: ".cp-dactions .ui-icb", i: 2, ms: 5000 }, { pause: 1500 }],
     text: () => copy.send,
   },
-];
+], () => copy, lang);
 
 /* ---------------- 数值 ---------------- */
 
@@ -421,7 +422,7 @@ function Wide() {
             s={s}
             mode={modes[i]!}
             load={loaded[i]!}
-            caption={copy.stack.captions[i] ?? ""}
+            caption={s.caption?.() ?? copy.stack.captions[i] ?? ""}
             setFrame={(el) => {
               frames.current[i] = el;
             }}
