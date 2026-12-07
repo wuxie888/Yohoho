@@ -24,7 +24,7 @@
     ]
   },
   "bundle": {
-    "shortDescription": "Download and keep videos, audio and pages on your own computer",
+    "shortDescription": "Fully automatic, smart video download assistant",
     "copyright": "Yohoho contributors · based on Captae by sol1560 · AGPL-3.0-or-later",
     "icon": [
       "icons-yohoho/32x32.png",

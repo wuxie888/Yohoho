@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Yohoho 的 AppStream 元数据（照原项目的 linux/app.captae.desktop.metainfo.xml）：软件中心显示的名字、简介和许可证。
+     tauri.yohoho.linux.conf.json 把它装到 /usr/share/metainfo/。launchable 是 Tauri 生成的 .desktop 文件名（productName + .desktop）。 -->
+<component type="desktop-application">
+  <id>app.yohoho.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Yohoho</name>
+  <summary>Fully automatic, smart video download assistant</summary>
+  <summary xml:lang="zh-CN">全自动智能视频下载助手</summary>
+  <description>
+    <p>
+      Copy a link and Yohoho picks it up, downloads the best quality and files it into a local library you can search by
+      title, tag and subtitle text. It follows the channels you subscribe to, and AI assistants can use it through MCP.
+      Everything stays on your own computer.
+    </p>
+    <p xml:lang="zh-CN">
+      复制链接就认出来，不挑也会按最清晰的下，存进能按台词搜到的素材库；关注的频道出了新的自动下好；
+      AI 助手也能通过 MCP 让它下载、找素材、转文字。所有文件和登录状态都只在你自己的电脑上。
+    </p>
+  </description>
+  <launchable type="desktop-id">Yohoho.desktop</launchable>
+  <icon type="stock">captae-desktop</icon>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <url type="homepage">https://github.com/wuxie888/Yohoho</url>
+  <url type="bugtracker">https://github.com/wuxie888/Yohoho/issues</url>
+  <developer id="app.yohoho">
+    <name>Yohoho contributors</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>captae-desktop</binary>
+  </provides>
+  <releases>
+    <release version="1.0.2" date="2026-12-07"/>
+  </releases>
+</component>

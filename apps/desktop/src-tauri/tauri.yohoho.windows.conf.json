@@ -1,0 +1,30 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Yohoho",
+        "url": "index.html",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 640,
+        "minHeight": 560,
+        "backgroundColor": "#f3ead6",
+        "decorations": false,
+        "visible": false,
+        "shadow": true
+      }
+    ]
+  },
+  "bundle": {
+    "publisher": "Yohoho contributors",
+    "homepage": "https://github.com/wuxie888/Yohoho",
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons-yohoho/icon.ico",
+        "startMenuFolder": "Yohoho",
+        "installerHooks": "windows-yohoho/installer-hooks.nsh"
+      }
+    }
+  }
+}

@@ -40,3 +40,4 @@ apps/desktop/src-tauri/gen/infoplist/
 
 # Python 运行时生成的缓存
 __pycache__/
+apps/desktop/src-tauri/windows-yohoho/

@@ -1,0 +1,44 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Yohoho",
+        "url": "index.html",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 640,
+        "minHeight": 560,
+        "backgroundColor": "#f3ead6",
+        "decorations": false,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "publisher": "Yohoho contributors",
+    "homepage": "https://github.com/wuxie888/Yohoho",
+    "icon": [
+      "icons-yohoho/32x32.png",
+      "icons-yohoho/128x128.png",
+      "linux-yohoho/256x256.png",
+      "icons-yohoho/icon.png"
+    ],
+    "longDescription": "Copy a link and Yohoho picks it up, downloads the best quality and files it into a local library you can search by title, tag and subtitle text. It follows the channels you subscribe to, and AI assistants can use it through MCP. Everything stays on your own computer.",
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux-yohoho/yohoho.desktop",
+        "files": {
+          "/usr/share/metainfo/app.captae.desktop.metainfo.xml": null,
+          "/usr/share/metainfo/app.yohoho.desktop.metainfo.xml": "linux-yohoho/app.yohoho.desktop.metainfo.xml"
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/metainfo/app.captae.desktop.metainfo.xml": null,
+          "/usr/share/metainfo/app.yohoho.desktop.metainfo.xml": "linux-yohoho/app.yohoho.desktop.metainfo.xml"
+        }
+      }
+    }
+  }
+}
