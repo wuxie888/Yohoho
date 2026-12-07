@@ -10,9 +10,11 @@
 
 ## 下载
 
-到 [Releases](https://github.com/wuxie888/Yohoho/releases/latest) 下载安装包。装好以后会自己检查更新。
+到 [官网](https://yohoho.wuxie.space) 或 [Releases](https://github.com/wuxie888/Yohoho/releases/latest) 下载安装包。装好以后会自己检查更新。
 
 - Mac（Apple 芯片）：`.dmg`。现在还没有苹果的开发者签名，第一次打开要到「系统设置」的「隐私与安全性」里点「仍要打开」
+- Windows（64 位）：`-setup.exe`。还没有代码签名，Windows 弹出蓝色提示时点「更多信息」再点「仍要运行」
+- Linux（x86_64）：Ubuntu、Debian 用 `.deb`，其他发行版用 `.AppImage`（下好后给它加上可执行权限）
 - 想自己编译，看 [YOHOHO.md](../YOHOHO.md)
 
 ## 和 Captae 的关系

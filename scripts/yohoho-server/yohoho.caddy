@@ -1,0 +1,20 @@
+# 前门 Caddy 里 Yohoho 的站点（服务器上的 /srv/edge/caddy/sites/yohoho.caddy）：官网和更新文件都在容器 yohoho-dl
+yohoho.wuxie.space {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	# 清单要马上看到新版本；网页每次都问一下有没有新的；带哈希的图片脚本可以一直存着；安装包按文件名区分版本，不让搜索引擎收
+	@manifest path /latest.json
+	header @manifest Cache-Control "no-cache"
+	@pkg path /Yohoho_*
+	header @pkg X-Robots-Tag "noindex"
+	@assets path /assets/* /demo/assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@page path / /*/ /*.html
+	header @page Cache-Control "no-cache"
+	reverse_proxy yohoho-dl:8080
+}

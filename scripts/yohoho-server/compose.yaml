@@ -1,0 +1,32 @@
+# Yohoho 的官网和更新文件 yohoho.wuxie.space：只发静态文件。服务器上放在 /srv/yohoho/compose.yaml（这份是底稿，改了用 scripts/yohoho-server/setup.sh 传上去）
+# - /srv/yohoho/dl：latest.json 和各平台的更新包、安装包，由 scripts/yohoho-publish-update.sh 传
+# - /srv/yohoho/www：官网，scripts/yohoho-publish-site.sh 每次传一份新的 r-<时间>/，再把 current 指过去（一下子换好，没有传一半的页面）
+# 公网流量从前门（/srv/edge）进来，找 yohoho-dl:8080
+name: yohoho
+
+services:
+  dl:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      XDG_CONFIG_HOME: /tmp
+      XDG_DATA_HOME: /tmp
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    cpus: 0.5
+    pids_limit: 64
+    volumes:
+      - /srv/yohoho/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/yohoho/dl:/srv/dl:ro
+      - /srv/yohoho/www:/srv/www:ro
+    networks:
+      edge:
+        aliases: [yohoho-dl]
+
+networks:
+  edge:
+    external: true

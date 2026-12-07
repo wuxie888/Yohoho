@@ -64,16 +64,22 @@ scripts/yohoho-release-macos.sh
 - 发一版：
   1. 改 `tauri.yohoho.conf.json` 的 `version`，写 `apps/desktop/release-notes/<版本>.json`（至少要简体中文）
   2. `scripts/yohoho-release-macos.sh`：打 dmg、更新包，签名，写 `latest.json`
-  3. `bibikey run --wait-for-approval --credential 299云服务器 -- scripts/yohoho-publish-update.sh`：先传包和 dmg，最后换 `latest.json`
+  3. 提交、推到 GitHub，打标签 `v<版本>` 推上去，`gh release create v<版本> <dmg> --target <完整提交号>` 发 Release（先附 dmg）
+  4. Windows、Linux：`gh workflow run yohoho-release-winlinux.yml -R wuxie888/Yohoho --ref v<版本> -f tag=v<版本> -f upload=true`，在 GitHub 的机器上打包、装上检查一遍、附到这个 Release（没有 Windows 代码签名，装的人要点「更多信息」→「仍要运行」）
+  5. `scripts/yohoho-sign-winlinux.sh v<版本>`：下载 Release 上的 exe、deb、AppImage，和运行日志里的 SHA256 对照，本机签名，写进 `latest.json`
+  6. `bibikey run --wait-for-approval --credential 299云服务器 -- scripts/yohoho-publish-update.sh`：先传包和安装包，最后换 `latest.json`
+- Windows、Linux 的打包脚本不直接改原项目的：`scripts/yohoho-gen-winlinux.py` 按替换表生成一份到 `target/yohoho-scripts/`（原项目改了脚本、替换表对不上时会停下）
 - 测更新：拿上一版的 .app 用 `CAPTAE_HOME=<空目录>` 打开（不碰正式数据），一分钟后会查到新版、在后台下好，设置 › 关于 里点「重新打开」
 
-## 官网（site 分支 只做设计 没上线）
+## 官网 https://yohoho.wuxie.space
 
 - 原项目的官网换装：版式和真窗口演示都是原项目的，Yohoho 的部分在 `apps/desktop/src/site/yohoho*.ts(x)` 和 `yohoho-site.css`，原文件只留几处钩子
-- 文案：`yohoho-core.ts` 的 `ZH`（简体中文全文）和 `LOCAL`（其他 7 种语言盖掉「电脑手机都能用」「存进设备」那几处 加上订阅）
+- 文案：`yohoho-core.ts` 的 `ZH`（简体中文全文）、`LOCAL`（其他 7 种语言）、`TIP`（Windows、Linux 的访客看到的安装提示）
+- 下载列表读同一个域名下的 `latest.json`（不用 CORS）：Mac 列 dmg，Windows、Linux 列清单里的安装包
 - 本地看：`cd apps/desktop && npm run build:site`，再在 `dist-site` 里 `python3 -m http.server 8765`
 - 界面变了要重拍截图（宽屏垫底图、窄屏截图、插件面板，8 种语言）：先 `npx vite build -c vite.popup.config.ts --mode mock`，开着上面的 8765，再跑 `scripts/yohoho-site-shots.cjs`
-- 上线时更新服务器要给官网的域名加 CORS，不然网页读不到 `latest.json`，下载列表只能用构建时的版本
+- 服务器：官网和更新文件都由容器 yohoho-dl 发（`/srv/yohoho/www/current` 和 `/srv/yohoho/dl`），配置底稿在 `scripts/yohoho-server/`，改了用 `bibikey run … -- scripts/yohoho-server/setup.sh` 传上去
+- 发官网：`npm run build:site` 后 `bibikey run --wait-for-approval --credential 299云服务器 -- scripts/yohoho-publish-site.sh`（传成新的一份再一下子换过去，留最近 3 份）
 
 ## 编译和运行（开发版）
 

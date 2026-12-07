@@ -46,6 +46,10 @@ RULES = {
         ("Captae.desktop", "Yohoho.desktop"),
         ("app.captae.desktop.metainfo.xml", "app.yohoho.desktop.metainfo.xml"),
         ('== captae ]]; then pass "包名 captae"', '== yohoho ]]; then pass "包名 yohoho"'),
+        # Yohoho 的图标、字标和奶蛙插图（apps/desktop/src/assets/brand/）也是正式界面要用的图
+        ('allowed="$(ls "$ROOT/apps/desktop/src/assets/img/onboarding/" 2>/dev/null | sed -E \'s/\\.[a-z]+$//\')"',
+         'allowed="$(find "$ROOT/apps/desktop/src/assets/img/onboarding" "$ROOT/apps/desktop/src/assets/brand" -type f 2>/dev/null | xargs -n1 basename | sed -E \'s/\\.[a-z]+$//\')"'),
+        ('pass "图片只有上手引导的剧照"', 'pass "图片只有上手引导的剧照和 Yohoho 的品牌图"'),
     ],
     "build-release-windows.ps1": [
         WIN_ROOT,
@@ -63,6 +67,8 @@ RULES = {
         ("Check-Tool 'captae' (Join-Path $D 'captae.exe') '--help' \"Captae $wantVer\"", "Check-Tool 'captae' (Join-Path $D 'captae.exe') '--help' ''"),
         ("https://github.com/sol1560/Captae/releases/latest/download/latest.json", UPDATE_URL),
         ("GetFolderPath('Programs')) 'Captae'", "GetFolderPath('Programs')) 'Yohoho'"),
+        ("Get-ChildItem -ErrorAction SilentlyContinue (Join-Path $Root 'apps\\desktop\\src\\assets\\img\\onboarding') | ForEach-Object { $_.BaseName }",
+         "Get-ChildItem -File -Recurse -ErrorAction SilentlyContinue (Join-Path $Root 'apps\\desktop\\src\\assets\\img\\onboarding'), (Join-Path $Root 'apps\\desktop\\src\\assets\\brand') | ForEach-Object { $_.BaseName }"),
     ],
 }
 
