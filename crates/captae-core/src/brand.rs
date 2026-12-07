@@ -65,7 +65,9 @@ mod tests {
     #[test]
     fn tidy() {
         assert_eq!(tidy_cjk("网络不稳定，没连上对方网站".into()), "网络不稳定 没连上对方网站");
-        assert_eq!(tidy_cjk("可以先跳过，以后在设置的「字幕」里下载。".into()), "可以先跳过，以后在设置的「字幕」里下载");
+        assert_eq!(tidy_cjk("可以先跳过，以后在设置的「字幕」里下载。".into()), "可以先跳过 以后在设置的「字幕」里下载");
+        let long = "复制了视频链接、1 分钟内回到 Yohoho 时，在输入框上方问一句。";
+        assert_eq!(tidy_cjk(long.into()), "复制了视频链接、1 分钟内回到 Yohoho 时，在输入框上方问一句");
         assert_eq!(tidy_cjk("Network error, retrying.".into()), "Network error, retrying.");
     }
 }
