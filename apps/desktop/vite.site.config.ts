@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zhCN } from "./src/site/copy";
+import { brandCopy } from "./src/site/yohoho-core";
 import { fetchLatestRelease, installersOf, LATEST_API } from "./src/site/release";
 
 const src = fileURLToPath(new URL("./src", import.meta.url));
@@ -25,7 +26,7 @@ const slug = (l: string) => l.toLowerCase();
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const metaOf = (l: string): { title: string; description: string } =>
-  l === "zh-CN" ? zhCN.meta : JSON.parse(readFileSync(join(src, "site/locales", `${l}.json`), "utf8")).meta;
+  l === "zh-CN" ? zhCN.meta : brandCopy(JSON.parse(readFileSync(join(src, "site/locales", `${l}.json`), "utf8")), l).meta;
 
 function localized(): Plugin {
   return {
