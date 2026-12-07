@@ -428,5 +428,8 @@
   "{title} · 实况": "{title} · Live Photo",
   "用你登录的腾讯元宝解析到了视频（{spec}）": "Vidéo ({spec}) obtenue via votre connexion Tencent Yuanbao",
   "用你登录的腾讯元宝解析到了视频": "Vidéo obtenue via votre connexion Tencent Yuanbao",
-  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "Ce fichier est déjà dans le dossier d’enregistrement (téléchargé auparavant) ; il n’a pas été retéléchargé"
+  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "Ce fichier est déjà dans le dossier d’enregistrement (téléchargé auparavant) ; il n’a pas été retéléchargé",
+  "西瓜视频的网页版已经不放视频了，只能在西瓜 App 里看，下载不了": "Le site de Xigua Video ne lit plus les vidéos. Elles ne se regardent que dans l’app Xigua, donc pas de téléchargement possible",
+  "西瓜视频的网页版已经不放视频了": "Le site de Xigua Video ne lit plus les vidéos",
+  "快手网页这次没给出视频信息，重新打开再试一次": "La page Kuaishou n’a pas renvoyé les infos de la vidéo cette fois. Rouvrez-la et réessayez"
 }

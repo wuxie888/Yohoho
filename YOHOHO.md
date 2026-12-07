@@ -20,7 +20,7 @@
 原则：原项目的代码尽量不碰。品牌相关的东西集中在几个新文件里，原文件只留很小的钩子，以后合并原项目的更新时冲突只落在这些钩子上。
 
 - **桌面端界面**
-  - `apps/desktop/src/brand.ts`：名字、图标、字标、软陶图标、奶蛙表情；`brandify()` 在 i18n 出口把界面文字里的 Captae 换成 Yohoho，`ZH_COPY` 改几句简体中文文案
+  - `apps/desktop/src/brand.ts`：名字、图标、字标、软陶图标、奶蛙表情；`brandify()` 在 i18n 出口把界面文字里的 Captae 换成 Yohoho，`COPY` 整句换掉定位相关的几句（首次打开第一页「全自动智能视频下载助手」、订阅页说明，8 种语言），`tidyCjk` 按 Yohoho 的排版改中日文标点（末尾不放句号，24 个字以内的短句逗号换空格）；Rust 那边是 `brand.rs` 的 `brandify_ui`，规则一样
   - `apps/desktop/src/brand-parts.tsx`：侧栏的图标加字标、软陶图标、奶蛙表情、进度条上的冲浪奶蛙
   - `apps/desktop/src/brand.css`：奶白奶黄配色、圆体标题、更大的圆角、更粗的图标笔画，以及原项目 theme.css 里写死蓝色的几处
   - 钩子：`i18n/index.ts`（tAny 出口）、`main.tsx`（加载样式）、`parts/index.tsx`（logo、进度条）、`shell/Sidebar.tsx`（侧栏标和软陶图标）、`pages/Downloads.tsx`（第一次打开的奶蛙）、`pages/downloads/JobRow.tsx`（失败提示的奶蛙）、`extension-popup/Popup.tsx`
@@ -93,7 +93,6 @@ node --test scripts/test-extension.mjs
 
 ## 上线前待办
 
-- 仓库 github.com/wuxie888/Yohoho 现在是私有的：「在网页上看完整说明」和插件面板的「下载安装包」都指向它的 Releases（`brand.ts` 的 `BRAND.releases`），公开并按 `v<版本>` 发 Release 以后才打得开。AGPL 也要求给用户能拿到源码
+- 每发一版，除了传更新服务器，也在 GitHub 按 `v<版本>` 发 Release 并附上安装包：「在网页上看完整说明」和插件面板的「下载安装包」都指向 Releases（`brand.ts` 的 `BRAND.releases`）。仓库 2026-12-07 已公开
 - macOS 打包脚本已经有了（`scripts/yohoho-release-macos.sh`）；Windows、Linux 的打包脚本还是原项目的，要另写
 - Apple 开发者账号签名和公证；Windows 安装程序里的名字
-- 全站文案按 Yohoho 的口吻过一遍（标题里的逗号句号）

@@ -245,7 +245,7 @@ fn lookup(l: Lang, key: &str, n: Option<f64>) -> (String, Lang) {
 
 /// `tr!("原文")`
 pub fn text(key: &str) -> String {
-    crate::brand::brandify(lookup(current(), key, None).0)
+    crate::brand::brandify_ui(lookup(current(), key, None).0)
 }
 
 /// `tr!("原文 {x}", x = …)`
@@ -253,7 +253,7 @@ pub fn fill(key: &str, args: &[(&str, &dyn Display)]) -> String {
     let vals: Vec<(&str, String)> = args.iter().map(|(k, v)| (*k, v.to_string())).collect();
     let n = vals.iter().find(|(k, _)| *k == "n").and_then(|(_, v)| v.trim().parse::<f64>().ok());
     let (tpl, l) = lookup(current(), key, n);
-    crate::brand::brandify(render(&tpl, &vals, l.cjk_spacing()))
+    crate::brand::brandify_ui(render(&tpl, &vals, l.cjk_spacing()))
 }
 
 /// 不是写在代码里的原文（站点名、存进数据里的来源名、预设的步骤……）：有译文用译文，没有原样返回

@@ -411,7 +411,7 @@ pub fn radio(raw: impl Into<String>) -> Failure {
 
 /// 「Captae 还不认识这个网站」：说法和去掉插件提示的短说法
 fn unknown_site() -> (String, String) {
-    (tr!("Yohoho 还不认识这个网站，可以用浏览器插件在网页里下"), tr!("Captae 还不认识这个网站"))
+    (tr!("Captae 还不认识这个网站，可以用浏览器插件在网页里下"), tr!("Captae 还不认识这个网站"))
 }
 
 /// 从链接看得出是图片帖的网站和路径（yt-dlp 对它们说 Unsupported URL，或者干脆没有这个网站）。
@@ -692,7 +692,7 @@ fn msg_text(code: ErrorCode, url: &str, lower: &str) -> String {
             Some(_) => tr!("{site}要先在网页里确认一下（人机验证）", site = s),
             None => tr!("网站要先在网页里确认一下（人机验证）"),
         },
-        ErrorCode::Drm => tr!("这个视频受版权保护（DRM），Yohoho 不能下载"),
+        ErrorCode::Drm => tr!("这个视频受版权保护（DRM），Captae 不能下载"),
         ErrorCode::Geo => {
             if lower.contains("may be deleted") {
                 // B 站等网站分不清：「可能删了，也可能有地区限制」

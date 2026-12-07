@@ -428,5 +428,8 @@
   "{title} · 实况": "{title} · Live Photo",
   "用你登录的腾讯元宝解析到了视频（{spec}）": "Read the video ({spec}) through your Tencent Yuanbao sign-in",
   "用你登录的腾讯元宝解析到了视频": "Read the video through your Tencent Yuanbao sign-in",
-  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "This file is already in the save folder from an earlier download, so it wasn't downloaded again"
+  "保存位置里已经有这个文件（之前下过），没有重新下载，直接用它": "This file is already in the save folder from an earlier download, so it wasn't downloaded again",
+  "西瓜视频的网页版已经不放视频了，只能在西瓜 App 里看，下载不了": "Xigua Video's website no longer plays videos. They can only be watched in the Xigua app, so this can't be downloaded",
+  "西瓜视频的网页版已经不放视频了": "Xigua Video's website no longer plays videos",
+  "快手网页这次没给出视频信息，重新打开再试一次": "The Kuaishou page didn't return the video info this time. Reopen it and try again"
 }

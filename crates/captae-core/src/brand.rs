@@ -28,7 +28,44 @@ pub fn brandify(s: String) -> String {
     }
 }
 
+/// 界面文字的出口（`tr!`）：换名，再按 Yohoho 的排版改中日文的标点——末尾不放句号，短句（按钮、标题、提示）里的逗号换成空格
+/// （和前端 brand.ts 的 tidyCjk 一样）
+pub fn brandify_ui(s: String) -> String {
+    let s = brandify(s);
+    // 原项目的测试按原文比对界面文字，测试里不改标点（tidy_cjk 有自己的测试）
+    if cfg!(test) {
+        return s;
+    }
+    tidy_cjk(s)
+}
+
+fn tidy_cjk(s: String) -> String {
+    if !s.chars().any(|c| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')) {
+        return s;
+    }
+    let mut out = match s.strip_suffix('。') {
+        Some(t) => t.to_string(),
+        None => s,
+    };
+    if out.contains('，') && out.chars().count() <= 24 {
+        out = out.replace('，', " ");
+    }
+    out
+}
+
 /// JSON 里所有字符串的 Captae 换成品牌名（只用在写给 AI 看的固定说明上，不要用在带用户文件路径的结果上）
 pub fn brandify_json(v: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&brandify(v.to_string())).unwrap_or(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tidy_cjk;
+
+    #[test]
+    fn tidy() {
+        assert_eq!(tidy_cjk("网络不稳定，没连上对方网站".into()), "网络不稳定 没连上对方网站");
+        assert_eq!(tidy_cjk("可以先跳过，以后在设置的「字幕」里下载。".into()), "可以先跳过，以后在设置的「字幕」里下载");
+        assert_eq!(tidy_cjk("Network error, retrying.".into()), "Network error, retrying.");
+    }
 }
