@@ -25,11 +25,11 @@ const ZH = {
   },
   nav: { features: "功能", extension: "浏览器插件", ai: "AI 助手", opensource: "免费开源", download: "免费下载" },
   hero: {
-    title: "免费开源的视频下载工具",
-    subtitle: "贴个链接就能下 能挑清晰度 订阅频道 转字幕",
+    title: "下载视频 每句话都能搜到",
+    subtitle: "贴链接就能下 没字幕的自己转出来 订阅的频道自动下 还能交给 AI 助手",
     primary: "免费下载",
     secondary: "GitHub",
-    note: "不用注册 打开就能用",
+    note: "免费开源 不用注册",
   },
   sites: { lead: "常逛的网站都能下", more: "还有上千个网站" },
   pick: { title: "每档清晰度多大 看清楚再下", body: "贴进链接 每档清晰度多大都列出来 挑一档就开始 不挑的话等几秒按最清晰的下" },
@@ -105,7 +105,7 @@ const LOCAL: Record<string, Local> = {
   "zh-TW": {
     meta: { title: "Yohoho 免費開源的影片下載工具", description: "貼個連結挑好畫質就下 訂閱的頻道有新的自動下 裝上瀏覽器擴充功能在網頁上直接下 免費開源 不用註冊" },
     nav: { ai: "AI 助手" },
-    hero: { title: "免費開源的影片下載工具", subtitle: "貼個連結就能下 能挑畫質 訂閱頻道 轉字幕", note: "不用註冊 打開就能用" },
+    hero: { title: "下載影片 每句話都能搜到", subtitle: "貼連結就能下 沒字幕的自己轉出來 訂閱的頻道自動下 還能交給 AI 助手", note: "免費開源 不用註冊" },
     sites: { more: "還有上千個網站" },
     subs: { title: "關注的頻道 有新的就下好", body: "訂閱 YouTube 和嗶哩嗶哩的頻道 播放清單和 Podcast Yohoho 開著時每 6 小時查一次 每個訂閱可以只提醒 也可以直接下" },
     opensource: { body: "所有功能免費 沒有廣告 沒有次數限制 基於開源專案 Captae 改的 程式碼以 AGPL 公開在 GitHub" },
@@ -117,7 +117,7 @@ const LOCAL: Record<string, Local> = {
   en: {
     meta: { title: "Yohoho · Free and open source video downloader", description: "Paste a link, pick a quality and it's saved. Follow channels and get new episodes automatically, or save right from the page with the browser extension. Free, open source, no account." },
     nav: { ai: "AI" },
-    hero: { title: "The free and open source video downloader", subtitle: "Paste a link and it downloads. Pick the quality, follow channels, make subtitles", note: "No account needed" },
+    hero: { title: "Download videos, then search every line", subtitle: "Paste a link to download. Make subtitles on your own device, follow channels, or hand it all to your AI assistant", note: "Free and open source · No account" },
     sites: { more: "and over a thousand more" },
     subs: { title: "New uploads from channels you follow", body: "Subscribe to YouTube and Bilibili channels, playlists and podcasts. While Yohoho is open it checks every 6 hours, and each subscription can either let you know or download right away." },
     opensource: { body: "Every feature is free, with no ads and no limits. Yohoho is built on the open source Captae, and the code is on GitHub under the AGPL." },
@@ -129,7 +129,7 @@ const LOCAL: Record<string, Local> = {
   ja: {
     meta: { title: "Yohoho 無料でオープンソースの動画ダウンローダー", description: "リンクを貼って画質を選べば保存完了。チャンネルを登録すれば新着も自動で。ブラウザ拡張ならページ上でそのまま保存。無料 オープンソース 登録不要。" },
     nav: { ai: "AI アシスタント" },
-    hero: { title: "無料でオープンソースの動画ダウンローダー", subtitle: "リンクを貼ればダウンロード 画質選び チャンネル登録 字幕づくりも", note: "登録不要 開けばすぐ使えます" },
+    hero: { title: "動画を保存して セリフひとつで探せる", subtitle: "リンクを貼ればダウンロード 字幕がなければ自分で作成 チャンネルの新着も自動で AI アシスタントにも任せられます", note: "無料 オープンソース 登録不要" },
     sites: { more: "ほか 1000 以上のサイト" },
     subs: { title: "登録したチャンネルの新着を自動で", body: "YouTube やビリビリのチャンネル 再生リスト ポッドキャストを登録できます。Yohoho が開いている間は 6 時間ごとにチェック。通知だけにするか すぐ保存するかは登録ごとに選べます" },
     opensource: { body: "すべての機能が無料で 広告も回数制限もありません。オープンソースの Captae をもとに作られ コードは AGPL で GitHub に公開しています" },
@@ -141,7 +141,7 @@ const LOCAL: Record<string, Local> = {
   ko: {
     meta: { title: "Yohoho 무료 오픈 소스 동영상 다운로더", description: "링크를 붙여넣고 화질을 고르면 저장 끝. 채널을 구독하면 새 영상도 자동으로. 브라우저 확장 프로그램으로 페이지에서 바로 저장. 무료 오픈 소스 가입 없음." },
     nav: { ai: "AI 도우미" },
-    hero: { title: "무료 오픈 소스 동영상 다운로더", subtitle: "링크만 붙여넣으면 다운로드 화질 선택 채널 구독 자막 만들기까지", note: "가입 없이 바로 사용" },
+    hero: { title: "영상을 받고 대사 한 줄로 찾기", subtitle: "링크만 붙여넣으면 다운로드 자막이 없으면 직접 만들고 구독한 채널은 자동으로 AI 도우미에게 맡길 수도 있어요", note: "무료 오픈 소스 · 가입 없음" },
     sites: { more: "그 밖에 1000개가 넘는 사이트" },
     subs: { title: "구독한 채널의 새 영상을 자동으로", body: "YouTube와 빌리빌리 채널 재생목록 팟캐스트를 구독하세요. Yohoho가 열려 있으면 6시간마다 확인하고 구독마다 알림만 받을지 바로 받을지 고를 수 있어요" },
     opensource: { body: "모든 기능이 무료이고 광고도 횟수 제한도 없어요. 오픈 소스 Captae를 바탕으로 만들었고 코드는 AGPL로 GitHub에 공개되어 있어요" },
@@ -153,7 +153,7 @@ const LOCAL: Record<string, Local> = {
   de: {
     meta: { title: "Yohoho · Kostenloser Open-Source-Video-Downloader", description: "Link einfügen, Qualität wählen, gespeichert. Kanäle abonnieren und neue Folgen automatisch laden, oder mit der Browser-Erweiterung direkt auf der Seite speichern. Kostenlos, Open Source, ohne Konto." },
     nav: { ai: "KI" },
-    hero: { title: "Der kostenlose Open-Source-Video-Downloader", subtitle: "Link einfügen und laden. Qualität wählen, Kanäle abonnieren, Untertitel erstellen", note: "Kein Konto nötig" },
+    hero: { title: "Videos laden und jeden Satz darin finden", subtitle: "Link einfügen und laden. Untertitel auf dem eigenen Gerät erstellen, Kanäle abonnieren oder alles deinem KI-Assistenten überlassen", note: "Kostenlos und Open Source · Ohne Konto" },
     sites: { more: "und über tausend weitere" },
     subs: { title: "Neue Videos deiner Kanäle, schon geladen", body: "Abonniere YouTube- und Bilibili-Kanäle, Playlists und Podcasts. Solange Yohoho offen ist, schaut es alle 6 Stunden nach. Pro Abo wählst du: nur Bescheid geben oder gleich laden." },
     opensource: { body: "Alle Funktionen sind kostenlos, ohne Werbung und ohne Limits. Yohoho basiert auf dem Open-Source-Projekt Captae, der Code liegt unter AGPL auf GitHub." },
@@ -165,7 +165,7 @@ const LOCAL: Record<string, Local> = {
   es: {
     meta: { title: "Yohoho · Descargador de vídeos gratis y de código abierto", description: "Pega un enlace, elige la calidad y listo. Suscríbete a canales para tener lo nuevo automáticamente, o guarda desde la propia página con la extensión del navegador. Gratis, de código abierto y sin registro." },
     nav: { ai: "IA" },
-    hero: { title: "El descargador de vídeos gratis y de código abierto", subtitle: "Pega un enlace y se descarga. Elige la calidad, sigue canales, crea subtítulos", note: "Sin registro" },
+    hero: { title: "Descarga vídeos y encuentra cualquier frase", subtitle: "Pega un enlace y se descarga. Crea subtítulos en tu propio equipo, sigue canales o déjaselo todo a tu asistente de IA", note: "Gratis y de código abierto · Sin registro" },
     sites: { more: "y más de mil sitios" },
     subs: { title: "Lo nuevo de tus canales, ya descargado", body: "Suscríbete a canales de YouTube y Bilibili, listas y podcasts. Mientras Yohoho está abierto revisa cada 6 horas, y en cada suscripción eliges si solo avisa o descarga directamente." },
     opensource: { body: "Todas las funciones son gratis, sin anuncios ni límites. Yohoho parte del proyecto de código abierto Captae y su código está en GitHub bajo AGPL." },
@@ -177,7 +177,7 @@ const LOCAL: Record<string, Local> = {
   fr: {
     meta: { title: "Yohoho · Téléchargeur de vidéos gratuit et open source", description: "Collez un lien, choisissez la qualité, c’est enregistré. Abonnez-vous à des chaînes pour récupérer les nouveautés automatiquement, ou enregistrez depuis la page avec l’extension de navigateur. Gratuit, open source, sans compte." },
     nav: { ai: "IA" },
-    hero: { title: "Le téléchargeur de vidéos gratuit et open source", subtitle: "Collez un lien et c’est téléchargé. Choisissez la qualité, suivez des chaînes, créez des sous-titres", note: "Sans compte" },
+    hero: { title: "Téléchargez vos vidéos et retrouvez chaque phrase", subtitle: "Collez un lien et c’est téléchargé. Créez les sous-titres sur votre appareil, suivez des chaînes ou confiez tout à votre assistant IA", note: "Gratuit et open source · Sans compte" },
     sites: { more: "et plus d’un millier d’autres" },
     subs: { title: "Les nouveautés de vos chaînes, déjà téléchargées", body: "Abonnez-vous à des chaînes YouTube et Bilibili, des playlists et des podcasts. Tant que Yohoho est ouvert, il vérifie toutes les 6 heures. Pour chaque abonnement, vous choisissez : être prévenu ou télécharger tout de suite." },
     opensource: { body: "Toutes les fonctions sont gratuites, sans pub ni limite. Yohoho est basé sur le projet open source Captae, son code est sur GitHub sous AGPL." },
