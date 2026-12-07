@@ -1,0 +1,15 @@
+{
+  "version": "1.0.2",
+  "notes": {
+    "zh-CN": [
+      "**Windows 和 Linux**：现在也有安装包了 在官网或 GitHub 下载",
+      "**说法更顺**：第一次打开的介绍和一些按钮 提示换成了更好懂的话",
+      "**快手和西瓜视频**：相关提示有了其他语言的版本"
+    ],
+    "en": [
+      "**Windows and Linux**: installers are here, get them from the website or GitHub",
+      "**Clearer wording**: the welcome screens, some buttons and messages read more naturally",
+      "**Kuaishou and Xigua Video**: their messages are now translated into every language"
+    ]
+  }
+}
