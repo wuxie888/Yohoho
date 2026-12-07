@@ -31,12 +31,16 @@ WIN="Yohoho_${VER}_x64-setup.exe"
 DEB="Yohoho_${VER}_amd64.deb"
 APPIMAGE="Yohoho_${VER}_amd64.AppImage"
 DL="$ROOT/target/release/winlinux-$VER"
-rm -rf "$DL"
 mkdir -p "$DL"
+# 三个一起下，断了重跑能接着下（gh release download 很慢也不能续传）；下到的对不对由下面的 SHA256 把关
 echo "下载 $TAG 上的安装包 …"
+pids=()
 for f in "$WIN" "$DEB" "$APPIMAGE"; do
-  gh release download "$TAG" --repo "$REPO" --pattern "$f" --dir "$DL"
+  # 大文件下到一半常断（HTTP/2 PROTOCOL_ERROR，curl 自己的 --retry 不管这种），断了就接着下，最多 20 次
+  (for _ in $(seq 20); do curl -fsSL --http1.1 --retry 5 -C - -o "$DL/$f" "https://github.com/$REPO/releases/download/$TAG/$f" && exit 0; sleep 3; done; exit 1) &
+  pids+=($!)
 done
+for p in "${pids[@]}"; do wait "$p" || { echo "下载没成功，重跑会接着下" >&2; exit 1; }; done
 
 # ---------- 对照 SHA256 ----------
 if [[ -z "$RUN" ]]; then
