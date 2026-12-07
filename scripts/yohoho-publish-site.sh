@@ -10,10 +10,10 @@ SITE="$ROOT/apps/desktop/dist-site"
 [[ -f "$SITE/index.html" && -f "$SITE/demo/index.html" ]] || { echo "先在 apps/desktop 里 npm run build:site" >&2; exit 1; }
 r="r-$(date +%Y%m%d-%H%M%S)"
 opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -i "$SSH_PRIVATE_KEY")
-echo "传官网 $r（$(du -sh "$SITE" | cut -f1)）"
-COPYFILE_DISABLE=1 tar -C "$SITE" --no-mac-metadata -czf - . | ssh "${opts[@]}" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "set -e
+echo "传官网 ${r}（$(du -sh "$SITE" | cut -f1)）"
+COPYFILE_DISABLE=1 tar -C "$SITE" --no-mac-metadata --no-xattrs -czf - . | ssh "${opts[@]}" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "set -e
 cd /srv/yohoho/www
 mkdir $r; tar -xzf - -C $r; chmod -R a+rX $r
 ln -sfn $r current.tmp; mv -T current.tmp current
 rm -rf r-empty; ls -d r-[0-9]* | sort | head -n -3 | xargs -r rm -rf
-echo 已换到 $r"
+echo 已换到 ${r}"

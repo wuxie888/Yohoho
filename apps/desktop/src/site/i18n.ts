@@ -40,7 +40,8 @@ export const urlOf = (l: Lang) => `/${slugOf(l)}/${location.search}${location.ha
 /** 换成这种语言：App 的词表、官网文案都加载好再换；顺便换掉网页标题和摘要 */
 export async function applyLang(l: Lang): Promise<void> {
   const [, c] = await Promise.all([loadAndSetLang(l), l === "zh-CN" ? zhCN : siteCopy[`./locales/${l}.json`]!()]);
-  setCopy(l === "zh-CN" ? c : brandCopy(c, l));
-  document.title = c.meta.title;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", c.meta.description);
+  const copy = l === "zh-CN" ? c : brandCopy(c, l);
+  setCopy(copy);
+  document.title = copy.meta.title;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", copy.meta.description);
 }
