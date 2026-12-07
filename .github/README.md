@@ -4,13 +4,16 @@
 
 <h1 align="center">Yohoho</h1>
 
-<p align="center">贴个链接 视频就存到你自己的电脑上</p>
+<p align="center">全自动智能视频下载助手</p>
 
-macOS、Windows、Linux 上的本地媒体下载和素材库。YouTube、抖音、B 站、X、微博、Instagram 这些网站的视频和音频，M3U8 流和直链，贴个链接或者在浏览器里点一下就下好，自动进素材库，能按视频里说过的话搜到那一段。Claude、Cursor 这些 AI 助手也能直接让它下载、找素材、转文字。所有文件和登录状态都只在你自己的电脑上。
+复制链接它就认出来，不挑也会按最清晰的下，关注的频道出了新的自动下好。YouTube、抖音、B 站、X、微博、Instagram 这些网站的视频和音频，M3U8 流和直链，贴个链接或者在浏览器里点一下就下好，自动进素材库，能按视频里说过的话搜到那一段。Claude、Cursor 这些 AI 助手也能直接让它下载、找素材、转文字。所有文件和登录状态都只在你自己的电脑上。
 
-## 现在的状态
+## 下载
 
-还没有发布安装包，正在做品牌改造和发版前的准备。想自己编译试用，看 [YOHOHO.md](../YOHOHO.md)。
+到 [Releases](https://github.com/wuxie888/Yohoho/releases/latest) 下载安装包。装好以后会自己检查更新。
+
+- Mac（Apple 芯片）：`.dmg`。现在还没有苹果的开发者签名，第一次打开要到「系统设置」的「隐私与安全性」里点「仍要打开」
+- 想自己编译，看 [YOHOHO.md](../YOHOHO.md)
 
 ## 和 Captae 的关系
 
