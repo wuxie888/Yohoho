@@ -7,6 +7,7 @@ apps/desktop/src-tauri/binaries/
 node_modules/
 apps/desktop/dist/
 apps/desktop/dist-mock/
+apps/desktop/dist-demo/
 # 插件工具栏面板的演示构建（vite.popup.config.ts --mode mock）
 apps/desktop/dist-popup-mock/
 # 安装包窗口背景图的源码页（vite.dmg.config.ts，scripts/render-dmg-background.sh 截图用）
