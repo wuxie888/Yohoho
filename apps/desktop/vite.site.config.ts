@@ -19,7 +19,7 @@ const src = fileURLToPath(new URL("./src", import.meta.url));
 const out = fileURLToPath(new URL("./dist-site", import.meta.url));
 const demoDir = fileURLToPath(new URL("./dist-demo", import.meta.url));
 const demoHtml = join(demoDir, "index.html");
-const SITE = "https://captae.app";
+const SITE = "https://yohoho.wuxie.space";
 // 和 App 的语言一样（src/i18n/index.ts 的 LANGS）
 const LANGS = ["zh-CN", "zh-TW", "en", "ja", "ko", "de", "es", "fr"];
 const slug = (l: string) => l.toLowerCase();

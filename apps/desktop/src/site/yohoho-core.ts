@@ -16,7 +16,7 @@ function deep<T>(v: T): T {
 }
 
 /** 简体中文重写的部分（没写到的沿用原项目的，再换名）
- *  口径：产品叫 Yohoho；不写支持哪些系统（现在只出了 Mac 版，下载列表照实列）；叫法和 App 里一样（素材库、订阅、浏览器插件、AI 助手、清晰度、字幕）；「上千个网站」
+ *  口径：产品叫 Yohoho；不写支持哪些系统（下载列表照实列）；叫法和 App 里一样（素材库、订阅、浏览器插件、AI 助手、清晰度、字幕）；「上千个网站」
  *  标题和按钮里不放逗号句号，要断开就空格 */
 const ZH = {
   meta: {
@@ -88,7 +88,7 @@ const ZH = {
   },
 };
 
-/** 其他语言：原项目的译文换名以后，盖掉首屏 下载按钮 页尾几处（原项目写着支持哪些系统，Yohoho 现在只出了 Mac 版，不写系统），加上订阅那一段 */
+/** 其他语言：原项目的译文换名以后，盖掉首屏 下载按钮 页尾几处（不写支持哪些系统，下载列表照实列），加上订阅那一段 */
 type Local = {
   meta: { title: string; description: string };
   nav: { ai: string };
@@ -191,6 +191,28 @@ const LOCAL: Record<string, Local> = {
 /** 订阅窗口下面的旁白小字 */
 const subsCaption = (lang: string) => (lang === "zh-CN" ? "展开 Blender Studio 选「自动下载」 再点新的一集「下载」" : (LOCAL[lang] ?? LOCAL.en!).subsCaption);
 
+/** 页尾下载那段的安装提示：Windows 和 Linux 的电脑看到自己的（Mac 和认不出的看 final.subtitle 里 Mac 的那句） */
+const TIP: Record<string, { win: string; linux: string }> = {
+  "zh-CN": { win: "Windows 弹出蓝色提示时 点「更多信息」再点「仍要运行」", linux: "AppImage 下好后 在属性里勾上「允许作为程序执行」" },
+  "zh-TW": { win: "Windows 跳出藍色提示時 點「其他資訊」再點「仍要執行」", linux: "AppImage 下載好後 在內容裡勾選「允許作為程式執行」" },
+  en: { win: "If Windows shows a blue warning, click More info, then Run anyway", linux: "After downloading the AppImage, mark it as executable in its properties" },
+  ja: { win: "Windows で青い警告が出たら「詳細情報」から「実行」をクリック", linux: "AppImage はプロパティで「プログラムとして実行可能」にチェック" },
+  ko: { win: "Windows에서 파란 경고가 뜨면 '추가 정보'를 누르고 '실행'을 누르세요", linux: "AppImage는 속성에서 '프로그램으로 실행 허용'을 켜 주세요" },
+  de: { win: "Zeigt Windows eine blaue Warnung, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken", linux: "Die AppImage in den Eigenschaften als ausführbar markieren" },
+  es: { win: "Si Windows muestra un aviso azul, pulsa «Más información» y luego «Ejecutar de todas formas»", linux: "Marca la AppImage como ejecutable en sus propiedades" },
+  fr: { win: "Si Windows affiche un avertissement bleu, cliquez sur « Informations complémentaires » puis « Exécuter quand même »", linux: "Rendez l’AppImage exécutable dans ses propriétés" },
+};
+
+/** 看网页的电脑是 Windows 还是 Linux（构建时没有 navigator，手机不算） */
+function viewerOs(): "win" | "linux" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  if (/Android|CrOS|iPhone|iPad/i.test(ua)) return null;
+  if (/Windows/.test(ua)) return "win";
+  if (/Linux|X11/.test(ua)) return "linux";
+  return null;
+}
+
 type AnyCopy = Record<string, unknown>;
 /** 这种语言的官网文案：先换名、去掉各段标题上面的小字和首屏的胶囊标签，再盖上 Yohoho 自己的说法 */
 export function brandCopy<T>(c: T, lang: string): T {
@@ -204,6 +226,8 @@ export function brandCopy<T>(c: T, lang: string): T {
     for (const [k, v] of Object.entries(out))
       if (v && typeof v === "object" && !Array.isArray(v) && typeof (v as AnyCopy).title === "string")
         out[k] = { ...(v as AnyCopy), title: ((v as AnyCopy).title as string).replace(/\s*[，、,]\s*/g, " ").replace(/[。.]$/, "") };
+  const os = viewerOs();
+  if (os) out.final = { ...(out.final as AnyCopy), subtitle: (TIP[lang] ?? TIP.en!)[os] };
   return out as T;
 }
 
@@ -211,7 +235,7 @@ export function brandCopy<T>(c: T, lang: string): T {
 
 type SceneLike = { id: string; page: string; full: boolean; steps: unknown[]; text: () => { kicker: string; title: string; body: string }; caption?: () => string };
 
-/** 先挑清晰度、订阅、浏览器插件，再接原项目其余的；每个窗口的旁白跟着自己走（原项目按下标取，换了顺序会对不上） */
+/** 先订阅（全自动）、挑清晰度、浏览器插件，再接原项目其余的；每个窗口的旁白跟着自己走（原项目按下标取，换了顺序会对不上） */
 export function siteScenes<S extends SceneLike>(list: S[], copyOf: () => { stack: { captions: string[] } } & AnyCopy, lang: () => string): S[] {
   const withCap = list.map((s, i) => ({ ...s, caption: () => copyOf().stack.captions[i] ?? "" }));
   const subs = {
@@ -222,7 +246,7 @@ export function siteScenes<S extends SceneLike>(list: S[], copyOf: () => { stack
     text: () => copyOf().subs as { kicker: string; title: string; body: string },
     caption: () => subsCaption(lang()),
   } as unknown as S;
-  const first = ["pick", "subs", "extension"];
+  const first = ["subs", "pick", "extension"];
   const all = [...withCap, subs];
   return [...first.map((id) => all.find((s) => s.id === id)!).filter(Boolean), ...all.filter((s) => !first.includes(s.id))];
 }
@@ -231,22 +255,31 @@ export function siteScenes<S extends SceneLike>(list: S[], copyOf: () => { stack
 
 const UPDATE_BASE = "https://yohoho.wuxie.space";
 
-/** 读更新服务器上的 latest.json，拼成原项目下载列表要的样子（现在只有 Apple 芯片的 dmg） */
+/** 读更新服务器上的 latest.json，拼成原项目下载列表要的样子：Mac 的 dmg（清单里是更新用的 .app.tar.gz，dmg 按版本号拼名字），
+ * Windows 的安装程序和 Linux 的 deb、AppImage 直接用清单里的地址（它们本身就是更新包） */
 export async function fetchYohohoRelease(init?: RequestInit): Promise<Release | null> {
   try {
     const res = await fetch(`${UPDATE_BASE}/latest.json`, { signal: init?.signal });
     if (!res.ok) return null;
-    const j = (await res.json()) as { version?: string; pub_date?: string };
+    const j = (await res.json()) as { version?: string; pub_date?: string; platforms?: Record<string, { url?: string }> };
     if (!j.version) return null;
-    const name = `${NAME}_${j.version}_aarch64.dmg`;
-    const url = `${UPDATE_BASE}/${name}`;
-    let size = 0;
-    try {
-      size = Number((await fetch(url, { method: "HEAD", signal: init?.signal })).headers.get("content-length")) || 0;
-    } catch {
-      /* 浏览器里问不到大小就不写 */
+    const urls = [`${UPDATE_BASE}/${NAME}_${j.version}_aarch64.dmg`];
+    for (const k of ["windows-x86_64-nsis", "linux-x86_64-deb", "linux-x86_64-appimage"]) {
+      const u = j.platforms?.[k]?.url;
+      if (u && !urls.includes(u)) urls.push(u);
     }
-    return { tag: `v${j.version}`, published: j.pub_date ?? "", page: RELEASES_PAGE, assets: [{ name, size, url }] };
+    const assets = await Promise.all(
+      urls.map(async (url) => {
+        let size = 0;
+        try {
+          size = Number((await fetch(url, { method: "HEAD", signal: init?.signal })).headers.get("content-length")) || 0;
+        } catch {
+          /* 浏览器里问不到大小就不写 */
+        }
+        return { name: decodeURIComponent(url.slice(url.lastIndexOf("/") + 1)), size, url };
+      }),
+    );
+    return { tag: `v${j.version}`, published: j.pub_date ?? "", page: RELEASES_PAGE, assets };
   } catch {
     return null;
   }
