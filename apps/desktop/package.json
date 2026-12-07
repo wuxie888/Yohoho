@@ -11,8 +11,9 @@
     "build:mock": "vite build --mode mock --outDir dist-mock",
     "build:popup": "vite build -c vite.popup.config.ts",
     "build:dmg-bg": "vite build -c vite.dmg.config.ts",
-    "dev:site": "npm run build:mock && vite -c vite.site.config.ts",
-    "build:site": "npm run build:mock && vite build -c vite.site.config.ts"
+    "dev:site": "npm run build:demo && vite -c vite.site.config.ts",
+    "build:demo": "vite build -c vite.demo.config.ts --mode mock",
+    "build:site": "npm run build:demo && vite build -c vite.site.config.ts"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.4.0",

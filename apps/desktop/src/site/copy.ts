@@ -4,7 +4,8 @@
 // 维护者 2026-11-24 亲自改的（原样用）：「免费公开」都改成「免费开源」；免费开源那张卡片的正文；「安心使用」那张换成「未来可期」和四条计划。
 // 不算文案、照桌面端真实界面写的：演示画面里的按钮、状态和失败说法（reasons.examples 来自 crates/captae-core/src/errors.rs）。
 
-export const GITHUB_REPO = "sol1560/Captae";
+import { brandCopy } from "./yohoho-core";
+export const GITHUB_REPO = "wuxie888/Yohoho";
 export const GITHUB = `https://github.com/${GITHUB_REPO}`;
 export const RELEASES = `${GITHUB}/releases/latest`;
 
@@ -226,7 +227,7 @@ const examples: { text: string; tone: "warn" | "err"; action: string }[] = [
 /** 演示里另外两句核心库的原话（界面上由后台传过来，网页里的 t() 查不到，所以和失败说法一样放在这里） */
 const ui = { live: "这是正在进行的直播", biliGain: "可以下 1080P 以上和大会员视频" };
 
-export const zhCN = { ...written, reasons: { ...written.reasons, examples }, ui };
+export const zhCN = brandCopy({ ...written, reasons: { ...written.reasons, examples }, ui }, "zh-CN");
 export type Copy = typeof zhCN;
 
 /** 现在这种语言的文案：换语言时 i18n.ts 的 applyLang 换掉它，然后整个页面重新挂一次，各处读到的就是新的 */

@@ -203,7 +203,11 @@
    "这个分类已经不在了": "這個分類已經不在了",
    "整理的结果已经不在了，再整理一次": "整理的結果已經不在了，再整理一次",
    "先填上地址和模型名": "先填上網址和模型名稱",
-   "用 AI 整理素材库": "用 AI 整理素材庫"
+   "用 AI 整理素材库": "用 AI 整理素材庫",
+   "开放电影幕后": "開放電影幕後",
+   "开放电影是怎么做出来的": "開放電影是怎麼做出來的",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · 幕後：毛茸茸的蘑菇怎麼做",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel 十五週年：重新調色的版本"
   },
   "patterns": [
    [
@@ -516,7 +520,11 @@
    "这个分类已经不在了": "This category no longer exists",
    "整理的结果已经不在了，再整理一次": "The organizing result is no longer available. Organize again",
    "先填上地址和模型名": "Add the address and model name first",
-   "用 AI 整理素材库": "Organize library with AI"
+   "用 AI 整理素材库": "Organize library with AI",
+   "开放电影幕后": "Open Movie Behind the Scenes",
+   "开放电影是怎么做出来的": "How Open Movies Are Made",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · Behind the scenes: making fuzzy mushrooms",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel at 15: the regraded version"
   },
   "patterns": [
    [
@@ -829,7 +837,11 @@
    "这个分类已经不在了": "このカテゴリはもう存在しません",
    "整理的结果已经不在了，再整理一次": "整理の結果はもうありません。もう一度整理してください",
    "先填上地址和模型名": "先に URL とモデル名を入力してください",
-   "用 AI 整理素材库": "AI でライブラリを整理"
+   "用 AI 整理素材库": "AI でライブラリを整理",
+   "开放电影幕后": "オープンムービーの舞台裏",
+   "开放电影是怎么做出来的": "オープンムービーができるまで",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · メイキング：ふわふわキノコの作り方",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel 15 周年：カラーグレーディングし直した版"
   },
   "patterns": [
    [
@@ -1142,7 +1154,11 @@
    "这个分类已经不在了": "이 카테고리는 더 이상 없습니다",
    "整理的结果已经不在了，再整理一次": "정리 결과가 더 이상 없습니다. 다시 정리하세요",
    "先填上地址和模型名": "먼저 URL과 모델 이름을 입력하세요",
-   "用 AI 整理素材库": "AI로 라이브러리 정리"
+   "用 AI 整理素材库": "AI로 라이브러리 정리",
+   "开放电影幕后": "오픈 무비 비하인드",
+   "开放电影是怎么做出来的": "오픈 무비는 이렇게 만들어진다",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · 비하인드: 보송보송한 버섯 만들기",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel 15주년: 색 보정을 새로 한 버전"
   },
   "patterns": [
    [
@@ -1455,7 +1471,11 @@
    "这个分类已经不在了": "Diese Kategorie gibt es nicht mehr",
    "整理的结果已经不在了，再整理一次": "Das Ergebnis des Ordnens ist nicht mehr verfügbar. Ordne noch einmal",
    "先填上地址和模型名": "Gib zuerst die URL und den Modellnamen ein",
-   "用 AI 整理素材库": "Mediathek mit KI ordnen"
+   "用 AI 整理素材库": "Mediathek mit KI ordnen",
+   "开放电影幕后": "Open Movies hinter den Kulissen",
+   "开放电影是怎么做出来的": "Wie Open Movies entstehen",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · Making-of: flauschige Pilze",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel zum 15.: die neu gegradete Fassung"
   },
   "patterns": [
    [
@@ -1768,7 +1788,11 @@
    "这个分类已经不在了": "Esta categoría ya no existe",
    "整理的结果已经不在了，再整理一次": "El resultado de la organización ya no está disponible. Vuelve a organizar",
    "先填上地址和模型名": "Primero añade la URL y el nombre del modelo",
-   "用 AI 整理素材库": "Organizar la Biblioteca con IA"
+   "用 AI 整理素材库": "Organizar la Biblioteca con IA",
+   "开放电影幕后": "Películas abiertas: detrás de cámaras",
+   "开放电影是怎么做出来的": "Así se hacen las películas abiertas",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · Detrás de cámaras: setas esponjosas",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel cumple 15: la versión con color renovado"
   },
   "patterns": [
    [
@@ -2081,7 +2105,11 @@
    "这个分类已经不在了": "Cette catégorie n’existe plus",
    "整理的结果已经不在了，再整理一次": "Le résultat de l’organisation n’est plus disponible. Relancez l’organisation",
    "先填上地址和模型名": "Renseignez d’abord l’URL et le nom du modèle",
-   "用 AI 整理素材库": "Organiser la Bibliothèque avec l’IA"
+   "用 AI 整理素材库": "Organiser la Bibliothèque avec l’IA",
+   "开放电影幕后": "Films libres : les coulisses",
+   "开放电影是怎么做出来的": "Comment on fait un film libre",
+   "Sprite Fright · 幕后：怎么做毛茸茸的蘑菇": "Sprite Fright · Coulisses : des champignons tout doux",
+   "Sintel 十五周年：重新调色以后的版本": "Sintel a 15 ans : la version réétalonnée"
   },
   "patterns": [
    [

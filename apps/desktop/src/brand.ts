@@ -111,3 +111,18 @@ export function brandify(s: string): string {
 export function applyBrand() {
   if (document.title.includes(UPSTREAM)) document.title = brandify(document.title);
 }
+
+/** 演示版（?mock）的后端：回给界面的数据里的 Captae 也换成品牌名（演示数据里的路径、提示是照原项目写的） */
+function brandDeep<T>(v: T): T {
+  if (typeof v === "string") return (v.includes(UPSTREAM) ? v.replaceAll(UPSTREAM, BRAND.name) : v) as T;
+  if (Array.isArray(v)) return v.map(brandDeep) as T;
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, brandDeep(x)])) as T;
+  return v;
+}
+export function brandMock<E, M extends { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>; listen: (fn: (ev: E) => void) => () => void }>(m: M): M {
+  return {
+    ...m,
+    invoke: (cmd: string, args?: Record<string, unknown>) => m.invoke(cmd, args).then(brandDeep),
+    listen: (fn: (ev: E) => void) => m.listen((ev: E) => fn(brandDeep(ev))),
+  };
+}
