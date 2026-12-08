@@ -20,7 +20,7 @@
     </p>
   </description>
   <launchable type="desktop-id">Yohoho.desktop</launchable>
-  <icon type="stock">captae-desktop</icon>
+  <icon type="stock">yohoho</icon>
   <categories>
     <category>AudioVideo</category>
     <category>Video</category>
@@ -32,9 +32,10 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <provides>
-    <binary>captae-desktop</binary>
+    <binary>yohoho</binary>
   </provides>
   <releases>
+    <release version="1.0.3" date="2026-12-08"/>
     <release version="1.0.2" date="2026-12-07"/>
   </releases>
 </component>

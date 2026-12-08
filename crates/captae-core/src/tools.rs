@@ -560,7 +560,8 @@ fn bundled_ytdlp_candidates(dir: &Path) -> Vec<PathBuf> {
     } else {
         // 官方目录版的主程序名：x86_64 是 yt-dlp_linux，ARM 是 yt-dlp_linux_aarch64
         let main = if cfg!(target_arch = "aarch64") { "yt-dlp/yt-dlp_linux_aarch64" } else { "yt-dlp/yt-dlp_linux" };
-        for name in ["Captae", "captae", "captae-desktop"] {
+        // Yohoho：包里的目录是 lib/Yohoho（Tauri 按产品名起），主程序是 yohoho
+        for name in [crate::brand::NAME, "Captae", "captae", "captae-desktop", "yohoho"] {
             v.push(dir.join("../lib").join(name).join(main));
         }
         v.push(dir.join(main));
@@ -575,9 +576,12 @@ fn bundled_ytdlp_candidates(dir: &Path) -> Vec<PathBuf> {
 pub fn sidecar_dir_of(exe: &Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
     if cfg!(target_os = "linux") {
-        let lib = dir.join("../lib/Captae");
-        if lib.join("captae").is_file() {
-            return Some(lib.canonicalize().unwrap_or(lib));
+        // Yohoho：包里的目录按产品名叫 lib/Yohoho（原项目是 lib/Captae）
+        for name in [crate::brand::NAME, "Captae"] {
+            let lib = dir.join("../lib").join(name);
+            if lib.join("captae").is_file() {
+                return Some(lib.canonicalize().unwrap_or(lib));
+            }
         }
     }
     Some(dir.to_path_buf())
@@ -1267,6 +1271,22 @@ mod tests {
         assert_eq!(tb.path(Tool::Deno).unwrap(), PathBuf::from("/opt/homebrew/bin/node"));
         assert_eq!(js_kind(Path::new("/Users/a/.bun/bin/bun")), "bun");
         assert_eq!(js_kind(Path::new("/x/qjs")), "quickjs");
+    }
+
+    #[test]
+    fn sidecar_dir_on_linux_lib_yohoho() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("usr/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let lib = dir.path().join("usr/lib").join(crate::brand::NAME);
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(lib.join("captae"), b"").unwrap();
+        let got = sidecar_dir_of(&bin.join("yohoho")).unwrap();
+        if cfg!(target_os = "linux") {
+            assert_eq!(got.canonicalize().unwrap(), lib.canonicalize().unwrap());
+        } else {
+            assert_eq!(got, bin);
+        }
     }
 
     #[test]

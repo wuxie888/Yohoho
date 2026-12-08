@@ -15,7 +15,6 @@ GitHub 上由 .github/workflows/yohoho-release-winlinux.yml 运行。
 """
 import os
 import pathlib
-import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -46,6 +45,9 @@ RULES = {
         ("Captae.desktop", "Yohoho.desktop"),
         ("app.captae.desktop.metainfo.xml", "app.yohoho.desktop.metainfo.xml"),
         ('== captae ]]; then pass "包名 captae"', '== yohoho ]]; then pass "包名 yohoho"'),
+        # 主程序叫 yohoho（tauri.yohoho.linux.conf.json 的 mainBinaryName）
+        ('MAIN_BIN="captae-desktop"', 'MAIN_BIN="yohoho"'),
+        ("! -path './usr/bin/captae-desktop'", "! -path './usr/bin/yohoho'"),
         # Yohoho 的图标、字标和奶蛙插图（apps/desktop/src/assets/brand/）也是正式界面要用的图
         ('allowed="$(ls "$ROOT/apps/desktop/src/assets/img/onboarding/" 2>/dev/null | sed -E \'s/\\.[a-z]+$//\')"',
          'allowed="$(find "$ROOT/apps/desktop/src/assets/img/onboarding" "$ROOT/apps/desktop/src/assets/brand" -type f 2>/dev/null | xargs -n1 basename | sed -E \'s/\\.[a-z]+$//\')"'),
@@ -67,10 +69,18 @@ RULES = {
         ("Check-Tool 'captae' (Join-Path $D 'captae.exe') '--help' \"Captae $wantVer\"", "Check-Tool 'captae' (Join-Path $D 'captae.exe') '--help' ''"),
         ("https://github.com/sol1560/Captae/releases/latest/download/latest.json", UPDATE_URL),
         ("GetFolderPath('Programs')) 'Captae'", "GetFolderPath('Programs')) 'Yohoho'"),
+        # 主程序叫 Yohoho.exe（tauri.yohoho.conf.json 的 mainBinaryName）
+        ("captae-desktop.exe", "Yohoho.exe"),
         ("Get-ChildItem -ErrorAction SilentlyContinue (Join-Path $Root 'apps\\desktop\\src\\assets\\img\\onboarding') | ForEach-Object { $_.BaseName }",
          "Get-ChildItem -File -Recurse -ErrorAction SilentlyContinue (Join-Path $Root 'apps\\desktop\\src\\assets\\img\\onboarding'), (Join-Path $Root 'apps\\desktop\\src\\assets\\brand') | ForEach-Object { $_.BaseName }"),
     ],
 }
+
+# 安装前结束附带程序的脚本：桌面端主程序现在叫 Yohoho.exe，1.0.2 以前叫 captae-desktop.exe（升级时可能还开着旧的），两个都认
+STOP_RULES = [
+    ("($p.Name -ieq 'captae-desktop.exe')", "(($p.Name -ieq 'Yohoho.exe') -or ($p.Name -ieq 'captae-desktop.exe'))"),
+    ("$p.ProcessName -ne 'captae-desktop'", "$p.ProcessName -ne 'Yohoho' -and $p.ProcessName -ne 'captae-desktop'"),
+]
 
 # NSIS 安装钩子：Yohoho 的数据目录是 %LOCALAPPDATA%\Yohoho（crates/captae-core/src/brand.rs 的 DIR_APP），插件宿主是 app.yohoho.bridge
 HOOK_RULES = [
@@ -105,7 +115,10 @@ def main() -> None:
     bom = nsh.startswith(b"\xef\xbb\xbf")
     text = patch(nsh.decode("utf-8-sig"), HOOK_RULES, "windows/installer-hooks.nsh")
     (hooks / "installer-hooks.nsh").write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
-    shutil.copyfile(TAURI / "windows" / "stop-helpers.ps1", hooks / "stop-helpers.ps1")
+    ps = (TAURI / "windows" / "stop-helpers.ps1").read_bytes()
+    bom = ps.startswith(b"\xef\xbb\xbf")
+    text = patch(ps.decode("utf-8-sig"), STOP_RULES, "windows/stop-helpers.ps1")
+    (hooks / "stop-helpers.ps1").write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
     print(f"  {hooks.relative_to(ROOT)}/")
 
 

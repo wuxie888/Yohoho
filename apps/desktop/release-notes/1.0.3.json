@@ -1,0 +1,13 @@
+{
+  "version": "1.0.3",
+  "notes": {
+    "zh-CN": [
+      "**Windows**：程序文件改叫 Yohoho.exe 任务管理器和安装目录里不再出现原项目的名字",
+      "**Linux**：修好了找不到自带的 ffmpeg 和 yt-dlp 的问题"
+    ],
+    "en": [
+      "**Windows**: the program file is now Yohoho.exe, so Task Manager and the install folder no longer show the old project name",
+      "**Linux**: fixed Yohoho not finding its bundled ffmpeg and yt-dlp"
+    ]
+  }
+}
