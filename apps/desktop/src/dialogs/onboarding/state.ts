@@ -10,17 +10,28 @@ import { notify } from "@/lib/notify";
 import { getPref, setPref } from "@/lib/prefs";
 import { onEvent, useApp } from "@/lib/store";
 import { getDialog, openDialog } from "@/shell/actions";
+import { PHONES_ENABLED } from "@/lib/phones";
+import { WEB } from "@/web/env";
 
-export type ItemKey = "dl" | "convert" | "ext" | "agent";
+// D2 网页版：清单多一项「给手机配对」（phone），见下面的 ITEMS；手机 App 发布以前没有这一项（lib/phones.ts）
+export type ItemKey = "dl" | "convert" | "ext" | "agent" | "phone";
 export type Ob = { items: Partial<Record<ItemKey, boolean>>; hidden: boolean };
 
 /** 清单的四项，顺序和旧界面一样。label 是原文，显示时 t(label) */
-export const ITEMS: { k: ItemKey; label: Key }[] = [
-  { k: "dl", label: N_("下载第一个视频") },
-  { k: "convert", label: N_("转换一次格式") },
-  { k: "ext", label: N_("装好浏览器插件") },
-  { k: "agent", label: N_("连接 AI 助手") },
-];
+export const ITEMS: { k: ItemKey; label: Key }[] = WEB
+  ? // D2 网页版的清单：没有「连接 AI 助手」，换成部署好以后接着该做的两件事（插件连到这台服务器、手机扫码配对）
+    [
+      { k: "dl", label: N_("下载第一个视频") },
+      { k: "ext", label: N_("把浏览器插件连上来") },
+      ...(PHONES_ENABLED ? [{ k: "phone" as const, label: N_("给手机配对") }] : []),
+      { k: "convert", label: N_("转换一次格式") },
+    ]
+  : [
+      { k: "dl", label: N_("下载第一个视频") },
+      { k: "convert", label: N_("转换一次格式") },
+      { k: "ext", label: N_("装好浏览器插件") },
+      { k: "agent", label: N_("连接 AI 助手") },
+    ];
 
 /** 浏览器插件的连接状态（ext_cmds.rs 的 extension_status：tasks.rs 的 ExtStatus + host） */
 export type ExtStatus = { connected: boolean; lastSeen?: number | null; version?: string | null; browser?: string | null; host?: unknown };
@@ -91,6 +102,13 @@ export function hideChecklist() {
     label: t("撤销"),
     run: () => setOb({ ...st.ob, hidden: false }),
   });
+}
+
+/** 网页版设置里的「上手清单 › 重新查看」（网页版没有上手引导，桌面端那个入口藏了）：把关掉的清单放回侧栏。
+ *  几项都做完了的，清掉打的勾从头来（不然放回来也是空的：做完的清单不显示） */
+export function showChecklist() {
+  const all = doneCount(st.ob) === ITEMS.length;
+  setOb({ items: all ? {} : st.ob.items, hidden: false });
 }
 
 /** 设置里的「重新查看上手引导」：清掉「看过了」和清单的「关掉了」，打开引导（会顺手关掉设置） */
@@ -166,6 +184,16 @@ export function useAutoTick() {
   useEffect(() => {
     if (clients?.some((c) => c.connected || c.lastSeen)) markDone("agent");
   }, [clients]);
+  // D2 网页版：手机配上了（设置 › 手机里出的二维码被扫了）就打勾
+  useEffect(() => {
+    if (!WEB || !PHONES_ENABLED) return;
+    const look = () =>
+      invoke<{ devices: unknown[] }>("phone_status")
+        .then((r) => r.devices.length > 0 && markDone("phone"))
+        .catch(() => undefined);
+    look();
+    return onEvent("remote", look);
+  }, []);
   // 插件：没打勾之前 15 秒看一次（窗口在后台时不看）
   useEffect(() => {
     if (extDone) return;

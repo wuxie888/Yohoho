@@ -128,6 +128,51 @@ fn can_remux(src: &Probe, format: &str) -> bool {
     }
 }
 
+/// 这台机器（或者这个容器）一共能用多少内存，字节。只在 Linux 上看：cgroup 的上限（v2 的 memory.max、v1 的 memory.limit_in_bytes）和整机内存里小的那个。
+/// 别的系统、读不到时 None
+fn memory_limit() -> Option<u64> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let read = |p: &str| std::fs::read_to_string(p).ok();
+    let cgroup = ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"].iter().filter_map(|p| read(p)).filter_map(|s| s.trim().parse::<u64>().ok()).min();
+    let total = read("/proc/meminfo").and_then(|s| meminfo_total(&s));
+    match (cgroup, total) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// `/proc/meminfo` 里的 `MemTotal:  16384 kB` → 字节
+fn meminfo_total(s: &str) -> Option<u64> {
+    let l = s.lines().find_map(|l| l.strip_prefix("MemTotal:"))?;
+    l.split_whitespace().next()?.parse::<u64>().ok().map(|kb| kb * 1024)
+}
+
+/// 内存多少时 ffmpeg 最多开几个线程。x264 和解码器按核数开线程，每个线程都要自己的帧缓冲：
+/// 实测 18 个核、384 MB 的容器里烧录 720p 字幕，ffmpeg 被系统杀掉；限到 2 个核就没事（`docs/DESIGN.md` 第 17 节）。
+/// 不到 512 MiB 开 1 个，不到 1 GiB 开 2 个，再大不管
+fn cap_for(limit: u64) -> Option<u32> {
+    const MIB: u64 = 1 << 20;
+    match limit {
+        l if l < 512 * MIB => Some(1),
+        l if l < 1024 * MIB => Some(2),
+        _ => None,
+    }
+}
+
+/// 这台机器上给 ffmpeg 限几个线程（进程里只看一次）。None：不限
+fn thread_cap() -> Option<u32> {
+    static CAP: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *CAP.get_or_init(|| {
+        let cap = memory_limit().and_then(cap_for);
+        if let Some(n) = cap {
+            tracing::info!("这台机器内存小，ffmpeg 最多开 {n} 个线程");
+        }
+        cap
+    })
+}
+
 pub struct Job<'a> {
     pub tools: &'a Toolbox,
     pub duration: Option<f64>,
@@ -169,7 +214,17 @@ impl Job<'_> {
     async fn run_once(&self, pre: &[String], mid: &[String], out: &Path, mut on: impl FnMut(f64)) -> Result<()> {
         let mut c = self.tools.command(Tool::Ffmpeg)?;
         c.args(["-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1"]);
-        c.args(pre).args(mid).args(&self.extra).arg(out);
+        // 内存小的机器（thread_cap）：解码、滤镜、编码都限线程。写在各自那一段的最前面，后面参数里（高级模式的额外参数）再写 -threads 的以后面的为准
+        match thread_cap() {
+            Some(n) => {
+                let n = n.to_string();
+                c.args(["-threads", &n, "-filter_threads", &n]).args(pre).args(["-threads", &n]).args(mid);
+            }
+            None => {
+                c.args(pre).args(mid);
+            }
+        }
+        c.args(&self.extra).arg(out);
         c.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
         // 启动不了：带上错误码 tool。errors::from_anyhow 先看错误码，不再靠「启动 ffmpeg 失败」这几个字归类（说法跟着界面语言）。
         // 说法照旧，原文 raw 和 tools::spawn_failure 的写法一样
@@ -547,6 +602,57 @@ pub async fn convert_with(tools: &Toolbox, src: &Path, format: &str, out_dir: Op
     Ok(out)
 }
 
+/// MP4 原样装得下、主流播放器认的画面编码（照搬不重编）
+fn mp4_copyable_video(v: &str) -> bool {
+    matches!(v, "h264" | "hevc" | "av1" | "vp9" | "mpeg4")
+}
+
+/// 下载完以后「装进 MP4」的参数（不含输入、输出）：画面 MP4 装得下就照搬，声音不是 AAC / MP3 / ALAC 的只把声音转成 AAC。
+/// 画面装不下（Theora、VP8、FLV……）回 None，由调用方整个重新编码
+fn into_mp4_args(info: &Probe) -> Option<Vec<String>> {
+    let v = info.vcodec.as_deref()?;
+    if !mp4_copyable_video(v) {
+        return None;
+    }
+    let mut a: Vec<String> = ["-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"].map(String::from).to_vec();
+    if v == "hevc" {
+        // 苹果的播放器只认 hvc1 这个标签（ffmpeg 照搬时默认写 hev1，QuickTime 打不开）
+        a.extend(["-tag:v".into(), "hvc1".into()]);
+    }
+    match info.acodec.as_deref() {
+        None | Some("aac" | "mp3" | "alac") => a.extend(["-c:a".into(), "copy".into()]),
+        // Opus、Vorbis、FLAC 这些：MP4 里虽然也能放，QuickTime、不少电视和手机认不了。只转声音，几秒钟的事
+        Some(_) => a.extend(["-c:a".into(), "aac".into(), "-b:a".into(), "192k".into()]),
+    }
+    a.extend(["-movflags".into(), "+faststart".into()]);
+    Some(a)
+}
+
+/// 下载完以后装进 MP4（下载引擎按原格式下完、或者直链下到的不是 MP4 时用，queue.rs 的「后处理：格式」）。
+/// issue #18：原来一律走 [`convert`]，画面不是 H.264 就用 libx264 整个重新编码，十几分钟的视频要跑好几分钟、CPU 占满；
+/// 现在画面编码 MP4 装得下的照搬、只转声音（见 [`into_mp4_args`]），照搬没成（个别文件的时间戳、参数集有毛病）或者画面装不下，才整个重新编码
+pub async fn into_mp4(tools: &Toolbox, src: &Path, mut on: impl FnMut(f64)) -> Result<PathBuf> {
+    let info = probe(tools, src).await?;
+    if let Some(args) = into_mp4_args(&info) {
+        let out = convert_out_path(src, "MP4", None)?;
+        let pre = vec!["-i".to_string(), src.display().to_string()];
+        match (Job { tools, duration: info.duration, extra: vec![] }).run(&pre, &args, &out, &mut on).await {
+            Ok(()) => {
+                tracing::info!("装进 MP4：画面 {} 照搬，声音 {}", info.vcodec.as_deref().unwrap_or("?"), info.acodec.as_deref().unwrap_or("无"));
+                return Ok(out);
+            }
+            Err(e) if crate::tools::quitting() => return Err(e),
+            Err(e) => {
+                tracing::warn!("照搬进 MP4 没成，整个重新编码：{e:#}");
+                on(0.0);
+            }
+        }
+    } else {
+        tracing::info!("装进 MP4：画面 {} MP4 装不下，重新编码", info.vcodec.as_deref().unwrap_or("?"));
+    }
+    convert(tools, src, "MP4", None, vec![], on).await
+}
+
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TrimOpts {
@@ -558,6 +664,10 @@ pub struct TrimOpts {
     pub scale_height: Option<u32>,
     pub bitrate_kbps: Option<u32>,
     pub replace_audio: Option<PathBuf>,
+    /// 只对「直接复制画面」的剪法有用：`-ss` 另外往后挪多少秒（文件名、时长照 `start` 算）。
+    /// 按剪辑方案无损导出时用它把起点对到要的那个关键帧上（edl_export.rs 的 `cut_on_key`）；界面、AI 助手不给这一项
+    #[serde(skip)]
+    pub seek_ahead: f64,
 }
 
 /// 片段文件名里的时间：83.4 秒 → 「1.23,4」（文件名里不能有冒号）
@@ -589,14 +699,20 @@ pub async fn trim(tools: &Toolbox, src: &Path, o: &TrimOpts, out_dir: Option<&Pa
     // 重新编码成 H.264 + AAC、或换上 AAC 声音时，WebM 之类的封装装不下，改存 MP4
     let ext = if has_video && (reencode_v || replace.is_some()) && !matches!(src_ext.as_str(), "mp4" | "mov" | "m4v" | "mkv") { "mp4".to_string() } else { src_ext.clone() };
     let out = out_path(src, out_dir, &format!(" {}-{}", trim_label(o.start), trim_label(o.end)), &ext);
-    let mut pre = vec!["-ss".to_string(), format!("{:.3}", o.start), "-to".into(), format!("{:.3}", o.end), "-i".into(), src.display().to_string()];
+    // 直接复制画面时 ffmpeg 从「-ss 前面最近的关键帧」起。关键帧在 3.333333 秒、写成 3.333 就比它早了，会退到再前面一个关键帧
+    //（开头多出一整个关键帧间隔）：往上取到毫秒。重新编码的照原样（那是从前一个关键帧解码、精确到帧的）
+    let ss = if has_video && !reencode_v { ((o.start * 1000.0 - 1e-6).ceil() / 1000.0).max(0.0) + 0.0 + o.seek_ahead.max(0.0) } else { o.start };
+    let mut pre = vec!["-ss".to_string(), format!("{ss:.3}"), "-to".into(), format!("{:.3}", o.end), "-i".into(), src.display().to_string()];
     if let Some(a) = replace {
         pre.extend(["-i".into(), a.display().to_string()]);
     }
     let mut mid: Vec<String> = vec![];
     if replace.is_some() {
-        // 新声音从头开始；比画面短时补静音，比画面长时截掉
-        mid.extend(["-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-shortest"].map(String::from));
+        // 新声音从头开始；比画面短时补静音，比画面长时截掉。补静音补到正好这一段那么长、输出按这个时长截，
+        // 不用「一直补静音 + -shortest」：那种写法在有的 ffmpeg 上偶尔收不了尾，占着一个核空转、SIGTERM 也不退
+        // （2026-12-04 量的：Homebrew 的 8.0.1 上 1380 遍里 3 遍，附带的 9.0.2 上 2180 遍没碰到；这种写法两份各 2000 遍都是 0）
+        let len = info.duration.filter(|d| *d > o.start).map_or(o.end, |d| o.end.min(d)) - o.start;
+        mid.extend(["-map".into(), "0:v:0".into(), "-map".into(), "1:a:0".into(), "-af".into(), format!("apad=whole_dur={len:.3}"), "-t".into(), format!("{len:.3}")]);
     }
     if reencode_v {
         mid.extend(["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"].map(String::from));
@@ -738,7 +854,7 @@ pub fn cjk_font(text: &str) -> Option<&'static str> {
     cjk_font_for(text, std::env::consts::OS)
 }
 
-/// 西文字幕用的字体（双语字幕里原文那一行，subtitle.rs 的 bilingual_ass）：各平台都自带的无衬线字体
+/// 西文字幕用的字体（字幕里西文那一行，subtitle.rs 的 styled_ass）：各平台都自带的无衬线字体
 pub fn latin_font() -> &'static str {
     match std::env::consts::OS {
         "macos" => "Helvetica",
@@ -1155,6 +1271,21 @@ pub async fn to_wav16k(tools: &Toolbox, src: &Path, out: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    /// 内存小时给 ffmpeg 限线程：按内存上限分档，整机内存从 /proc/meminfo 读得出来
+    #[test]
+    fn thread_cap_follows_the_memory_limit() {
+        use super::{cap_for, meminfo_total};
+        const MIB: u64 = 1 << 20;
+        assert_eq!(cap_for(256 * MIB), Some(1));
+        assert_eq!(cap_for(384 * MIB), Some(1));
+        assert_eq!(cap_for(512 * MIB), Some(2));
+        assert_eq!(cap_for(1023 * MIB), Some(2));
+        assert_eq!(cap_for(1024 * MIB), None);
+        assert_eq!(cap_for(u64::MAX), None, "cgroup 没设上限时读到的是 max（解析不了）或者一个极大的数");
+        assert_eq!(meminfo_total("MemTotal:        8029736 kB\nMemFree:          123456 kB\n"), Some(8029736 * 1024));
+        assert_eq!(meminfo_total("MemFree: 1 kB\n"), None);
+    }
+
     /// Linux：有中文字体就烧得出来；没有就先说清楚（不烧出满屏方框）。Docker 的 Ubuntu 22.04 里装 fonts-noto-cjk 前后各跑一次
     #[cfg(target_os = "linux")]
     #[tokio::test]
@@ -1188,6 +1319,47 @@ mod tests {
 
     fn sv(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// issue #18：下载完装进 MP4，画面装得下就照搬，只在声音不是 AAC / MP3 / ALAC 时转声音；画面装不下才回 None（整个重新编码）
+    #[test]
+    fn into_mp4_copies_what_fits() {
+        let p = |v: Option<&str>, a: Option<&str>| Probe { vcodec: v.map(str::to_string), acodec: a.map(str::to_string), ..Default::default() };
+        let a = into_mp4_args(&p(Some("vp9"), Some("opus"))).unwrap();
+        assert!(a.windows(2).any(|w| w == ["-c:v", "copy"]) && a.windows(2).any(|w| w == ["-c:a", "aac"]), "{a:?}");
+        let a = into_mp4_args(&p(Some("av1"), Some("aac"))).unwrap();
+        assert!(a.windows(2).any(|w| w == ["-c:a", "copy"]) && !a.iter().any(|x| x == "libx264"), "{a:?}");
+        let a = into_mp4_args(&p(Some("hevc"), None)).unwrap();
+        assert!(a.windows(2).any(|w| w == ["-tag:v", "hvc1"]), "{a:?}");
+        assert!(into_mp4_args(&p(Some("theora"), Some("vorbis"))).is_none());
+        assert!(into_mp4_args(&p(Some("vp8"), Some("vorbis"))).is_none());
+        assert!(into_mp4_args(&p(None, Some("opus"))).is_none());
+    }
+
+    /// issue #18：真的 VP9 + Opus 的 WebM 装进 MP4：画面照搬（还是 VP9、没有重新编码），声音成了 AAC
+    #[tokio::test]
+    async fn into_mp4_real_webm() {
+        if crate::tools::which("ffmpeg").is_none() {
+            return eprintln!("skip: 没有 ffmpeg");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("v.webm");
+        let ok = std::process::Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=d=2:size=320x180:rate=25", "-f", "lavfi", "-i", "sine=d=2"])
+            .args(["-c:v", "libvpx-vp9", "-deadline", "realtime", "-c:a", "libopus", "-shortest"])
+            .arg(&src)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !ok {
+            return eprintln!("skip: ffmpeg 不带 libvpx / libopus");
+        }
+        let tools = Toolbox::default();
+        let out = into_mp4(&tools, &src, |_| {}).await.unwrap();
+        assert_eq!(out.extension().unwrap(), "mp4");
+        let p = probe(&tools, &out).await.unwrap();
+        assert_eq!((p.vcodec.as_deref(), p.acodec.as_deref()), (Some("vp9"), Some("aac")), "{p:?}");
+        assert!(p.duration.unwrap_or(0.0) > 1.5, "{p:?}");
     }
 
     /// 显卡编码的参数：换掉 libx264 那一段，别的照旧；画质按 crf 换算；另给了码率时不加恒定画质；VA-API 接在滤镜后面、碰上滤镜图不换

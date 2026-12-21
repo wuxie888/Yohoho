@@ -25,7 +25,10 @@ enum DeviceScope: Hashable {
 enum Route: Hashable {
   case settings
   case about
-  case asset(Asset, LibrarySource)
+  /// 开源许可里点开一项：随 App 发的那份许可证全文（包里的文件名）
+  case license(title: String, file: String)
+  /// 剪辑这条素材（1.0）。素材详情不再是推进去的页面：它是素材库、搜索页的第二格（Design/PaneSplit.swift）
+  case edit(AssetRef)
 }
 
 /// 分享卡片（Share Extension 的界面）现在是哪种样子
@@ -74,6 +77,18 @@ struct ComposerSession: Identifiable, Hashable {
   var reading = false
   /// 保存成什么（下载页空状态里内嵌的输入卡选好了带过来）
   var format: FormatChoice = .best
+  /// 从「粘贴并下载」点开的：点了输入卡里的「粘贴」就直接开始读取，不用再点发送
+  var sendOnPaste = false
+  /// 读取或加任务失败（有竖栏时的玻璃卡片用；sheet 里的输入卡自己记）
+  var failure: Failure?
+  /// 只下一段（1.0）：起止时间，空着就是整条
+  var section: ClipSection?
+}
+
+/// 只下一段：起止时间（「1:30」「12:05」这样的写法，核心那边解析）
+struct ClipSection: Hashable {
+  var from = ""
+  var to = ""
 }
 
 /// 把电脑上的素材存到手机：走到哪了（计划 3.3，局域网下载，支持断点续传）。
@@ -86,6 +101,15 @@ struct SavingState: Hashable {
   /// RemoteHub 里这条记录的 id（演示数据里没有）
   var id: UInt64? = nil
   var paused = false
+}
+
+/// 从电脑存到手机的那一份：RemoteHub 里是哪条记录、文件在哪、进了这台手机的素材库以后是哪一条
+struct SavedCopy: Hashable {
+  /// RemoteHub 里这条记录的 id
+  var save: UInt64
+  var path: String
+  /// 这台手机素材库里的编号（导入没成时没有）
+  var local: Int64?
 }
 
 /// 设置里的选项（手机端）
@@ -123,6 +147,8 @@ struct ComputerShelf: Hashable {
   var total = 0
   /// 查不了的原因（电脑离线、被撤销……）；为空时是好的
   var error: String?
+  /// 是第几回重新查到的（`AppModel.shelfEpoch`）。条数没变、内容换过一批时，素材库靠它知道要不要接着读下一页
+  var epoch = 0
 }
 
 @Observable
@@ -131,6 +157,11 @@ final class AppModel {
   var scope: DeviceScope = .all
   var downloadsPath: [Route] = []
   var libraryPath: [Route] = []
+  var searchPath: [Route] = []
+  /// 标签栏在不在底部（iPad 上在顶部或侧边栏里；标签页里读到以后记在这）
+  var tabBarAtBottom = true
+  /// 下载页现在是只显示一格还是左右并排（并排时任务详情在右格里，不弹 sheet）
+  var downloadsMode: PaneMode = .single
 
   /// 配对过的电脑（RemoteHub 的设备列表里除了这台手机的那些）
   var computers: [Computer] = []
@@ -165,8 +196,8 @@ final class AppModel {
     get { computer.flatMap { shelves[$0.id]?.total } ?? 0 }
     set { if let id = computer?.id { shelves[id, default: ComputerShelf()].total = newValue } }
   }
-  /// 正在存到手机的电脑素材（按电脑上的素材 id）
-  var saving: [Int64: SavingState] = [:]
+  /// 正在存到手机的电脑素材（按「设备 id/素材 id」，`saveKey`：几台电脑的素材编号各自从 1 起，会撞号）
+  var saving: [String: SavingState] = [:]
 
   var settings = PhoneSettings()
   /// 上架版：YouTube 这类网站只能交给电脑下（计划 2）。完整版（编译条件 CAPTAE_FULL）为 false
@@ -189,6 +220,13 @@ final class AppModel {
   /// 素材库：这台手机上一共几条（分页用）、现在看的类型
   var phoneAssetTotal = 0
   var libraryKind: KindFilter = .all
+  /// 这台手机的素材库不分类型一共几条（`phoneAssetTotal` 是现在这个类型的）。整库为空才摆「素材库还是空的」
+  var phoneLibraryTotal = 0
+  /// 待发列表里正在发给电脑的那几条（同一条不发两次：回到前台会连着触发两回）
+  @ObservationIgnored var outboxSending: Set<UUID> = []
+  /// 刚下完、还没存进相册 /「文件」的手机任务（值是这一次占位的记号）：没清空之前后台任务不结束。
+  /// 每一条都有上限，到点自己放掉（AppModel+Local.swift 的 `holdForSave`）
+  @ObservationIgnored var saveHolds: [JobID: UUID] = [:]
   /// 搜索标签里手机素材的结果（在核心里搜，不受分页影响）
   var searchHits: [Asset] = []
   /// 下完以后存到了哪（相册 /「文件」）
@@ -209,8 +247,11 @@ final class AppModel {
   var pendingTasks: [String: [PendingTask]] = [:]
   /// 存到手机时那条素材（下完存相册 /「文件」要用）
   var savingAssets: [UInt64: Asset] = [:]
-  /// 7 天内存到过手机的电脑素材（「设备 id/素材 id」，RemoteHub 的 saves() 里下完的记录），素材详情写「已存到手机」
-  var savedToPhone: Set<String> = []
+  /// 7 天内存到过手机的电脑素材（按「设备 id/素材 id」，RemoteHub 的 saves() 里下完的记录）和手机上那一份在哪。
+  /// 素材详情写「已存到手机」之前还要看那一份在不在（`isSavedToPhone`）
+  var savedToPhone: [String: SavedCopy] = [:]
+  /// 本机素材「发到电脑」：正在发的那几条（连点不发两份）
+  @ObservationIgnored var sendingAssets: Set<Int64> = []
   /// 扫到的配对二维码：先问一句「要连这台电脑吗」
   var pairLink: PairLinkInfo?
   var pairLinkText: String?
@@ -218,6 +259,10 @@ final class AppModel {
   var pairingBusy = false
   /// 电脑素材库正在读下一页
   var loadingMoreShelf = false
+  /// 电脑素材库查到第几回了：每重新查一次加一，回来的结果不是最新这一回的就丢掉（旧请求晚到时不盖掉新的）
+  @ObservationIgnored var shelfEpoch = 0
+  /// 最新那一回重新查还没回来
+  @ObservationIgnored var shelfReloading = false
 
   // 弹出来的东西
   var detail: DownloadItem?
@@ -227,6 +272,55 @@ final class AppModel {
   var manageComputers = false
   /// 「管理电脑」里推进去了哪几页（输入配对码、电脑详情）
   var managePath: [ManageRoute] = []
+
+  // ---- 1.0：大屏布局、预览和剪辑、搜台词和画面（Model/Stage.swift、App/Chrome.swift） ----
+  /// 铰链的状态（系统给的）。没有铰链的设备一直是 .none
+  var posture: Posture = .none
+  @ObservationIgnored var hingeTask: Task<Void, Never>?
+  /// 素材库第二格里看的那一条（窄的时候它盖在网格上面，够宽时在右格）。开合前后是同一条
+  var librarySelection: AssetRef? { didSet { settleStage() } }
+  /// 搜索页第二格里看的那一条
+  var searchSelection: AssetRef? { didSet { settleStage() } }
+  /// 预览和播放：整个 App 一份
+  let stage = StageSession()
+  /// 正在做的剪辑
+  var edit = EditState()
+  /// 逐句字幕（按「设备/素材编号」，`key(_:)`）。电脑、服务器上的素材从那边取，这台设备上的从自己的素材库取
+  var cueSheets: [String: [Cue]] = [:]
+  /// 电脑 / 服务器上的分类（现在看的那台的），和素材库现在按哪个分类看（nil = 全部）
+  var categories: [String] = []
+  var libraryCategory: String?
+  var librarySort: LibrarySort = .recent
+  /// 各台电脑的分类（带编号，按分类查素材库时用）
+  var categoryLists: [String: [RemoteCategory]] = [:]
+  /// 搜索：台词命中、画面相近的（发给电脑或服务器去搜），和是哪台搜的
+  var cueHits: [CueHit] = []
+  var frameHits: [FrameHit] = []
+  /// 搜索：电脑素材库里标题、标签对得上的
+  var remoteHits: [RemoteHit] = []
+  /// 电脑会什么变了就加一（界面按 `can(_:)` 决定出不出入口，读它一下就会跟着刷新）
+  var capsVersion = 0
+  /// 在电脑上按剪辑方案导出的任务（按设备 id），下载页里看得到进度、能取消
+  var exports: [String: [RemoteExport]] = [:]
+  @ObservationIgnored var playTask: Task<Void, Never>?
+  @ObservationIgnored var searchTask: Task<Void, Never>?
+  @ObservationIgnored var editSaveTask: Task<Void, Never>?
+  /// 正在做的导出（按素材的 `key(_:)`）。一条素材导出到一半去剪另一条，两边各做各的
+  @ObservationIgnored var exportTasks: [String: Task<Void, Never>] = [:]
+  /// 不是正开着的那条素材的导出状态（按 `key(_:)`）：正开着的那一条的在 `edit.export`。
+  /// 导出中换去剪别的素材时先放在这，回到那条素材的剪辑页再拿出来（AppModel+Edit.swift）
+  @ObservationIgnored var parkedExports: [String: ExportProgress] = [:]
+  /// 剪辑方案改了几次（存的时候认是不是最新的那一次）
+  @ObservationIgnored var editVersion = 0
+  /// 下载进度的 Live Activity（Live/LiveActivityController.swift）
+  @ObservationIgnored let live = LiveActivityController()
+  /// Live Activity 上那张封面是给哪个任务存的、存在哪
+  @ObservationIgnored var liveThumbFor: String?
+  @ObservationIgnored var liveThumbPath: String?
+  /// 有链接正拖在窗口上、还没松手（分屏时从别的 App 拖进来）
+  var dropTargeted = false
+  /// 设计稿：合上时输入卡用系统 sheet 的样子（给用户对照）；平常有竖栏时是内容区底部的玻璃卡片
+  var demoComposerSheet = false
 
   /// 演示：不自动聚焦输入框（截图时不弹键盘）
   var demo = false
@@ -239,6 +333,15 @@ final class AppModel {
 
   var computerName: String? { computer?.name }
 
+  /// 这台设备上的素材从哪放（文件）。电脑 / 服务器上的不走地址：经 RemoteHub 一段段取（`play(_:)`，Engine/RemoteMedia.swift）。
+  /// 演示数据里没有真文件，放一段用开放电影剧照做的片子
+  func mediaURL(for ref: AssetRef) -> URL? {
+    #if DEBUG
+      if isDemo { return Demo.clipURL }
+    #endif
+    return ref.source == .phone ? URL(filePath: ref.asset.path) : nil
+  }
+
   /// 扫码页点了「输入 6 位数配对」：关掉扫码，在「管理电脑」sheet 里推进输入配对码（BRIEF 2.8 第 6 条）
   func enterPairingCode() {
     pairing = nil
@@ -249,8 +352,21 @@ final class AppModel {
   /// 演示模式（设计稿截图）：不打开核心，数据是 DemoRoute 填的
   var isDemo: Bool { core == nil && demo }
 
-  /// 「这台 iPhone」
-  var phoneLabel: String { cjk("这台", phoneName) }
+  /// 演示数据里读取中的那几样（扫光、流光、读了几秒）停在静止帧，截图才稳定。
+  /// 调试：启动参数 `-captaeMotion 1` 让它们照常动（量动效时用）
+  var demoStill: Bool {
+    #if DEBUG
+      if UserDefaults.standard.bool(forKey: "captaeMotion") { return false }
+    #endif
+    return isDemo
+  }
+
+  /// 「这台 iPhone」「这台 iPad」
+  var phoneLabel: String { named(phoneName) { String(localized: "这台\($0)") } }
+  /// 这台设备的图标
+  var deviceIcon: String { ThisDevice.icon }
+  /// 句子里说这台设备的那个词：「手机」或者「iPad」（「存到手机」「存到 iPad」）
+  var deviceNoun: String { ThisDevice.noun }
 
   var computerItems: [DownloadItem] { items.filter { $0.placement == .computer } }
   /// 一台电脑上的任务和等它上线的（演示数据、没配对时存下的待发任务没有设备 id，算在现在看的那台上）
@@ -288,20 +404,29 @@ final class AppModel {
   func computerStatus(_ c: Computer) -> String {
     if c.needsPairing { return String(localized: "要重新配对") }
     if c.connecting { return String(localized: "正在连接…") }
+    let n = running(items(of: c)).count
     return c.online
-      ? String(localized: "在线 · 正在下 \(running(items(of: c)).count) 个")
+      ? (n > 0 ? String(localized: "在线 · 正在下 \(n) 个") : String(localized: "在线"))
       : c.lastSeen.isEmpty ? String(localized: "离线") : String(localized: "离线 · 上次在线 \(c.lastSeen)")
   }
 
   // MARK: 下载条（BRIEF 2.3）
 
-  /// 正在下的：在跑、不在等人选清晰度、不是等电脑上线
+  /// 正在下的：在跑、不在等人选清晰度、不是等电脑上线，所在的那台设备现在连得上
   func running(_ list: [DownloadItem]) -> [DownloadItem] {
-    list.filter { $0.hold == nil && $0.job.state == .run && $0.job.phase != .pick }
+    list.filter { $0.hold == nil && $0.job.state == .run && $0.job.phase != .pick && reachable($0) }
+  }
+
+  /// 这一条所在的设备现在连得上：这台手机上的一直算；电脑、服务器上的要它在线。
+  /// 离线以后手上只有它最后报的样子（「在跑」「暂停着」），不能再拿来说「正在下 2 个」、让实时活动一直挂着
+  func reachable(_ item: DownloadItem) -> Bool {
+    // 没有设备 id 的只有演示数据（设计稿照旧）和待发列表里的（那些本来就不算在下）
+    guard item.placement == .computer, let id = item.device else { return true }
+    return computers.first { $0.id == id }?.online == true
   }
 
   var runningItems: [DownloadItem] { running(items) }
-  var pausedItems: [DownloadItem] { items.filter { $0.hold == nil && $0.job.state == .pause } }
+  var pausedItems: [DownloadItem] { items.filter { $0.hold == nil && $0.job.state == .pause && reachable($0) } }
   var totalSpeed: Double { runningItems.reduce(0) { $0 + $1.job.speed } }
   /// 下载条上显示的那一条：第一个真的在下（有进度）的
   var leadItem: DownloadItem? { runningItems.first { $0.job.phase == .dl } ?? runningItems.first }

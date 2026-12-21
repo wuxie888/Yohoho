@@ -141,6 +141,17 @@ pub struct AddRequest {
     /// 任务结束、被取消时按它回写订阅（选条目拆出来的任务也带着）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sub_item: Option<i64>,
+    /// 地址是网页给的（插件「发给 AI」交来的；插件的下载按 `origin` 是 extension、`from_sniff` 认）：
+    /// 不管桌面端还是服务器模式，都不读本机和内网的地址（`AddRequest::from_web`）
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub web: bool,
+}
+
+impl AddRequest {
+    /// 这个地址是不是网页给的（经浏览器插件来的）。是的话一律查内网地址：网页不该能让 Captae 去读本机和内网
+    pub fn from_web(&self) -> bool {
+        self.web || self.from_sniff || self.origin.as_deref() == Some("extension")
+    }
 }
 
 /// 只下视频里的一段：开始、结束（秒）。
@@ -395,6 +406,10 @@ pub struct Job {
     /// 报过 need_login / need_verify：之后重试时 YouTube 也带登录状态（其他网站登录过就一直带）
     #[serde(skip)]
     pub needs_login: bool,
+    /// 这一次是在 Captae 里登录、验证完以后自动重试的（`Core::login_retry`）。又报「要验证」时不再让人去验证（issue #11：
+    /// 小红书验证过了还一直说要验证），改说网站还是不让读、换个网络或者用插件；失败一次就清掉
+    #[serde(skip)]
+    pub after_verify: bool,
     /// 读取时认出来是正在进行的直播，而且要从现在开始录（`record_live`）
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
@@ -430,6 +445,9 @@ pub struct Job {
     #[serde(rename = "pickUntil", skip_serializing_if = "Option::is_none")]
     pub pick_until: Option<i64>,
     pub merge: f64,
+    /// 下好了、正在传到对象存储（`storage/`）：这时 `merge` 是传的百分比，界面上那一行写「正在传到对象存储」
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub storing: bool,
     // ---- 结果 ----
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<PathBuf>,
@@ -469,7 +487,8 @@ impl Job {
         self.log_lv(text, "err");
     }
     fn log_lv(&mut self, text: impl Into<String>, lv: &'static str) {
-        self.log.push(LogLine(crate::util::now_ms(), text.into(), lv));
+        // 代理地址里的密码不进任务记录（net::scrub）
+        self.log.push(LogLine(crate::util::now_ms(), crate::net::scrub(&text.into()).into_owned(), lv));
         if self.log.len() > 200 {
             self.log.remove(0);
         }
@@ -501,6 +520,8 @@ pub enum Event {
     Settings { settings: crate::config::Settings },
     /// 只提示一次的事（比如第一次用 YouTube 账号下载），界面弹一条提示
     Notice { key: String, title: String, text: String },
+    /// 搜画面的状态变了（模型下载的进度、看到第几条素材、暂停 / 继续），见 vision/
+    FrameIndex { status: crate::vision::Status },
 }
 
 #[cfg(test)]

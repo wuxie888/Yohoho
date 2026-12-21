@@ -197,7 +197,7 @@ Write one short sentence in {} saying what the item is about: the subject, what 
 Reply with JSON only: {{\"items\":[{{\"id\":0,\"caption\":\"\"}}]}}",
         lang()
     );
-    let http = core.http();
+    let http = core.http_trusted();
     let mut done = 0;
     for chunk in todo.chunks(CAPTION_BATCH) {
         on(done, todo.len());
@@ -284,7 +284,7 @@ Rules:\n\
     }
     system.push_str("Reply with JSON only: {\"categories\":[{\"key\":\"\",\"name\":\"\",\"desc\":\"\"}]}");
     let lines: String = sample(items).iter().map(|a| brief(a, caption_of(core, a.id).as_deref(), &speech_of(core, a)).to_string() + "\n").collect();
-    let (v, u) = llm::chat_json(&core.http(), llm, &Chat::new(system, vec![Part::Text(lines)]).json().think(true)).await?;
+    let (v, u) = llm::chat_json(&core.http_trusted(), llm, &Chat::new(system, vec![Part::Text(lines)]).json().think(true)).await?;
     usage.add(&u);
     // 回的 JSON 里没有 categories 数组（答非所问）：算失败。不然重新整理时只剩下面加回去的不动的分类，确认后原来 AI 建的会全删掉
     if !v["categories"].is_array() {
@@ -353,7 +353,7 @@ And a confidence from 0 to 1.\n",
     }
     system.push_str("Reply with JSON only: {\"items\":[{\"id\":0,\"cat\":\"\",\"tags\":[],\"conf\":0.0}]}");
     let keys: HashMap<&str, &str> = cats.iter().map(|(k, n, _)| (k.as_str(), n.as_str())).collect();
-    let http = core.http();
+    let http = core.http_trusted();
     let mut out = HashMap::new();
     let mut done = 0;
     for chunk in items.chunks(ASSIGN_BATCH) {
@@ -1074,7 +1074,7 @@ mod tests {
         core.patch_settings(&json!({"llmBaseUrl": "https://API.deepseek.com:443/v1/"})).unwrap();
         core.patch_settings(&json!({"llmModel": "deepseek-pro"})).unwrap();
         assert_eq!(key(&core), "sk-first", "同一家：协议、主机、端口都一样");
-        let s = core.patch_settings(&json!({"llmBaseUrl": "https://api.openai.com/v1", "llmModel": "gpt-5-mini"})).unwrap();
+        let s = core.patch_settings(&json!({"llmBaseUrl": "https://api.openai.com/v1", "llmModel": "gpt-6.1-terra"})).unwrap();
         assert_eq!((key(&core).as_str(), s.llm_key_hint.as_str()), ("", ""), "换了一家：密钥清掉，界面上那一栏变空");
         core.patch_settings(&json!({"llmBaseUrl": "http://localhost:11434/v1", "llmApiKey": "sk-new"})).unwrap();
         assert_eq!(key(&core), "sk-new", "换地址时一起填了新的：用新的");

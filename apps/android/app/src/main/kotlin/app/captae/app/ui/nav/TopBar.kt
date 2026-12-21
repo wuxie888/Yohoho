@@ -15,9 +15,13 @@ import androidx.compose.ui.unit.dp
 import app.captae.app.R
 import app.captae.app.demo.DeviceScope
 import app.captae.app.model.Computer
+import app.captae.app.ui.downloads.MoreState
 import app.captae.app.ui.parts.dotJoin
+import app.captae.app.ui.parts.plural
 import app.captae.app.ui.parts.str
 import app.captae.glass.controls.Dot
+import app.captae.glass.controls.BarTitle
+import androidx.compose.ui.platform.LocalConfiguration
 import app.captae.glass.controls.NavIconSize
 import app.captae.glass.core.GlassEffect
 import app.captae.glass.core.GlassShapes
@@ -51,11 +55,12 @@ fun macStatus(mac: Computer): String =
 /** 菜单里电脑那一项的小字（BRIEF 2.1）：「在线」/「离线 · 上次在线 今天 14:02」 */
 @Composable
 fun macMenuStatus(mac: Computer): String =
-  if (mac.online) str(R.string.device_online) else dotJoin(str(R.string.device_offline), str(R.string.device_last_seen, mac.lastSeen))
+  if (mac.needsPairing) str(R.string.device_needs_pairing)
+  else if (mac.online) str(R.string.device_online) else dotJoin(str(R.string.device_offline), str(R.string.device_last_seen, mac.lastSeen))
 
 /**
  标题即设备菜单（Gemini「Carbon 高 ⌄」的做法）：玻璃胶囊里 状态点 + 设备名 + ⌄，下面不放第二行（状态写进菜单项的小字）。
- 点开是 :glass 的玻璃菜单：每项一行小字说明、选中的打勾；分隔线下面是「添加电脑…」「管理电脑…」。
+ 点开是 :glass 的玻璃菜单：每项一行小字说明、选中的打勾；分隔线下面是「添加电脑或服务器…」「管理设备…」。
  状态点只在看的东西里有电脑时画（在线绿、离线灰）；只看这台手机时没有点。
  */
 @Composable
@@ -74,9 +79,10 @@ fun DeviceTitleMenu(
   val name = deviceName(scope, mac)
   val statuses = macs.associate { it.id to macMenuStatus(it) }
   val devices = buildList {
-    if (macs.isNotEmpty()) add(MenuAction(str(R.string.device_all), Sym.squareStack, subtitle = str(R.string.device_count, macs.size + 1), checked = scope == DeviceScope.All) { onSelect(DeviceScope.All, null) })
+    if (macs.isNotEmpty()) add(MenuAction(str(R.string.device_all), Sym.squareStack, subtitle = plural(R.plurals.device_count, macs.size + 1), checked = scope == DeviceScope.All) { onSelect(DeviceScope.All, null) })
     add(MenuAction(str(R.string.device_phone), Sym.iphone, checked = scope == DeviceScope.Phone) { onSelect(DeviceScope.Phone, null) })
-    for (m in macs) add(MenuAction(m.name, Sym.laptopcomputer, subtitle = statuses.getValue(m.id), checked = scope == DeviceScope.Mac && m.id == mac?.id) { onSelect(DeviceScope.Mac, m.id) })
+    // 电脑和自己部署的服务器并列（1.0），图标不一样
+    for (m in macs) add(MenuAction(m.name, m.icon, subtitle = statuses.getValue(m.id), checked = scope == DeviceScope.Mac && m.id == mac?.id) { onSelect(DeviceScope.Mac, m.id) })
   }
   val dotOnline = if (scope == DeviceScope.All) macs.any { it.online } else mac?.online == true
   val actions = listOf(
@@ -92,7 +98,8 @@ fun DeviceTitleMenu(
     Row(
       Modifier
         .heightIn(min = 44.dp)
-        .widthIn(max = 264.dp)
+        // 最宽到右边「更多」那颗圆钮的左边留 8（屏宽 − 左右各 16 − 44 − 8）；名字太长时省略
+        .widthIn(max = (LocalConfiguration.current.screenWidthDp - 84).coerceIn(200, 420).dp)
         .glassEffect(GlassEffect.Regular.interactive(), GlassShapes.capsule)
         .padding(start = if (scope == DeviceScope.Phone || mac == null) 16.dp else 14.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
         .clearAndSetSemantics {},
@@ -100,7 +107,8 @@ fun DeviceTitleMenu(
       horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
       if (scope != DeviceScope.Phone && mac != null) Dot(if (dotOnline) Palette.ok else Palette.ink4, size = 8.dp)
-      Text(name, style = CaptaeType.headline, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+      // 栏里的标题：系统字号再大也只放大到 1.35 倍，「Todos los dispositivos」放不下时再缩一点（BarTitle），最后才省略
+      BarTitle(name, Modifier.weight(1f, fill = false))
       Icon(Sym.chevronDown, size = 15.dp, weight = FontWeight.SemiBold, tint = Palette.ink2)
     }
   }
@@ -108,16 +116,16 @@ fun DeviceTitleMenu(
 
 /**
  右上角的圆形「更多」（BRIEF 2.1）：全部暂停 / 全部继续、清空已完成；分隔线下面是设置。
- allPaused：已经全部暂停了，第一项换成「全部继续」。
+ 这三项只管这台手机上的任务，出哪一项、点不点得了由 [MoreState] 按手机上的任务定：手机上没有可暂停的、没有下完的，对应那一项是灰的。
  */
 @Composable
-fun MoreButton(allPaused: Boolean, onPauseAll: () -> Unit, onResumeAll: () -> Unit, onClearDone: () -> Unit, onSettings: () -> Unit) {
+fun MoreButton(state: MoreState, onPauseAll: () -> Unit, onResumeAll: () -> Unit, onClearDone: () -> Unit, onSettings: () -> Unit) {
   MenuButton(
     listOf(
       MenuSection(
         listOf(
-          if (allPaused) MenuAction(str(R.string.resume_all), Sym.playFill, onClick = onResumeAll) else MenuAction(str(R.string.pause_all), Sym.pauseFill, onClick = onPauseAll),
-          MenuAction(str(R.string.clear_done), Sym.checkmarkCircle, onClick = onClearDone),
+          if (state.resume) MenuAction(str(R.string.resume_all), Sym.playFill, onClick = onResumeAll) else MenuAction(str(R.string.pause_all), Sym.pauseFill, enabled = state.canPause, onClick = onPauseAll),
+          MenuAction(str(R.string.clear_done), Sym.checkmarkCircle, enabled = state.canClear, onClick = onClearDone),
         ),
       ),
       MenuSection(listOf(MenuAction(str(R.string.settings), Sym.gearshape, onClick = onSettings))),

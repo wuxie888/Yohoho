@@ -30,6 +30,18 @@ pub struct Computer {
     /// 在电脑上被撤销了（令牌已经删了），等用户重新配对或删掉
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub revoked: bool,
+    /// 电脑上 Captae 的版本、它会什么（最近一次连上时 `/v1/info` 报的；0.5.0 的电脑端不报能力）。记下来是为了电脑离线时界面也知道该出哪些入口
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub version: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub caps: Vec<String>,
+    /// 是自己部署的服务器，不是局域网里的电脑（1.0 第 3 阶段）。这时 `fp` 里放的不是证书指纹，是 `srv-<服务器自己的编号>`
+    /// （服务器用的是公开签发的证书，走系统的证书校验，没有指纹可钉），`hosts` 只有它的主机名
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub server: bool,
+    /// 服务器的对外地址（`https://主机[:端口]`）。电脑没有这一项
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub origin: String,
 }
 
 /// 队列里的一条（`PendingTask` 存盘的样子）
@@ -44,6 +56,9 @@ pub struct Pending {
     pub format: Option<String>,
     pub audio_only: bool,
     pub preset: Option<String>,
+    /// 只下一段：起、止（秒；没有止就是下到最后）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<(f64, Option<f64>)>,
     pub created_at: i64,
     /// 电脑拒绝时的错误代码和说法（不再自动发）
     pub error_code: Option<String>,

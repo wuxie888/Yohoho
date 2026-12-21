@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import app.captae.app.core.CaptaeRuntime
 import app.captae.app.core.RemoteRuntime
@@ -55,8 +58,11 @@ import app.captae.app.ui.downloads.DownloadBar
 import app.captae.app.ui.downloads.DownloadsScreen
 import app.captae.app.ui.downloads.FmtChoice
 import app.captae.app.ui.downloads.JobDetailSheet
+import app.captae.app.ui.downloads.MoreState
+import app.captae.app.ui.downloads.SectionRange
 import app.captae.app.ui.library.AssetDetailScreen
 import app.captae.app.ui.library.Kind
+import app.captae.app.ui.library.LibSort
 import app.captae.app.ui.library.LibraryScreen
 import app.captae.app.ui.library.MacSection
 import androidx.compose.runtime.mutableStateMapOf
@@ -66,12 +72,14 @@ import app.captae.app.ui.parts.ProvideReducedMotion
 import app.captae.app.ui.parts.str
 import app.captae.app.ui.search.SearchScreen
 import app.captae.app.ui.settings.AboutScreen
+import app.captae.app.ui.settings.LicenseScreen
 import app.captae.app.ui.settings.ProxyScreen
 import app.captae.app.ui.settings.SettingsScreen
 import app.captae.app.ui.share.ShareSheet
 import app.captae.glass.icons.Sym
 import app.captae.glass.nav.GlassTab
 import app.captae.glass.nav.GlassTabScaffold
+import app.captae.glass.overlay.GlassAlert
 import app.captae.glass.overlay.OverlayHost
 import app.captae.glass.theme.CaptaeTheme
 import kotlinx.coroutines.CoroutineScope
@@ -89,15 +97,26 @@ import uniffi.captae_mobile.MobileJob
  - 标签栏上方一条下载条（玻璃胶囊），往下滚时和标签栏一起收成一行；
  - sheet（任务详情、输入卡、管理电脑、分享卡片）和菜单画在同一个窗口的覆盖层里。
  数据来自 Rust 核心（[CaptaeRuntime]）；demo = true 时（debug 包加启动参数 captaeDemo）全是演示数据，scene 决定起始状态。
+ launch：第几次从别的 App 分享进来（[MainActivity] 每处理一次加一）。同一条链接再分享一次时 scene 和上一次一模一样，靠它分得出是新的一次。
+
+ Activity 自己接配置变化、不重建（清单里的 configChanges），界面状态（[AppState]）就不会因为转屏、换字号、换语言丢掉：
+ - 字号、屏幕大小、深浅色：Compose 自己重组（读的都是 LocalDensity、LocalConfiguration）。
+ - 语言：光靠重组不够。不在界面里取的字（`Str.get`：任务的状态和出错说明、分段控件的标签）不读 LocalConfiguration，调它的那一段参数没变就不会重画，
+   会留着旧语言。所以语言一变，[AppState] 留着、下面整棵界面重新组合一遍（`key`）：在哪个标签、推进来的页、弹着的 sheet 都还在，
+   只有页面自己记的小状态（滚到哪、输入卡里打了一半的字）回到开头。算好存着的字（素材的时间、任务的补充说明）由 [Shell] 里重读一遍。
  */
 @Composable
-fun CaptaeApp(scene: Scene, demo: Boolean) {
+fun CaptaeApp(scene: Scene, demo: Boolean, launch: Int = 0) {
   CaptaeTheme {
     ProvideReducedMotion {
       OverlayHost {
         // scene 换了（新的启动参数、分享进来的链接）整个状态重来
-        val state = remember(scene, demo) { AppState(scene, demo) }
-        Shell(state)
+        val state = remember(scene, demo, launch) { AppState(scene, demo) }
+        val lang = LocalConfiguration.current.locales.toLanguageTags()
+        // 界面上点出来的事（发到电脑、读取信息、配对、删素材）跑在这个作用域里。放在 key 外面：换语言时下面整棵界面重来，
+        // 正在做的事不跟着被取消（取消了的话，「正在发」「正在读取」这类标记没人收回）
+        val scope = rememberCoroutineScope()
+        key(lang) { Shell(state, lang, scope) }
       }
     }
   }
@@ -111,8 +130,14 @@ private class AppState(scene: Scene, val demo: Boolean) {
   var tab by mutableStateOf(scene.tab)
   val stacks: Map<Tab, SnapshotStateList<Screen>> = Tab.entries.associateWith { mutableStateListOf() }
   var sheet by mutableStateOf<Sheet?>(null)
-  /** 起始状态要自动弹出的 sheet（等第一帧画完再弹，进场动画照常走） */
-  val pendingSheet: Sheet? = scene.sheet
+  /** 起始状态要自动弹出的 sheet（等第一帧画完再弹，进场动画照常走）。只弹一次：弹过就清掉，界面重新组合（换了系统语言）时不再弹 */
+  var pendingSheet: Sheet? = scene.sheet
+  /** 界面现在用的语言（系统的语言列表）。换了以后按它重算带着字的东西：任务行的补充说明、素材的时间和位置 */
+  var lang by mutableStateOf("")
+  /** 正在把一条链接发给电脑（输入卡的发送、手机素材的「发到电脑」）：这期间发送钮点不了，连点不会发出好几份 */
+  var sending by mutableStateOf(false)
+  /** 要用提醒框说一声的事（标题、内容），按了「好」就清掉。现在只有「没能发到电脑」 */
+  var notice by mutableStateOf<Pair<String, String>?>(null)
   private val downloads = scene.downloads
   private val library = scene.library
   private val computer = if (demo) scene.computer else ComputerMode.None
@@ -135,6 +160,7 @@ private class AppState(scene: Scene, val demo: Boolean) {
   var selectedMac by mutableStateOf<String?>(null)
   private val realItems by derivedStateOf {
     mediaTick
+    lang
     // 每台配对过的电脑一组（顺序跟 macs 一样），最后是这台手机
     val order = realMacs.map { it.id }
     groups.sortedBy { g -> order.indexOf(g.device.id).let { if (it < 0) Int.MAX_VALUE else it } }.flatMap { computerItems(it) } + phoneItems(jobsMap.values)
@@ -142,6 +168,28 @@ private class AppState(scene: Scene, val demo: Boolean) {
   /** 每台电脑的素材库（最近一次读到的，电脑离线时变灰显示） */
   val macSecs = mutableStateMapOf<String, MacSection>()
   var libKind by mutableStateOf(Kind.All)
+  /** 素材库怎么排（1.0）。按名字、按大小排要把整段读完（最多 1000 条），最近下载的一页一页读 */
+  var libSort by mutableStateOf(LibSort.Recent)
+  /** 每台电脑素材库的分类（1.0；电脑不会分类、还没问到就是没有） */
+  val macCategories = mutableStateMapOf<String, List<app.captae.app.model.Category>>()
+  /** 按哪个分类看（[categoryMac] 那台电脑上的编号）；null = 全部分类 */
+  var libCategory by mutableStateOf<Long?>(null)
+  /**
+   现在能按它的分类筛的那台电脑：只看一台时是它；「全部设备」又只配了一台时也是它。
+   配了不止一台又看全部时没有（各台的分类不是同一套，选了哪台再按它的筛）
+   */
+  val categoryMac: Computer? get() = when (scope) {
+    DeviceScope.Mac -> selected
+    DeviceScope.All -> macs.singleOrNull()
+    DeviceScope.Phone -> null
+  }
+  /** 分类那一颗菜单里列的；电脑端太旧（不会分类）时是空的，那一颗就不出现 */
+  val shownCategories: List<app.captae.app.model.Category> get() = categoryMac?.takeIf { can(it.id, uniffi.captae_mobile.Capability.CATEGORIES) }?.let { macCategories[it.id] }.orEmpty()
+  /** 一页几条：按名字、按大小排时一次读完 */
+  private val libLimit: Int get() = if (libSort == LibSort.Recent) LIB_PAGE else 1000
+
+  /** 素材带上分类的名字（详情的「信息」里写） */
+  private fun named(a: Asset, device: String): Asset = a.categoryId?.let { id -> macCategories[device]?.firstOrNull { it.id == id } }?.let { a.copy(category = it.name) } ?: a
   val libItems = mutableStateListOf<Asset>()
   var libTotal by mutableIntStateOf(0)
   /** 配对过的电脑，最近用过的在前（输入卡、分享卡片默认发给第一台） */
@@ -188,7 +236,7 @@ private class AppState(scene: Scene, val demo: Boolean) {
   fun pop() = stacks.getValue(tab).removeLastOrNull()
 
   suspend fun reloadLibrary() {
-    val p = CaptaeRuntime.library(libKind.wire, null, LIB_PAGE, 0)
+    val p = CaptaeRuntime.library(libKind.wire, null, libLimit, 0)
     libItems.clear()
     libItems.addAll(p.items.map { it.toAsset() })
     libTotal = p.total.toInt()
@@ -203,11 +251,23 @@ private class AppState(scene: Scene, val demo: Boolean) {
     val ids = realMacs.map { it.id }.toSet()
     macSecs.keys.retainAll(ids)
     if (ids.isEmpty()) return
-    val secs = runCatching { hub.mergedLibrary(uniffi.captae_mobile.LibraryQuery(kind = libKind.wire, search = null, limit = LIB_PAGE.toUInt(), offset = 0u), null) }.getOrNull() ?: return
+    // 分类：在线、会分类的电脑各问一次（素材上的分类名、筛选的菜单都靠它）
+    macCategories.keys.retainAll(ids)
+    for (m in realMacs) if (m.online) RemoteRuntime.categories(m.id)?.let { macCategories[m.id] = it }
+    // 选着的分类电脑上已经没有了、或者换了一台看：回到全部分类
+    val catMac = categoryMac?.id
+    if (libCategory != null && shownCategories.none { it.id == libCategory }) libCategory = null
+    val category = libCategory
+    val secs = runCatching { hub.mergedLibrary(uniffi.captae_mobile.LibraryQuery(kind = libKind.wire, search = null, limit = libLimit.toUInt(), offset = 0u), null) }.getOrNull() ?: return
     for (sec in secs) {
       if (sec.device.local || sec.error != null) continue
       val id = sec.device.id
-      macSecs[id] = MacSection(sec.device.toComputer(), sec.items.map { it.asset.toAsset(remote = true).copy(device = id) }, sec.total.toInt())
+      // 按分类筛的那一台单独查（分类编号是它自己的，不能带给别的电脑）；筛是电脑筛的
+      val page = if (category != null && id == catMac) {
+        runCatching { hub.remoteLibrary(id, uniffi.captae_mobile.LibraryQuery(kind = libKind.wire, search = null, limit = libLimit.toUInt(), offset = 0u, category = category)) }.getOrNull()
+          ?.let { p -> p.items to p.total.toInt() } ?: continue
+      } else sec.items.map { it.asset } to sec.total.toInt()
+      macSecs[id] = MacSection(sec.device.toComputer(), page.first.map { named(it.toAsset(remote = true).copy(device = id), id) }, page.second)
     }
     for (sec in secs) {
       if (sec.device.local || sec.error != null) continue
@@ -217,6 +277,24 @@ private class AppState(scene: Scene, val demo: Boolean) {
         val cur = macSecs[id] ?: continue
         macSecs[id] = cur.copy(assets = cur.assets.map { if (it.id == da.asset.id) it.copy(thumb = t) else it })
       }
+    }
+  }
+
+  /** 只看一台电脑、翻到底：再读它的下一页（带着现在的类型和分类） */
+  suspend fun loadMoreMacLibrary(id: String) {
+    val hub = RemoteRuntime.hub ?: return
+    val cur = macSecs[id] ?: return
+    if (cur.assets.size >= cur.total) return
+    val category = libCategory.takeIf { id == categoryMac?.id }
+    val p = runCatching { hub.remoteLibrary(id, uniffi.captae_mobile.LibraryQuery(kind = libKind.wire, search = null, limit = LIB_PAGE.toUInt(), offset = cur.assets.size.toUInt(), category = category)) }.getOrNull() ?: return
+    val now = macSecs[id] ?: return
+    val have = now.assets.map { it.id }.toSet()
+    val more = p.items.filter { it.id !in have }
+    macSecs[id] = now.copy(assets = now.assets + more.map { named(it.toAsset(remote = true).copy(device = id), id) }, total = p.total.toInt())
+    for (m in more.filter { it.thumb == null }) {
+      val t = RemoteRuntime.thumbnail(id, m.id) ?: continue
+      val c = macSecs[id] ?: continue
+      macSecs[id] = c.copy(assets = c.assets.map { if (it.id == m.id) it.copy(thumb = t) else it })
     }
   }
 
@@ -234,21 +312,33 @@ private class AppState(scene: Scene, val demo: Boolean) {
    - 读取失败：照样加任务，核心自己再读一次，失败的说法按错误码显示在任务卡上（例如引擎还没装上时的 tool）；
    - 加任务本身失败（链接不完整这类）：留在输入卡里，下面一行说原因。
    发到电脑、电脑连不上时：存进「等电脑上线」。
+   section：只下一段（1.0），只有发到会这件事的电脑时才带得过来（输入卡按 [can] 决定出不出那一项）。
    */
-  fun submit(url: String, macId: String?, fmt: FmtChoice, scope: CoroutineScope) {
+  fun submit(url: String, macId: String?, fmt: FmtChoice, section: SectionRange?, scope: CoroutineScope) {
     if (demo) { sheet = null; return }
     val m = macs.firstOrNull { it.id == macId }
     if (m != null) {
       // 发到电脑：在线就发，连不上进「等电脑上线」（RemoteHub.send 自己判断）。清晰度、格式按网页链接的规矩带
+      // 上一份还没发完就不再发：电脑显示在线、其实连不上时要等连接超时才有结果，这期间每多点一次就多一条
+      if (sending) return
+      sending = true
       val o = addOptions(url, fmt, null)
       scope.launch {
         try {
-          RemoteRuntime.send(m.id, uniffi.captae_mobile.SendOptions(url = url, quality = o.quality, format = o.format, audioOnly = o.audioOnly, preset = null, title = null))
+          RemoteRuntime.send(
+            m.id,
+            uniffi.captae_mobile.SendOptions(
+              url = url, quality = o.quality, format = o.format, audioOnly = o.audioOnly, preset = null, title = null,
+              section = section?.let { uniffi.captae_mobile.ClipRange(it.start, it.end) },
+            ),
+          )
           sheet = null
           tab = Tab.Downloads
           stacks.getValue(Tab.Downloads).clear()
         } catch (e: MobileException.Failed) {
           sheet = Sheet.Composer(url, error = e.detail.message)
+        } finally {
+          sending = false
         }
       }
       return
@@ -274,7 +364,7 @@ private class AppState(scene: Scene, val demo: Boolean) {
       }
       if (token.isCancelled()) return@launch
       try {
-        CaptaeRuntime.add(addOptions(url, fmt, isPage))
+        CaptaeRuntime.addWhenReady(addOptions(url, fmt, isPage))
         if ((sheet as? Sheet.Composer)?.mode == ComposerMode.Reading) sheet = null
         // 加好以后回到下载页、看这台手机（新任务在这里）
         tab = Tab.Downloads
@@ -285,20 +375,46 @@ private class AppState(scene: Scene, val demo: Boolean) {
     }
   }
 
+  /** 哪台电脑会什么变了就加一（RemoteRuntime.capsTick）：读了它再问 [can]，入口就会跟着出现、收起 */
+  var capsTick by mutableIntStateOf(0)
+
+  /** 这台电脑会不会这件事（1.0 的入口都先问它）。演示数据里都不会：设计稿是 0.x 的样子 */
+  fun can(device: String?, capability: uniffi.captae_mobile.Capability): Boolean {
+    capsTick
+    return !demo && RemoteRuntime.can(device, capability)
+  }
+
   /** 读取中点了停止，或者把输入卡划掉了 */
   fun stopReading() {
     probeToken?.cancel()
+    // 核心还没建好（冷启动的头一两秒）：读取还在等它、没真的开始，令牌没人看。直接把等着的这一次停掉，回到填链接的样子
+    if (!CaptaeRuntime.ready) {
+      probeTask?.cancel()
+      (sheet as? Sheet.Composer)?.takeIf { it.mode == ComposerMode.Reading }?.let { sheet = Sheet.Composer(it.url) }
+    }
+  }
+
+  /**
+   刚把一条链接交给了这台电脑（手机素材的「发到电脑」）：到下载页去，那里看得到它（已经在下，或者等它上线）。
+   现在看的设备里没有这台（只看这台手机、只看另一台）时换成全部设备，不然到了下载页也看不到刚发的那一条
+   */
+  fun showSentTo(macId: String) {
+    if (scope == DeviceScope.Phone || (scope == DeviceScope.Mac && selected?.id != macId)) scope = DeviceScope.All
+    tab = Tab.Downloads
+    stacks.getValue(Tab.Downloads).clear()
   }
 }
 
 @Composable
-private fun Shell(s: AppState) {
+private fun Shell(s: AppState, lang: String, scope: CoroutineScope) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
+  SideEffect { s.lang = lang }
   LaunchedEffect(s) {
-    if (s.pendingSheet != null) {
+    val pending = s.pendingSheet
+    if (pending != null) {
       delay(250)
-      s.sheet = s.pendingSheet
+      s.pendingSheet = null
+      s.sheet = pending
     }
   }
   if (!s.demo) {
@@ -311,12 +427,15 @@ private fun Shell(s: AppState) {
       }
     }
     LaunchedEffect(s) { RemoteRuntime.groups.collect { s.groups = it } }
+    LaunchedEffect(s) { RemoteRuntime.capsTick.collect { s.capsTick = it } }
     val macTick by RemoteRuntime.libraryTick.collectAsState()
     // 哪几台在线变了（连上、断开）也重读
     val online = s.realMacs.filter { it.online }.map { it.id }.sorted().joinToString()
-    LaunchedEffect(macTick, online, s.libKind) { s.reloadMacLibrary() }
+    // 换了分类、换了排法、电脑会的事变了（刚问到它会分类）、换了看哪台也重读
+    // 换了系统语言也重读：素材上的时间（「今天 06:55」）、位置是读的时候按当时的语言写好的
+    LaunchedEffect(macTick, online, s.libKind, s.libCategory, s.libSort, s.capsTick, s.categoryMac?.id, lang) { s.reloadMacLibrary() }
     val libVersion by CaptaeRuntime.libraryVersion.collectAsState()
-    LaunchedEffect(libVersion, s.libKind) { s.mediaTick = libVersion; s.reloadLibrary() }
+    LaunchedEffect(libVersion, s.libKind, s.libSort, lang) { s.mediaTick = libVersion; s.reloadLibrary() }
   }
   val stack = s.stacks.getValue(s.tab)
   val top = stack.lastOrNull()
@@ -330,38 +449,75 @@ private fun Shell(s: AppState) {
   )
   // 电脑连不上时它上面的任务不算（不知道它现在的状态），下载条只看这台手机上的
   val bar = BarState(s.items.filter { it.where == Where.Phone || s.macs.firstOrNull { m -> m.id == (it.device ?: s.mac?.id) }?.online == true })
+  // 「更多」里的全部暂停 / 全部继续 / 清空已完成调的都是这台手机的核心，所以出哪一项、点不点得了只按手机上的任务算
+  // （原来跟着下载条按所有设备算：手机上没有任务、电脑上有暂停着的，菜单里是点了没用的「全部继续」）。
+  // 演示数据下菜单什么都不做，照原来的样子：只按下载条定是哪一项，都点得了
+  val more = if (s.demo) MoreState(resume = bar.allPaused, canPause = true, canClear = true) else MoreState.of(s.items)
   val clipboard = LocalClipboard.current
   val jobActions = remember(s) {
     if (s.demo) NoJobActions else AppJobActions(context, scope, onOpenSettings = { s.sheet = null; s.push(Screen.Settings) }, onOpenComputers = { s.sheet = Sheet.Computers }, computer = { s.realMac?.id })
   }
   val assetActions = remember(s) {
     if (s.demo) NoAssetActions else object : AssetActions {
-      override fun open(a: Asset) { scope.launch { AssetOps.open(context, a.id) } }
-      override fun share(a: Asset) { scope.launch { AssetOps.share(context, a.id) } }
-      override fun showFiles(a: Asset) { scope.launch { AssetOps.open(context, a.id) } }
+      // 打开、分享、在「文件」中查看、删除动的都是这台手机自己的素材库和文件，按素材编号找。
+      // 电脑上的素材（a.device 不为空）编号是电脑那边的，和手机的各自从 1 起、会撞号：一律不做，不能落到手机上同编号的那条上
+      // （原来长按电脑上的素材点「删除」，删掉的是手机上同编号的素材）
+      override fun open(a: Asset) { if (a.device == null) scope.launch { AssetOps.open(context, a) } }
+      override fun share(a: Asset) { if (a.device == null) scope.launch { AssetOps.share(context, a) } }
+      override fun showFiles(a: Asset) { if (a.device == null) scope.launch { AssetOps.open(context, a) } }
       override fun delete(a: Asset) {
+        if (a.device != null) return
         scope.launch {
           CaptaeRuntime.deleteAsset(a.id)
-          // 在这条的详情页里删的：退回去
+          // 在这条的详情页里删的：退回去（详情页是手机上这一条的才算，电脑上同编号的那一页不动）
           val st = s.stacks.getValue(s.tab)
-          if ((st.lastOrNull() as? Screen.AssetDetail)?.asset?.id == a.id) st.removeLastOrNull()
+          if ((st.lastOrNull() as? Screen.AssetDetail)?.let { !it.remote && it.asset.id == a.id } == true) st.removeLastOrNull()
         }
       }
       override fun transfer(a: Asset, remote: Boolean) {
-        val m = (if (remote) s.macs.firstOrNull { it.id == a.device } else null) ?: s.realMac ?: run { s.sheet = Sheet.Computers; return }
         if (remote) {
+          // 电脑上的素材存到手机：只找它所在的那一台。那台已经不在配对的设备里就不做（原来会退到最近用过的那台，
+          // 存下来的是另一台电脑上同编号的素材）；没写是哪台的（演示数据才有）照旧用最近用过的那台
+          val m = (if (a.device != null) s.macs.firstOrNull { it.id == a.device } else s.realMac) ?: return
           // 文件名：标题本来就带扩展名（直链的标题是文件名）就不再加
           val ext = "." + a.fmt.lowercase()
           RemoteRuntime.saveToPhone(m.id, a.id, a.fileName.ifEmpty { if (a.title.lowercase().endsWith(ext)) a.title else a.title + ext })
+          return
         }
-        else scope.launch {
-          // 手机上的素材发到电脑：发的是它的下载链接（电脑自己下一份），不传文件
-          val url = a.url.ifEmpty { return@launch }
-          runCatching { RemoteRuntime.send(m.id, uniffi.captae_mobile.SendOptions(url = if (url.startsWith("http")) url else "https://$url", quality = null, format = null, audioOnly = a.kind == "audio", preset = null, title = a.title)) }
+        if (a.device != null) return
+        val m = s.realMac ?: run { s.sheet = Sheet.Computers; return }
+        // 手机上的素材发到电脑：发的是它的来源链接（电脑自己下一份），不传文件。
+        // 用带协议的完整地址（a.link，「分享链接」用的也是它）。a.url 是给界面显示的，去掉了协议和 www.，
+        // 原来拿它前面补上 https:// 发过去：只有 http 的、不带 www. 就打不开的网站，电脑上会下不了
+        val link = a.link.ifEmpty { a.url }.ifEmpty { return }
+        // 上一份还没发完就不再发（和输入卡的发送同一个标记）
+        if (s.sending) return
+        s.sending = true
+        scope.launch {
+          try {
+            RemoteRuntime.send(m.id, uniffi.captae_mobile.SendOptions(url = if (link.startsWith("http")) link else "https://$link", quality = null, format = null, audioOnly = a.kind == "audio", preset = null, title = a.title))
+            // 发出去了（电脑不在线时是进了「等它上线」）：到下载页，那里看得到这一条
+            s.showSentTo(m.id)
+          } catch (e: MobileException.Failed) {
+            // 没发成：提醒框里说原因（原来成功、失败都没有任何表示）。标题用现成的「发到<电脑名>」
+            s.notice = cjkFormat(context.getString(R.string.asset_send_mac), m.name) to e.detail.message
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            // 别的意外（核心内部出错）：原来是悄悄吞掉的，现在也说一声，不让它把 App 带崩。没有给人看的原因，用词表里那句通用的
+            android.util.Log.w("Captae", "发到电脑失败", e)
+            s.notice = cjkFormat(context.getString(R.string.asset_send_mac), m.name) to context.getString(R.string.fail_generic)
+          } finally {
+            s.sending = false
+          }
         }
       }
+      override fun shareLink(a: Asset) {
+        val link = a.link.ifEmpty { a.url }.ifEmpty { return }
+        AssetOps.shareText(context, if (link.startsWith("http")) link else "https://$link")
+      }
       override fun cancelSave(a: Asset) {
-        val m = s.macs.firstOrNull { it.id == a.device } ?: s.realMac ?: return
+        val m = (if (a.device != null) s.macs.firstOrNull { it.id == a.device } else s.realMac) ?: return
         RemoteRuntime.saves.value[m.id to a.id]?.let { RemoteRuntime.cancelSave(it.id) }
       }
     }
@@ -411,7 +567,7 @@ private fun Shell(s: AppState) {
       expandKey = stack.size,
     ) {
       when (top) {
-        null -> TabRoot(s, bar.allPaused)
+        null -> TabRoot(s, more, scope)
         is Screen.AssetDetail -> {
           // 电脑上的素材：存到手机的进度从 RemoteHub 来
           val saves by RemoteRuntime.saves.collectAsState()
@@ -419,7 +575,19 @@ private fun Shell(s: AppState) {
           val saving = top.saving ?: sv?.takeIf { it.state == uniffi.captae_mobile.SaveState.RUNNING || it.state == uniffi.captae_mobile.SaveState.PAUSED }
             ?.let { if (it.totalBytes > 0u) (it.gotBytes.toDouble() / it.totalBytes.toDouble()).toFloat() else 0f }
           val saved = sv?.state == uniffi.captae_mobile.SaveState.DONE
-          AssetDetailScreen(top.asset, top.remote, saving, s.macs.firstOrNull { it.id == top.device }?.name ?: s.mac?.name, onBack = { s.pop() }, saved = saved)
+          // 电脑上的素材在哪台电脑上（没写就是最近用过的那台）、它现在连不连得上
+          val dev = if (top.remote && !s.demo) top.device ?: s.realMac?.id else null
+          val owner = s.macs.firstOrNull { it.id == (top.device ?: dev) } ?: s.mac
+          // 同一条素材（哪怕从不同的入口进来）是同一页：换了素材才重建，播放、字幕的状态跟着这一页走
+          androidx.compose.runtime.key(top.remote, dev, top.asset.id) {
+            AssetDetailScreen(
+              top.asset, top.remote, saving, owner?.name, onBack = { s.pop() }, saved = saved,
+              device = dev, online = owner?.online == true, seek = top.seek, demo = s.demo,
+              // 「一打开就从第几秒放」只管这一次：用过就从这一页的记录里去掉。不去掉的话，切到别的标签再回来、
+              // 这一页重新组合时又会从那一秒自动放一遍
+              onSeekUsed = { stack.indexOfFirst { it === top }.takeIf { it >= 0 }?.let { stack[it] = top.copy(seek = null) } },
+            )
+          }
         }
         Screen.Settings -> SettingsScreen(
           onBack = { s.pop() },
@@ -430,16 +598,24 @@ private fun Shell(s: AppState) {
           demo = s.demo,
           pairedCount = s.macs.size,
         )
-        Screen.SettingsProxy -> ProxyScreen(onBack = { s.pop() }, initialManual = s.proxyManual, demo = s.demo)
-        Screen.SettingsAbout -> AboutScreen(onBack = { s.pop() })
+        Screen.SettingsProxy -> ProxyScreen(onBack = { s.pop() }, initialManual = s.proxyManual, demo = s.demo, hasServer = s.macs.any { it.server })
+        Screen.SettingsAbout -> AboutScreen(onBack = { s.pop() }, onLicense = { title, files -> s.push(Screen.License(title, files)) })
+        is Screen.License -> LicenseScreen(top.title, top.files, onBack = { s.pop() })
         Screen.PairScan -> {
           var status by remember { mutableStateOf<String?>(null) }
           var busy by remember { mutableStateOf(false) }
           val notCaptae = str(R.string.pair_not_captae)
           val pairing = str(R.string.pair_pairing)
+          // 附近发现到、还没配对的电脑。输配对码要发给显示它的那一台：只有一台就是它；不止一台时扫码页先让人选
+          // （原来固定发给第一台，发错了还白白用掉那一台的一次机会，错 5 次那个码就作废）
+          val nearby = RemoteRuntime.nearby.collectAsState().value
+          val codeFor = { n: uniffi.captae_mobile.NearbyComputer? -> s.sheet = Sheet.PairCode(name = n?.name, host = n?.hosts?.firstOrNull(), port = n?.port?.toInt() ?: 0) }
           ScanScreen(
             onBack = { s.pop() },
-            onCode = { s.sheet = Sheet.PairCode(name = RemoteRuntime.nearby.value.firstOrNull()?.name, host = RemoteRuntime.nearby.value.firstOrNull()?.hosts?.firstOrNull(), port = RemoteRuntime.nearby.value.firstOrNull()?.port?.toInt() ?: 0) },
+            onCode = { codeFor(nearby.firstOrNull()) },
+            codeChoices = if (s.demo) emptyList() else nearby.map { it.name },
+            // 按画出来的那一份名单取（nearby 这一次组合里读到的值），点的是第几颗就是第几台
+            onCodeChoice = { i -> nearby.getOrNull(i)?.let { codeFor(it) } },
             demo = s.demo,
             status = status,
             busy = busy,
@@ -470,9 +646,13 @@ private fun Shell(s: AppState) {
     val sheet = s.sheet
     val close = { s.sheet = null }
     // 详情 sheet 跟着任务实时变（快照里的那条换成最新的）；任务被取消、移除了就收起
-    val detail = (sheet as? Sheet.JobDetail)?.item?.let { snap -> if (s.demo) snap else s.items.firstOrNull { it.job.id == snap.job.id && it.where == snap.where } }
+    // 找「同一个任务」要连设备一起比（[DownloadItem.sameJob]）：手机和每台电脑的任务编号各自从 1 起，光比编号的话，
+    // 配了两台电脑时点后面那台的任务卡，详情和暂停、取消、重试、选清晰度都会落到前面那台同编号的任务上
+    val detail = (sheet as? Sheet.JobDetail)?.item?.let { snap -> if (s.demo) snap else s.items.firstOrNull { it.sameJob(snap) } }
     LaunchedEffect(sheet, detail == null) { if (sheet is Sheet.JobDetail && detail == null && !s.demo) s.sheet = null }
-    JobDetailSheet(item = detail, macName = s.macs.firstOrNull { it.id == detail?.device }?.name ?: s.mac?.name, onDismiss = close)
+    // 这一条要用到的那台：电脑 / 服务器上的任务是它所在的那台，这台手机上的是现在选的那台
+    val peer = s.macs.firstOrNull { it.id == detail?.device } ?: s.mac
+    JobDetailSheet(item = detail, macName = peer?.name, onDismiss = close, server = peer?.server == true)
     ShareSheet(
       sheet = sheet as? Sheet.Share,
       mac = s.mac,
@@ -485,9 +665,15 @@ private fun Shell(s: AppState) {
       macs = s.macs,
       onDismiss = { s.stopReading(); close() },
       onConnect = { s.sheet = Sheet.Computers },
-      onSubmit = { url, dest, fmt -> s.submit(url, dest, fmt, scope) },
+      onSubmit = { url, dest, fmt, section -> s.submit(url, dest, fmt, section, scope) },
+      sectionAllowed = { id -> s.can(id, uniffi.captae_mobile.Capability.SECTION) },
       onStop = { s.stopReading() },
+      sending = s.sending,
     )
+    // 要说一声的事（没能发到电脑）：居中的提醒框，一个「好」。关上以后还留着最后那一条，退场的那一小段接着画它
+    val lastNotice = remember { arrayOfNulls<Pair<String, String>>(1) }
+    s.notice?.let { lastNotice[0] = it }
+    (s.notice ?: lastNotice[0])?.let { n -> GlassAlert(isPresented = s.notice != null, onDismiss = { s.notice = null }, title = n.first, message = n.second) }
     ComputersSheet(
       visible = sheet == Sheet.Computers,
       macs = s.macs,
@@ -495,8 +681,10 @@ private fun Shell(s: AppState) {
       onDismiss = close,
       onScan = { s.sheet = null; s.push(Screen.PairScan) },
       onCode = { n -> s.sheet = if (n == null) Sheet.PairCode() else Sheet.PairCode(name = n.name, host = n.hosts.firstOrNull(), port = n.port.toInt()) },
-      onRename = { id, name -> RemoteRuntime.rename(id, name) },
+      // 演示数据下对话框照样弹（调试版看版式用），按了什么都不做
+      onRename = { id, name -> if (!s.demo) RemoteRuntime.rename(id, name) },
       onRemove = { id ->
+        if (s.demo) return@ComputersSheet
         RemoteRuntime.remove(id)
         // 正看着删掉的那台：退回全部设备（一台都不剩就是这台手机）
         if (s.scope == DeviceScope.Mac && s.selected?.id == id) { s.selectedMac = null; s.scope = if (s.macs.size > 1) DeviceScope.All else DeviceScope.Phone }
@@ -531,8 +719,7 @@ fun looksLikeLink(text: String): Boolean = text.length <= 4096 && LINK.matches(t
 
 /** 各标签的根页 */
 @Composable
-private fun TabRoot(s: AppState, allPaused: Boolean) {
-  val scope = rememberCoroutineScope()
+private fun TabRoot(s: AppState, more: MoreState, scope: CoroutineScope) {
   // 主页面的顶栏：左边设备菜单，右边「更多」（BRIEF 2.1）
   val navigation: @Composable () -> Unit = {
     DeviceTitleMenu(
@@ -546,7 +733,7 @@ private fun TabRoot(s: AppState, allPaused: Boolean) {
   }
   val trailing: @Composable RowScope.() -> Unit = {
     MoreButton(
-      allPaused = allPaused,
+      state = more,
       onPauseAll = { if (!s.demo) CaptaeRuntime.pauseAll() },
       onResumeAll = { if (!s.demo) CaptaeRuntime.resumeAll() },
       onClearDone = { if (!s.demo) CaptaeRuntime.clearDone() },
@@ -563,8 +750,10 @@ private fun TabRoot(s: AppState, allPaused: Boolean) {
       trailing = trailing,
       onOpen = { s.sheet = Sheet.JobDetail(it) },
       onConnect = { s.sheet = Sheet.Computers },
-      onSubmit = { url, dest, fmt -> s.submit(url, dest, fmt, scope) },
+      onSubmit = { url, dest, fmt, section -> s.submit(url, dest, fmt, section, scope) },
+      sectionAllowed = { id -> s.can(id, uniffi.captae_mobile.Capability.SECTION) },
       onTry = { url -> s.sheet = Sheet.Composer(url) },
+      sending = s.sending,
     )
     Tab.Library -> LibraryScreen(
       scope = s.scope,
@@ -573,6 +762,12 @@ private fun TabRoot(s: AppState, allPaused: Boolean) {
       kind = s.libKind,
       onKind = { s.libKind = it },
       onLoadMore = if (s.demo) null else ({ scope.launch { s.loadMoreLibrary() } }),
+      categories = s.shownCategories,
+      category = s.libCategory,
+      onCategory = { s.libCategory = it },
+      sort = s.libSort,
+      onSort = { s.libSort = it },
+      onLoadMoreMac = if (s.demo) null else ({ id -> scope.launch { s.loadMoreMacLibrary(id) } }),
       macs = s.macSections,
       selected = s.selected?.id,
       navigation = navigation,
@@ -585,11 +780,13 @@ private fun TabRoot(s: AppState, allPaused: Boolean) {
       initialQuery = s.query,
       items = s.items,
       phone = s.phoneAssets,
-      mac = s.mac,
+      mac = s.selected ?: s.mac,
+      macs = s.macs,
       macAssets = s.macSections.flatMap { it.assets },
       searchPhone = if (s.demo) null else ({ q -> CaptaeRuntime.library(null, q, 50, 0).items.map { it.toAsset() } }),
+      can = { d, c -> s.can(d, c) },
       onOpenJob = { s.sheet = Sheet.JobDetail(it) },
-      onOpenAsset = { a, remote -> s.push(Screen.AssetDetail(a, remote, device = a.device)) },
+      onOpenAsset = { a, remote, seek -> s.push(Screen.AssetDetail(a, remote, device = a.device, seek = seek)) },
     )
   }
 }

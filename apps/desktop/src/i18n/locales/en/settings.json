@@ -67,25 +67,14 @@
   "代理地址": "Proxy address",
   "http://127.0.0.1:7890 或 socks5://127.0.0.1:1080": "http://127.0.0.1:7890 or socks5://127.0.0.1:1080",
   "要写成 协议://地址:端口，比如 http://127.0.0.1:7890": "Use the form protocol://address:port, e.g. http://127.0.0.1:7890",
-  "下载引擎": "Download engine",
-  "没找到下载组件，重新安装 Captae 可以修好": "Download components not found. Reinstalling Captae fixes this",
   "正在检查…": "Checking…",
-  "用的是你在设置里指定的 yt-dlp，不会自动更新": "Using the yt-dlp set in your settings, which doesn't update automatically",
   "正在检查更新…": "Checking for updates…",
-  "有新版{version}": "New version available: {version}",
   "上次没检查成：{error}": "Last check failed: {error}",
   "已经是最新的 · 上次检查：{when}": "Up to date · Last checked {when}",
-  "网站改版以后，要新版的下载引擎才读得到视频": "When sites change, a newer download engine is needed to read their videos",
-  "下载引擎已更新到{version}": "Download engine updated to {version}",
   "之后的下载都用新版本": "New downloads will use the new version",
   "这次没有检查": "Didn't check this time",
   "没有更新": "Not updated",
   "检查更新": "Check for updates",
-  "自动更新下载引擎": "Update the download engine automatically",
-  "网站改版后旧版本会读不到视频。每天查一次，核对官方签名后才换，新版出问题会自动换回旧版": "After sites change, older versions can't read videos. Checks once a day, switches only after verifying the official signature, and goes back to the old version if the new one has problems",
-  "没找到": "Not found",
-  "读取 YouTube 用": "Used for YouTube",
-  "YouTube 可能读不了": "YouTube may not work",
   "字幕": "Subtitles",
   "可以用 · 在这台电脑上识别，不上传": "Ready · Runs on this computer, nothing is uploaded",
   "「{name}」模型还没下载 · {size}": "“{name}” model not downloaded yet · {size}",
@@ -122,9 +111,8 @@
   "上次连接：{when}": "Last connected {when}",
   "{day}配对": "Paired {day}",
   "用手机扫这个二维码": "Scan this QR code with your phone",
-  "在手机上打开 Captae › 管理电脑 › 添加电脑": "On your phone, open Captae › Manage Computers › Add Computer",
+  "在手机上打开 Captae › 管理设备 › 添加电脑": "On your phone, open Captae › Manage Devices › Add Computer",
   "或者在手机上输入配对码": "Or enter this pairing code on your phone",
-  "配对码": "Pairing code",
   "配对码输错 5 次，已经作废。二维码还能用，也可以换一个": "The code was entered wrong 5 times and no longer works. The QR code still works, or get a new one",
   "{time} 后换新的": "New code in {time}",
   "换一个§换一个新的配对码": "New code",
@@ -165,5 +153,25 @@
   "收起说明": "Hide notes",
   "{version} 有什么新内容": "What's new in {version}",
   "用显卡加速转换": "Use the graphics card to convert",
-  "转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码": "Converting and burning in subtitles use the graphics card: much faster, with slightly larger files. If it can't, Captae switches back to regular encoding"
+  "转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码": "Converting and burning in subtitles use the graphics card: much faster, with slightly larger files. If it can't, Captae switches back to regular encoding",
+  "socks 代理下，直链用 Captae 自己的下载器（不走 aria2 加速）；「只下一段」和录一部分直播不支持 socks，要用的话换成 http 代理": "With a SOCKS proxy, direct links use Captae's own downloader (no aria2 acceleration). “Download only part” and recording some live streams don't work over SOCKS; switch to an HTTP proxy for those",
+  "{site} {n} 个§导入 cookies.txt 以后：这个网站导入了几个 cookie": {
+    "one": "{site} ({n} cookie)",
+    "other": "{site} ({n} cookies)"
+  },
+  "另外{n}个网站 Captae 不认得，没有导入": {
+    "one": "{n} other site isn't one Captae knows and wasn't imported",
+    "other": "{n} other sites aren't ones Captae knows and weren't imported"
+  },
+  "导入了{n}个网站的登录状态": {
+    "one": "Imported sign-in for {n} site",
+    "other": "Imported sign-in for {n} sites"
+  },
+  "没有导入": "Couldn't import",
+  "选一个 Netscape 格式的 cookies.txt（浏览器扩展、yt-dlp 导出的都行）。只导入 Captae 认得的网站，登录状态只存在这台电脑上": "Choose a Netscape-format cookies.txt (exported by a browser extension or yt-dlp). Only sites Captae knows are imported, and the sign-in stays on this computer",
+  "导入 cookies.txt…": "Import cookies.txt…",
+  "{n}个过期的 cookie 没有导入": {
+    "one": "{n} expired cookie wasn't imported",
+    "other": "{n} expired cookies weren't imported"
+  }
 }

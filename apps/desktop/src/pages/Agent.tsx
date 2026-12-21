@@ -14,8 +14,33 @@ import { Access, Connect } from "./agent/Connect";
 import { clientName, mcpLine } from "./agent/model";
 import { Presets } from "./agent/Presets";
 import { Advanced, Tools } from "./agent/Tools";
+// 网页版 1.0 不做 AI 助手连服务器（用户定的）：这一页和侧栏里的入口都藏掉。预设是下载用的，不能跟着没了，
+// 所以网页版里 #/agent 只剩「预设」一块，标题也叫「预设」，从侧栏「预设 › 管理」和输入框的「管理预设…」过来
+import { WEB } from "@/web/env";
 
 export function Agent() {
+  return WEB ? <WebPresets /> : <DesktopAgent />;
+}
+
+function WebPresets() {
+  const info = useAgentInfo();
+  return (
+    <main className="cp-main solo">
+      <div className="cp-col cp-page">
+        <Topbar title={t("预设")} />
+        <div className="cp-page-in">
+          <div className="cp-page-grid" data-single>
+            <div className="cp-page-main">
+              <Presets info={info} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function DesktopAgent() {
   const on = useApp((s) => s.settings?.mcpOn ?? true);
   const clients = useClients();
   const info = useAgentInfo();

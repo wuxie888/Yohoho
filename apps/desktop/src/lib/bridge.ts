@@ -8,6 +8,8 @@ import { t } from "@/i18n";
 import type { CaptaeEvent } from "./types";
 
 export const native = isTauri();
+/** 是不是经 HTTP 连着自己部署的 Captae 服务器（网页版的 web/bridge.ts 里是 true）。这里是桌面端和演示构建，一直是 false */
+export const http = false;
 export type Platform = "mac" | "win" | "linux";
 const detected: Platform = /Mac/.test(navigator.platform) ? "mac" : /Win/.test(navigator.platform) ? "win" : "linux";
 /** 在浏览器里看演示数据时可以用 `&os=win` / `&os=linux` / `&os=mac` 换成别的系统（窗口按钮、说法、快捷键写法），截图核对用；Captae 里永远按真实的系统 */
@@ -56,6 +58,21 @@ export function listenEvents(fn: (ev: CaptaeEvent) => void): () => void {
   return () => undefined;
 }
 
+/** 桌面端播放器的状态（事件 captae://player，只有 Captae 里有；结构见 pages/library/player/model.ts 的 PlayerPush）。返回取消订阅的函数 */
+export function listenPlayer<T>(fn: (s: T) => void): () => void {
+  if (!native) return () => undefined;
+  let off: (() => void) | null = null;
+  let dead = false;
+  listen<T>("captae://player", (e) => fn(e.payload)).then((u) => {
+    if (dead) u();
+    else off = u;
+  });
+  return () => {
+    dead = true;
+    off?.();
+  };
+}
+
 /** 本地文件路径 → <img>/<video> 能用的地址；网址原样返回 */
 export function fileSrc(p?: string | null): string {
   if (!p) return "";
@@ -70,7 +87,9 @@ export function reportError(msg: string) {
 }
 
 if (native) {
-  addEventListener("error", (e) => reportError(`${e.message} @ ${(e.filename || "").split("/").pop()}:${e.lineno}`));
+  // 「ResizeObserver loop completed with undelivered notifications」不是错：在回调里改了被看着的元素的大小（顶栏放不下时换成两行，shell/Topbar.tsx），
+  // 浏览器把这一次的通知挪到下一帧再发，顺带往 window 上派一条 error。不写进日志
+  addEventListener("error", (e) => /^ResizeObserver loop/.test(e.message) || reportError(`${e.message} @ ${(e.filename || "").split("/").pop()}:${e.lineno}`));
   addEventListener("unhandledrejection", (e) => reportError("promise: " + ((e.reason && (e.reason.stack || e.reason)) ?? "")));
 }
 
@@ -78,6 +97,11 @@ if (native) {
 export function copyText(text: string): Promise<void> {
   if (native) return tauriInvoke("copy_text", { text });
   return navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error(t("剪贴板不可用")));
+}
+
+/** 读系统剪贴板里的文字（下载页的「粘贴」）。桌面端问后端；演示构建问演示后端 */
+export function readClipboard(): Promise<string> {
+  return invoke<string>("read_clipboard");
 }
 
 /** 用系统浏览器打开网址 */

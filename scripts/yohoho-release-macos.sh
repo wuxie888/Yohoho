@@ -11,7 +11,7 @@
 #
 # 用法：scripts/yohoho-release-macos.sh
 # 需要：Rust、Node（apps/desktop 里 npm ci 过）、Python 3.11 以上（dmgbuild 要求；用 PYTHON=<路径> 指定）、
-#       pkg-config（准备附带程序时从源码编 aria2 要用）
+#       pkg-config（准备附带程序时从源码编 aria2、libmpv 要用，见 fetch-sidecars.sh）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +36,8 @@ CARGO_ENCODED_RUSTFLAGS="$(IFS=$'\x1f'; echo "${rust_flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS
 export CFLAGS="${CFLAGS:-} ${c_flags[*]}"
 export CXXFLAGS="${CXXFLAGS:-} ${c_flags[*]}"
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
+# 1.0 起最低 macOS 12.3（搜画面链接的 ONNX Runtime 要求，同 build-release.sh）
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.3}"
 
 identity="${YOHOHO_SIGN_IDENTITY:--}"
 echo "签名：$([[ "$identity" == "-" ]] && echo "只做本地签名，不公证" || echo "$identity")"
@@ -127,10 +128,11 @@ echo "检查 ${app}"
 check "名字是 $NAME" '[[ "$(plutil -extract CFBundleName raw -o - "$plist")" == "$NAME" ]]'
 check "版本是 $ver" '[[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" == "$ver" ]]'
 check "Bundle ID 是 app.yohoho.desktop" '[[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == "app.yohoho.desktop" ]]'
-check "最低系统 12.0" '[[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$plist")" == "12.0" ]]'
+check "最低系统 12.3" '[[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$plist")" == "12.3" ]]'
 for b in captae ffmpeg ffprobe aria2c deno; do
   check "附带 $b" '[[ -x "$app/Contents/MacOS/$b" ]]'
 done
+check "附带播放器 libmpv" '[[ -f "$app/Contents/Frameworks/libmpv.2.dylib" ]]'
 check "附带 yt-dlp" '[[ -x "$app/Contents/Resources/yt-dlp/yt-dlp_macos" ]]'
 check "附带浏览器插件（Yohoho）" 'grep -q "\"name\": \"Yohoho\"" "$app/Contents/Resources/extension/manifest.json"'
 check "附带许可证" '[[ -f "$app/Contents/Resources/LICENSE" && -d "$app/Contents/Resources/licenses" ]]'

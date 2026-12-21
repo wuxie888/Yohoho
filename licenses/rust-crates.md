@@ -7,36 +7,37 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 把这个 crate 自带的许可证文件原样附在文末。所有 crate 都没有改过，源码在各自的仓库和 crates.io 上对应的版本里
 （MPL-2.0 的几个也一样：没有改动，源码见表里的仓库地址）。
 
-一共 573 个。许可证表达式的分布：
+一共 611 个。许可证表达式的分布：
 
-- MIT OR Apache-2.0：255
-- MIT：134
-- Apache-2.0 OR MIT：73
+- MIT OR Apache-2.0：274
+- MIT：139
+- Apache-2.0 OR MIT：74
+- MIT/Apache-2.0：21
 - Unicode-3.0：18
-- MIT/Apache-2.0：16
 - Zlib OR Apache-2.0 OR MIT：14
+- Unlicense OR MIT：7
 - BSD-3-Clause：7
-- Unlicense OR MIT：5
+- Apache-2.0：7
 - MPL-2.0：5
-- Apache-2.0：4
 - BSL-1.0：3
-- Zlib：3
+- Apache-2.0/MIT：3
 - Apache-2.0 OR ISC OR MIT：3
+- ISC：3
 - MIT OR Apache-2.0 OR Zlib：3
 - CC0-1.0 OR MIT-0 OR Apache-2.0：2
-- Apache-2.0/MIT：2
+- Zlib：2
 - Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT：2
+- Apache-2.0 OR MIT OR Zlib：2
 - MIT OR Zlib OR Apache-2.0：2
 - BSD-3-Clause OR Apache-2.0：2
 - BSD-3-Clause OR MIT OR Apache-2.0：2
-- ISC：2
 - Unlicense/MIT：2
 - BSD-2-Clause OR Apache-2.0 OR MIT：2
 - 0BSD OR MIT OR Apache-2.0：1
 - BSD-3-Clause AND MIT：1
 - BSD-3-Clause/MIT：1
-- AGPL-3.0-or-later：1
 - Apache-2.0 AND MIT：1
+- (Apache-2.0 OR MIT) AND BSD-3-Clause：1
 - Apache-2.0 / MIT：1
 - MIT OR BSD-3-Clause：1
 - MIT AND BSD-3-Clause：1
@@ -52,14 +53,16 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | aes | 0.8.4 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-ciphers | Copyright (c) 2018 Artyom Pavlov |
 | aes-gcm | 0.10.3 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/AEADs | Copyright (c) 2019 The RustCrypto Project Developers |
 | aes-kw | 0.2.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/key-wraps/tree/aes-kw | Copyright (c) 2021-2022 RustCrypto Developers |
+| ahash | 0.8.15 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/tkaitchuck/ahash | Copyright (c) 2018 Tom Kaitchuck |
 | aho-corasick | 1.1.5 | 全部 | Unlicense OR MIT | MIT | https://github.com/BurntSushi/aho-corasick | Copyright (c) 2015 Andrew Gallant |
 | alloc-no-stdlib | 3.0.0 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib | Copyright (c) 2016 Dropbox, Inc. |
 | alloc-stdlib | 0.3.0 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib | 作者：Daniel Reiter Horn |
 | anyhow | 1.0.104 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/anyhow | 作者：David Tolnay |
 | argon2 | 0.5.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/password-hashes/tree/master/argon2 | Copyright (c) 2021-2024 The RustCrypto Project Developers |
+| arraydeque | 0.5.1 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/andylokandy/arraydeque | Copyright (c) 2018 Andy Lok <andylokandy@hotmail.com> |
 | async-broadcast | 0.7.2 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/smol-rs/async-broadcast | Copyright 2020 Yoshua Wuyts；Copyright (c) 2020 Yoshua Wuyts |
 | async-channel | 2.5.0 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-channel | 作者：Stjepan Glavina |
-| async-executor | 1.14.0 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-executor | 作者：Stjepan Glavina、John Nunley |
+| async-executor | 1.14.1 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-executor | 作者：Stjepan Glavina、John Nunley |
 | async-io | 2.6.0 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-io | 作者：Stjepan Glavina |
 | async-lock | 3.4.2 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-lock | 作者：Stjepan Glavina |
 | async-process | 2.5.0 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/async-process | 作者：Stjepan Glavina |
@@ -73,6 +76,7 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | axum | 0.8.9 | 全部 | MIT | MIT | https://github.com/tokio-rs/axum | Copyright (c) 2019 axum Contributors |
 | axum-core | 0.5.6 | 全部 | MIT | MIT | https://github.com/tokio-rs/axum | Copyright (c) 2019–2025 axum Contributors |
 | base16ct | 0.2.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/base16ct | Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com)；Copyright (c) 2022 The RustCrypto Project Developers |
+| base64 | 0.13.1 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/marshallpierce/rust-base64 | Copyright (c) 2015 Alice Maz |
 | base64 | 0.21.7 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/marshallpierce/rust-base64 | Copyright (c) 2015 Alice Maz |
 | base64 | 0.22.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/marshallpierce/rust-base64 | Copyright (c) 2015 Alice Maz |
 | base64 | 0.23.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/marshallpierce/rust-base64 | Copyright (c) 2025 Alice Maz, Marshall Pierce |
@@ -103,35 +107,38 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | cairo-sys-rs | 0.18.2 | Linux | MIT | MIT | https://github.com/gtk-rs/gtk-rs-core | 作者：The gtk-rs Project Developers |
 | camellia | 0.1.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-ciphers | Copyright (c) 2021 Shun Sakai |
 | camino | 1.2.6 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/camino-rs/camino | 作者：Without Boats、Ashley Williams、Steve Klabnik、Rain |
-| captae-remote | 0.5.0 | 全部 | AGPL-3.0-or-later | AGPL-3.0-or-later | https://crates.io/crates/captae-remote | — |
 | cargo-platform | 0.1.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/cargo | — |
 | cargo_metadata | 0.19.2 | 全部 | MIT | MIT | https://github.com/oli-obk/cargo_metadata | 作者：Oliver Schneider |
 | cast5 | 0.11.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-ciphers | Copyright (c) 2018-2019 Friedel Ziegelmayer；Copyright (c) 2018-2019 The RustCrypto Project Developers |
+| castaway | 0.2.4 | 全部 | MIT | MIT | https://github.com/sagebind/castaway | Copyright (c) 2021 Stephen M. Coakley |
 | cbc | 0.1.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-modes | Copyright (c) 2018-2022 RustCrypto Developers；Copyright (c) 2018 Artyom Pavlov |
 | cfb | 0.14.0 | 全部 | MIT | MIT | https://github.com/mdsteele/rust-cfb | Copyright (c) 2017 Matthew D. Steele |
 | cfb-mode | 0.8.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-modes | Copyright (c) 2018-2022 RustCrypto Developers；Copyright (c) 2018 Artyom Pavlov |
 | cfg-if | 1.0.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/cfg-if | Copyright (c) 2014 Alex Crichton |
-| chrono | 0.4.45 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/chronotope/chrono | Copyright (c) 2014, Kang Seonghoon. |
 | cipher | 0.4.4 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits | Copyright (c) 2016-2020 RustCrypto Developers |
 | clipboard-rs | 0.3.5 | 全部 | MIT | MIT | https://github.com/ChurchTao/clipboard-rs | Copyright (c) 2024 桃树夭 |
-| clipboard-win | 5.4.1 | Windows | BSL-1.0 | BSL-1.0 | https://github.com/DoumanAsh/clipboard-win | 作者：Douman |
+| clipboard-win | 5.4.3 | Windows | BSL-1.0 | BSL-1.0 | https://github.com/DoumanAsh/clipboard-win | 作者：Douman |
 | cmac | 0.7.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/MACs | Copyright (c) 2017 Artyom Pavlov |
+| compact_str | 0.9.1 | 全部 | MIT | MIT | https://github.com/ParkMyCar/compact_str | Copyright (c) 2021 Parker Timmerman |
 | concurrent-queue | 2.5.0 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/concurrent-queue | 作者：Stjepan Glavina、Taiki Endo、John Nunley |
 | const-oid | 0.10.3 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats | Copyright (c) 2020-2026 The RustCrypto Project Developers |
 | const-oid | 0.9.6 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/const-oid | Copyright (c) 2020-2022 The RustCrypto Project Developers |
-| constant_time_eq | 0.6.2 | Windows | CC0-1.0 OR MIT-0 OR Apache-2.0 | Apache-2.0 | https://codeberg.org/cesarb/constant_time_eq | 作者：Cesar Eduardo Barros |
+| constant_time_eq | 0.6.2 | 全部 | CC0-1.0 OR MIT-0 OR Apache-2.0 | Apache-2.0 | https://codeberg.org/cesarb/constant_time_eq | 作者：Cesar Eduardo Barros |
 | convert_case | 0.10.0 | 全部 | MIT | MIT | https://github.com/rutrum/convert-case | Copyright (c) 2025 rutrum |
-| cookie | 0.18.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/SergioBenitez/cookie-rs | Copyright 2017 Sergio Benitez；Copyright 2014 Alex Chricton；Copyright (c) 2017 Sergio Benitez；Copyright (c) 2014 Alex Crichton |
+| cookie | 0.18.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/SergioBenitez/cookie-rs | Copyright 2017 Sergio Benitez；Copyright 2014 Alex Chricton；Copyright (c) 2017 Sergio Benitez；Copyright (c) 2014 Alex Crichton |
 | core-foundation | 0.10.1 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/servo/core-foundation-rs | Copyright (c) 2012-2013 Mozilla Foundation |
 | core-foundation | 0.9.4 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/servo/core-foundation-rs | Copyright (c) 2012-2013 Mozilla Foundation |
 | core-foundation-sys | 0.8.7 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/servo/core-foundation-rs | Copyright (c) 2012-2013 Mozilla Foundation |
 | core-graphics | 0.25.0 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/servo/core-foundation-rs | Copyright (c) 2012-2013 Mozilla Foundation |
 | core-graphics-types | 0.2.0 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/servo/core-foundation-rs | Copyright (c) 2012-2013 Mozilla Foundation |
+| core_detect | 1.0.0 | Windows + Linux | MIT/Apache-2.0 | MIT | https://github.com/thomcc/core_detect | Copyright (c) 2017-2020 The Rust Project Developers |
 | cpufeatures | 0.2.17 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/utils | Copyright (c) 2020-2025 The RustCrypto Project Developers |
 | cpufeatures | 0.3.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/utils | Copyright (c) 2020-2026 The RustCrypto Project Developers |
 | crc24 | 0.1.6 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/sellibitze/crc24-rs.git | 作者：Sebastian Gesemann |
 | crc32fast | 1.5.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/srijs/rust-crc32fast | Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors |
 | crossbeam-channel | 0.5.17 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam | Copyright (c) 2019 The Crossbeam Project Developers；copyright protection under copyright law or other applicable laws.；Copyright (c) 2009 The Go Authors. All rights reserved. |
+| crossbeam-deque | 0.8.8 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam | Copyright (c) 2019 The Crossbeam Project Developers |
+| crossbeam-epoch | 0.9.21 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam | Copyright (c) 2019 The Crossbeam Project Developers |
 | crossbeam-utils | 0.8.23 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam | Copyright (c) 2019 The Crossbeam Project Developers |
 | crypto-bigint | 0.5.5 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/crypto-bigint | Copyright (c) 2021 The RustCrypto Project Developers |
 | crypto-common | 0.1.7 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits | Copyright (c) 2021 RustCrypto Developers |
@@ -143,12 +150,14 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | curve25519-dalek | 4.1.3 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek | Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.；Copyright (c) 2016-2021 Henry de Valence. All rights reserved.；Copyright (c) 2012 The Go Authors. All rights reserved. |
 | curve25519-dalek-derive | 0.1.1 | Windows + Linux | MIT/Apache-2.0 | MIT | https://github.com/dalek-cryptography/curve25519-dalek | — |
 | cx448 | 0.1.1 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dignifiedquire/cx448 | — |
+| daachorse | 3.0.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/daac-tools/daachorse | 作者：Koichi Akabe、Shunsuke Kanda |
 | darling | 0.20.11 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
 | darling | 0.24.1 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
 | darling_core | 0.20.11 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
 | darling_core | 0.24.1 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
 | darling_macro | 0.20.11 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
 | darling_macro | 0.24.1 | 全部 | MIT | MIT | https://github.com/TedDriggs/darling | Copyright (c) 2017 Ted Driggs |
+| dary_heap | 0.3.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/hanmertens/dary_heap | 作者：Han Mertens |
 | data-encoding | 2.11.1 | 全部 | MIT | MIT | https://github.com/ia0/data-encoding | Copyright (c) 2015-2020 Julien Cretin；Copyright (c) 2017-2020 Google Inc. |
 | dbl | 0.3.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/utils | Copyright (c) 2018-2019 The RustCrypto Project Developers |
 | dbus | 0.9.12 | Linux | Apache-2.0/MIT | MIT | https://github.com/diwic/dbus-rs | Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors；Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors |
@@ -180,8 +189,10 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | ecdsa | 0.16.9 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures/tree/master/ecdsa | Copyright 2018-2022 RustCrypto Developers；Copyright (c) 2018-2022 RustCrypto Developers |
 | ed25519 | 2.2.3 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures/tree/master/ed25519 | Copyright 2018-2022 RustCrypto Developers；Copyright (c) 2018-2023 RustCrypto Developers |
 | ed25519-dalek | 2.2.0 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek | Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved. |
+| either | 1.19.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rayon-rs/either | Copyright (c) 2015 |
 | elliptic-curve | 0.13.8 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/traits/tree/master/elliptic-curve | Copyright (c) 2020-2022 RustCrypto Developers |
 | embed_plist | 1.2.2 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/nvzqz/embed-plist-rs | Copyright (c) 2020 Nikolai Vazquez |
+| encoding_rs | 0.8.44 | 全部 | (Apache-2.0 OR MIT) AND BSD-3-Clause | MIT + BSD-3-Clause | https://github.com/hsivonen/encoding_rs | Copyright Mozilla Foundation；Copyright © WHATWG (Apple, Google, Mozilla, Microsoft). |
 | endi | 1.1.1 | Linux | MIT | MIT | https://github.com/zeenix/endi | 作者：Zeeshan Ali Khan |
 | enumflags2 | 0.7.12 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/meithecatte/enumflags2 | Copyright 2017-2023 Maik Klein, Maja Kądziołka；Copyright (c) 2017-2023 Maik Klein, Maja Kądziołka |
 | enumflags2_derive | 0.7.12 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/meithecatte/enumflags2 | Copyright [2017] [Maik Klein]；Copyright (c) 2017 Maik Klein |
@@ -189,6 +200,7 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | erased-serde | 0.4.10 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/erased-serde | 作者：David Tolnay |
 | errno | 0.3.14 | macOS + Linux | MIT OR Apache-2.0 | MIT | https://github.com/lambda-fairy/rust-errno | Copyright (c) 2014 Chris Wong |
 | error-code | 3.4.0 | Windows | BSL-1.0 | BSL-1.0 | https://github.com/DoumanAsh/error-code | 作者：Douman |
+| esaxx-rs | 0.1.10 | 全部 | Apache-2.0 | Apache-2.0 | https://github.com/Narsil/esaxx-rs | 作者：Nicolas Patry |
 | event-listener | 5.4.2 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/event-listener | 作者：Stjepan Glavina、John Nunley |
 | event-listener-strategy | 0.5.4 | Linux | Apache-2.0 OR MIT | MIT | https://github.com/smol-rs/event-listener-strategy | 作者：John Nunley |
 | fallible-iterator | 0.3.0 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/sfackler/rust-fallible-iterator | Copyright (c) 2015 The rust-openssl-verify Developers |
@@ -201,12 +213,11 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | filetime | 0.2.30 | macOS + Linux | MIT/Apache-2.0 | MIT | https://github.com/alexcrichton/filetime | Copyright (c) 2014 Alex Crichton |
 | flate2 | 1.1.10 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/flate2-rs | Copyright (c) 2014-2026 Alex Crichton |
 | fnv | 1.0.7 | 全部 | Apache-2.0 / MIT | MIT | https://github.com/servo/rust-fnv | Copyright (c) 2017 Contributors |
-| foldhash | 0.1.5 | 全部 | Zlib | Zlib | https://github.com/orlp/foldhash | Copyright (c) 2024 Orson Peters |
 | foldhash | 0.2.0 | 全部 | Zlib | Zlib | https://github.com/orlp/foldhash | Copyright (c) 2024 Orson Peters |
 | foreign-types | 0.5.0 | macOS | MIT/Apache-2.0 | MIT | https://github.com/sfackler/foreign-types | Copyright (c) 2017 The foreign-types Developers |
 | foreign-types-macros | 0.2.4 | macOS | MIT/Apache-2.0 | MIT | https://github.com/sfackler/foreign-types | Copyright (c) 2017 The foreign-types Developers |
 | foreign-types-shared | 0.3.1 | macOS | MIT/Apache-2.0 | MIT | https://github.com/sfackler/foreign-types | Copyright (c) 2017 The foreign-types Developers |
-| form_urlencoded | 1.2.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-url | Copyright (c) 2013-2016 The rust-url developers |
+| form_urlencoded | 1.2.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-url | Copyright (c) 2013-2016 The rust-url developers |
 | funty | 2.0.0 | 全部 | MIT | MIT | https://github.com/myrrlyn/funty | Copyright (c) 2020 myrrlyn (Alexander Payne) |
 | futures-channel | 0.3.34 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/futures-rs | Copyright (c) 2016 Alex Crichton；Copyright (c) 2017 The Tokio Authors |
 | futures-core | 0.3.34 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/futures-rs | Copyright (c) 2016 Alex Crichton；Copyright (c) 2017 The Tokio Authors |
@@ -243,9 +254,8 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | gtk3-macros | 0.18.2 | Linux | MIT | MIT | https://github.com/gtk-rs/gtk3-rs | 作者：The gtk-rs Project Developers |
 | half | 2.7.1 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/VoidStarKat/half-rs | 作者：Kathryn Long |
 | hashbrown | 0.12.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/hashbrown | Copyright (c) 2016 Amanieu d'Antras |
-| hashbrown | 0.15.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/hashbrown | Copyright (c) 2016 Amanieu d'Antras |
 | hashbrown | 0.17.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/hashbrown | Copyright (c) 2016 Amanieu d'Antras |
-| hashlink | 0.10.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/kyren/hashlink | 作者：kyren |
+| hashlink | 0.12.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/djc/hashlink | — |
 | heck | 0.4.1 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/withoutboats/heck | Copyright (c) 2015 The Rust Project Developers |
 | heck | 0.5.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/withoutboats/heck | Copyright (c) 2015 The Rust Project Developers |
 | hex | 0.4.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/KokaKiwi/rust-hex | Copyright (c) 2013-2014 The Rust Project Developers.；Copyright (c) 2015-2020 The rust-hex Developers |
@@ -262,7 +272,6 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | hyper | 1.11.1 | 全部 | MIT | MIT | https://github.com/hyperium/hyper | Copyright (c) 2014-2026 Sean McArthur |
 | hyper-rustls | 0.27.10 | 全部 | Apache-2.0 OR ISC OR MIT | MIT | https://github.com/rustls/hyper-rustls | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>；Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com> |
 | hyper-util | 0.1.21 | 全部 | MIT | MIT | https://github.com/hyperium/hyper-util | Copyright (c) 2023-2025 Sean McArthur |
-| iana-time-zone | 0.1.65 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/strawlab/iana-time-zone | Copyright 2020 Andrew Straw；Copyright (c) 2020 Andrew D. Straw |
 | ico | 0.6.0 | 全部 | MIT | MIT | https://github.com/mdsteele/rust-ico | Copyright (c) 2018 Matthew D. Steele |
 | icu_collections | 2.3.0 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
 | icu_locale_core | 2.3.0 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
@@ -284,9 +293,12 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | ipnet | 2.12.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/krisprice/ipnet | Copyright 2017 Juniper Networks, Inc. |
 | is-docker | 0.2.0 | Linux | MIT | MIT | https://github.com/TheLarkInn/is-docker | Copyright (c) 2023 Sean Larkin |
 | is-wsl | 0.4.0 | Linux | MIT | MIT | https://github.com/TheLarkInn/is-wsl | Copyright (c) 2023 Sean Larkin |
+| itertools | 0.14.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-itertools/itertools | Copyright (c) 2015 |
 | itoa | 1.0.18 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/itoa | 作者：David Tolnay |
 | javascriptcore-rs | 1.1.2 | Linux | MIT | MIT | https://github.com/tauri-apps/javascriptcore-rs | Copyright (c) 2013-2021, The Gtk-rs Project Developers.；Copyright (c) 2021, Tauri Programme within The Commons Conservancy. |
 | javascriptcore-rs-sys | 1.1.1 | Linux | MIT | MIT | https://github.com/tauri-apps/javascriptcore-rs | Copyright (c) 2013-2017, The Gtk-rs Project Developers. |
+| jiff | 1.1.0 | Linux | Unlicense OR MIT | MIT | https://github.com/BurntSushi/jiff | Copyright (c) 2015 Andrew Gallant |
+| jiff-core | 1.1.0 | Linux | Unlicense OR MIT | MIT | https://github.com/BurntSushi/jiff | Copyright (c) 2015 Andrew Gallant |
 | json-patch | 4.2.0 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/idubrov/json-patch | Copyright (c) 2017 Ivan Dubrov |
 | jsonptr | 0.7.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/chanced/jsonptr | Copyright 2024 Chance Dinkins；Copyright (c) 2022 Chance Dinkins |
 | k256 | 0.13.4 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves/tree/master/k256 | Copyright (c) 2020-2024 RustCrypto Developers |
@@ -295,12 +307,17 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | lazy_static | 1.5.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang-nursery/lazy-static.rs | Copyright (c) 2010 The Rust Project Developers |
 | libc | 0.2.189 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/libc | Copyright (c) The Rust Project Developers |
 | libdbus-sys | 0.2.7 | Linux | Apache-2.0/MIT | MIT | https://github.com/diwic/dbus-rs | Copyright 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors；Copyright (c) 2014-2018 David Henningsson <diwic@ubuntu.com> and other contributors |
+| libloading | 0.9.1 | Windows + Linux | ISC | ISC | https://github.com/nagisa/rust_libloading/ | Copyright © 2015, Simonas Kazlauskas |
 | libm | 0.2.16 | 全部 | MIT | MIT | https://github.com/rust-lang/compiler-builtins | Copyright (c) 2018 Jorge Aparicio；copyright:；Copyright © 2005-2020 Rich Felker, et al.；Copyright © 1993,2004 Sun Microsystems or；Copyright © 2003-2011 David Schultz or；Copyright © 2003-2009 Steven G. Kargl or；Copyright © 2003-2009 Bruce D. Evans or；Copyright © 2008 Stephen L. Moshier or；Copyright © 2017-2018 Arm Limited |
-| libsqlite3-sys | 0.35.0 | 全部 | MIT | MIT | https://github.com/rusqlite/rusqlite | Copyright (c) 2014 The rusqlite developers |
+| libsqlite3-sys | 0.39.1 | 全部 | MIT | MIT | https://github.com/rusqlite/rusqlite | Copyright (c) 2014 The rusqlite developers |
 | linux-raw-sys | 0.12.1 | Linux | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | https://github.com/sunfishcode/linux-raw-sys | 作者：Dan Gohman |
 | litemap | 0.8.3 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
 | lock_api | 0.4.14 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot | Copyright (c) 2016 The Rust Project Developers |
+| lofty | 0.25.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Serial-ATA/lofty-rs | 作者：Serial |
+| lofty_attr | 0.13.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Serial-ATA/lofty-rs | 作者：Serial |
 | log | 0.4.34 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/log | Copyright (c) 2014 The Rust Project Developers |
+| macro_rules_attribute | 0.2.3 | 全部 | Apache-2.0 OR MIT OR Zlib | MIT | https://github.com/danielhenrymantilla/macro_rules_attribute-rs | Copyright 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>；Copyright (c) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>；(C) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com> |
+| macro_rules_attribute-proc_macro | 0.2.3 | 全部 | Apache-2.0 OR MIT OR Zlib | MIT | https://github.com/danielhenrymantilla/macro_rules_attribute-rs | Copyright 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>；Copyright (c) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>；(C) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com> |
 | markup5ever | 0.39.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/html5ever | Copyright (c) 2014 The html5ever Project Developers |
 | matchers | 0.2.0 | 全部 | MIT | MIT | https://github.com/hawkw/matchers | Copyright (c) 2019 Eliza Weisman |
 | matchit | 0.8.4 | 全部 | MIT AND BSD-3-Clause | MIT + BSD-3-Clause | https://github.com/ibraheemdev/matchit | Copyright (c) 2022 Ibraheem Ahmed；Copyright (c) 2013, Julien Schmidt |
@@ -308,13 +325,19 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | memchr | 2.8.3 | 全部 | Unlicense OR MIT | MIT | https://github.com/BurntSushi/memchr | Copyright (c) 2015 Andrew Gallant |
 | memoffset | 0.9.1 | Linux | MIT | MIT | https://github.com/Gilnaa/memoffset | Copyright (c) 2017 Gilad Naaman |
 | mime | 0.3.17 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/hyperium/mime | Copyright (c) 2014 Sean McArthur |
+| minimal-lexical | 0.2.1 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/Alexhuszagh/minimal-lexical | Copyright (c) 2009 The Go Authors. All rights reserved. |
 | minisign-verify | 0.3.0 | 全部 | MIT | MIT | https://github.com/jedisct1/rust-minisign-verify | Copyright (c) 2019-2025 Frank Denis；Copyright (c) 2006-2009 Graydon Hoare；Copyright (c) 2009-2013 Mozilla Foundation |
 | miniz_oxide | 0.8.9 | 全部 | MIT OR Zlib OR Apache-2.0 | MIT | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide | Copyright 2013-2014 RAD Game Tools and Valve Software；Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC；Copyright (c) 2017 Frommi；Copyright (c) 2017-2024 oyvindln；Copyright (c) 2020 Frommi |
 | miniz_oxide | 0.9.1 | 全部 | MIT OR Zlib OR Apache-2.0 | MIT | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide | Copyright 2013-2014 RAD Game Tools and Valve Software；Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC；Copyright (c) 2017 Frommi；Copyright (c) 2017-2024 oyvindln；Copyright (c) 2020 Frommi |
 | mio | 1.2.3 | 全部 | MIT | MIT | https://github.com/tokio-rs/mio | Copyright (c) 2014 Carl Lerche and other MIO contributors |
+| monostate | 0.1.18 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/monostate | 作者：David Tolnay |
+| monostate-impl | 0.1.18 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/monostate | 作者：David Tolnay |
 | moxcms | 0.8.1 | 全部 | BSD-3-Clause OR Apache-2.0 | Apache-2.0 | https://github.com/awxkee/moxcms.git | Copyright 2024 Radzivon Bartoshyk；Copyright (c) Radzivon Bartoshyk. All rights reserved. |
 | muda | 0.20.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/tauri-apps/muda | Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy |
+| multiversion_no_op | 1.0.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/hsivonen/multiversion_no_op | Copyright Mozilla Foundation |
 | new_debug_unreachable | 1.0.6 | 全部 | MIT | MIT | https://github.com/mbrubeck/rust-debug-unreachable | Copyright (c) 2015 Jonathan Reem |
+| nix | 0.32.0 | macOS | MIT | MIT | https://github.com/nix-rust/nix | Copyright (c) 2015 Carl Lerche + nix-rust Authors |
+| nom | 7.1.3 | 全部 | MIT | MIT | https://github.com/Geal/nom | Copyright (c) 2014-2019 Geoffroy Couprie |
 | nom | 8.0.0 | 全部 | MIT | MIT | https://github.com/rust-bakery/nom | Copyright (c) 2014-2019 Geoffroy Couprie |
 | nu-ansi-term | 0.50.3 | 全部 | MIT | MIT | https://github.com/nushell/nu-ansi-term | Copyright (c) 2014 Benjamin Sago；Copyright (c) 2021-2022 The Nushell Project Developers |
 | num-bigint-dig | 0.8.6 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/dignifiedquire/num-bigint | Copyright (c) 2014 The Rust Project Developers |
@@ -341,12 +364,17 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | objc2-quartz-core | 0.3.2 | macOS | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 | — |
 | objc2-web-kit | 0.3.2 | macOS | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 | — |
 | ocb3 | 0.1.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/AEADs | Copyright (c) 2023 The RustCrypto Project Developers |
+| ogg_pager | 0.8.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Serial-ATA/lofty-rs | 作者：Serial |
 | once_cell | 1.21.4 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/matklad/once_cell | 作者：Aleksey Kladov |
+| onig | 6.5.3 | 全部 | MIT | MIT | https://github.com/iwillspeak/rust-onig | 作者：Will Speak、Ivan Ivashchenko |
+| onig_sys | 69.9.3 | 全部 | MIT | MIT | https://github.com/rust-onig/rust-onig | 作者：Will Speak、Ivan Ivashchenko |
 | opaque-debug | 0.3.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/utils | Copyright (c) 2018-2024 The RustCrypto Project Developers |
 | open | 5.4.4 | 全部 | MIT | MIT | https://github.com/Byron/open-rs | Copyright © `2015` `Sebastian Thiel` |
 | openssl-probe | 0.2.2 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/rustls/openssl-probe | Copyright (c) 2014 Alex Crichton |
 | option-ext | 0.2.0 | 全部 | MPL-2.0 | MPL-2.0 | https://github.com/soc/option-ext.git | 作者：Simon Ochsenreither |
 | ordered-stream | 0.2.0 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/danieldg/ordered-stream | 作者：Daniel De Graaf、Zeeshan Ali Khan |
+| ort | 2.0.0-rc.15 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/pykeio/ort | Copyright (c) 2023-2026 pyke.io；Copyright (c) 2020 Nicolas Bigaouette |
+| ort-sys | 2.0.0-rc.15 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/pykeio/ort | Copyright (c) 2023-2026 pyke.io；Copyright (c) 2020 Nicolas Bigaouette |
 | osakit | 0.3.1 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/mdevils/rust-osakit | Copyright (c) 2024 Marat Dulin |
 | p256 | 0.13.2 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves/tree/master/p256 | Copyright (c) 2020-2023 RustCrypto Developers |
 | p384 | 0.13.1 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves/tree/master/p384 | Copyright (c) 2020-2021 RustCrypto Developers |
@@ -357,6 +385,8 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | parking_lot | 0.12.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot | Copyright (c) 2016 The Rust Project Developers |
 | parking_lot_core | 0.9.12 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot | Copyright (c) 2016 The Rust Project Developers |
 | password-hash | 0.5.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits/tree/master/password-hash | Copyright (c) 2020-2023 RustCrypto Developers |
+| paste | 1.0.15 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/paste | 作者：David Tolnay |
+| pastey | 0.2.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/as1100k/pastey | 作者：Aditya Kumar、David Tolnay |
 | pem-rfc7468 | 0.7.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/pem-rfc7468 | Copyright (c) 2021 The RustCrypto Project Developers |
 | percent-encoding | 2.3.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-url/ | Copyright (c) 2013-2025 The rust-url developers |
 | pgp | 0.21.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rpgp/rpgp | 作者：dignifiedquire |
@@ -364,7 +394,7 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | phf_generator | 0.13.1 | 全部 | MIT | MIT | https://github.com/rust-phf/rust-phf | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi |
 | phf_macros | 0.13.1 | 全部 | MIT | MIT | https://github.com/rust-phf/rust-phf | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi |
 | phf_shared | 0.13.1 | 全部 | MIT | MIT | https://github.com/rust-phf/rust-phf | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi |
-| pin-project-lite | 0.2.17 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/pin-project-lite | — |
+| pin-project-lite | 0.2.19 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/pin-project-lite | — |
 | piper | 0.2.5 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/smol-rs/piper | 作者：Stjepan Glavina、John Nunley |
 | pkcs1 | 0.7.5 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/pkcs1 | Copyright (c) 2021-2023 The RustCrypto Project Developers |
 | pkcs8 | 0.10.2 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/pkcs8 | Copyright (c) 2020-2023 The RustCrypto Project Developers |
@@ -395,6 +425,9 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | rand_core | 0.6.4 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-random/rand | Copyright 2018 Developers of the Rand project；Copyright (c) 2014 The Rust Project Developers |
 | rand_core | 0.9.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-random/rand | Copyright 2018 Developers of the Rand project；Copyright (c) 2014 The Rust Project Developers |
 | raw-window-handle | 0.6.2 | 全部 | MIT OR Apache-2.0 OR Zlib | MIT | https://github.com/rust-windowing/raw-window-handle | Copyright (c) 2019 Osspial；Copyright (c) 2020 Osspial |
+| rayon | 1.12.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rayon-rs/rayon | Copyright (c) 2010 The Rust Project Developers |
+| rayon-cond | 0.4.0 | 全部 | Apache-2.0/MIT | MIT | https://github.com/cuviper/rayon-cond | Copyright (c) 2018 Josh Stone |
+| rayon-core | 1.13.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rayon-rs/rayon | Copyright (c) 2010 The Rust Project Developers |
 | rcgen | 0.14.10 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rustls/rcgen | Copyright (c) 2019-2026 est31 <MTest31@outlook.com> and contributors |
 | regex | 1.13.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/regex | Copyright (c) 2014 The Rust Project Developers |
 | regex-automata | 0.4.18 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/regex | Copyright (c) 2014 The Rust Project Developers |
@@ -407,14 +440,14 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | ring | 0.17.14 | 全部 | Apache-2.0 AND ISC | Apache-2.0 + ISC | https://github.com/briansmith/ring | Copyright (c) 2009 The Go Authors. All rights reserved.；Copyright 2015 The Chromium Authors. All rights reserved.；Copyright 2015-2025 Brian Smith. |
 | ripemd | 0.1.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2021 RustCrypto Developers |
 | rsa | 0.9.10 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/RSA | 作者：RustCrypto Developers、dignifiedquire |
-| rusqlite | 0.37.0 | 全部 | MIT | MIT | https://github.com/rusqlite/rusqlite | Copyright (c) 2014 The rusqlite developers |
+| rusqlite | 0.41.1 | 全部 | MIT | MIT | https://github.com/rusqlite/rusqlite | Copyright (c) 2014 The rusqlite developers |
 | rustc-hash | 2.1.3 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/rust-lang/rustc-hash | 作者：The Rust Project Developers |
-| rustix | 1.1.5 | macOS + Linux | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | https://github.com/bytecodealliance/rustix | 作者：Dan Gohman、Jakub Konka |
-| rustls | 0.23.45 | 全部 | Apache-2.0 OR ISC OR MIT | MIT | https://github.com/rustls/rustls | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>；Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com> |
+| rustix | 1.1.6 | macOS + Linux | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | https://github.com/bytecodealliance/rustix | 作者：Dan Gohman、Jakub Konka |
+| rustls | 0.23.47 | 全部 | Apache-2.0 OR ISC OR MIT | MIT | https://github.com/rustls/rustls | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>；Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com> |
 | rustls-native-certs | 0.8.5 | Linux | Apache-2.0 OR ISC OR MIT | MIT | https://github.com/rustls/rustls-native-certs | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>；Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com> |
 | rustls-pki-types | 1.15.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rustls/pki-types | Copyright 2023 Dirkjan Ochtman；Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl> |
 | rustls-platform-verifier | 0.7.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rustls/rustls-platform-verifier | Copyright (c) 2022 1Password |
-| rustls-webpki | 0.103.15 | 全部 | ISC | ISC | https://github.com/rustls/webpki | Copyright 2015 Brian Smith. |
+| rustls-webpki | 0.103.17 | 全部 | ISC | ISC | https://github.com/rustls/webpki | Copyright 2015 Brian Smith. |
 | rustversion | 1.0.23 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/rustversion | 作者：David Tolnay |
 | ryu | 1.0.23 | 全部 | Apache-2.0 OR BSL-1.0 | Apache-2.0 | https://github.com/dtolnay/ryu | 作者：David Tolnay |
 | same-file | 1.0.6 | 全部 | Unlicense/MIT | MIT | https://github.com/BurntSushi/same-file | Copyright (c) 2017 Andrew Gallant |
@@ -426,12 +459,12 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | security-framework-sys | 2.17.0 | macOS | MIT OR Apache-2.0 | MIT | https://github.com/kornelski/rust-security-framework | Copyright (c) 2015 Steven Fackler |
 | selectors | 0.38.0 | 全部 | MPL-2.0 | MPL-2.0 | https://github.com/servo/stylo | 作者：The Servo Project Developers |
 | semver | 1.0.28 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/semver | 作者：David Tolnay |
-| serde | 1.0.229 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
+| serde | 1.0.230 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
 | serde-untagged | 0.1.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/serde-untagged | 作者：David Tolnay |
-| serde_core | 1.0.229 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
-| serde_derive | 1.0.229 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
+| serde_core | 1.0.230 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
+| serde_derive | 1.0.230 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
 | serde_derive_internals | 0.29.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/serde | 作者：Erick Tryzelaar、David Tolnay |
-| serde_json | 1.0.151 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/json | 作者：Erick Tryzelaar、David Tolnay |
+| serde_json | 1.0.157 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/serde-rs/json | — |
 | serde_path_to_error | 0.1.20 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/path-to-error | 作者：David Tolnay |
 | serde_repr | 0.1.21 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/serde-repr | 作者：David Tolnay |
 | serde_spanned | 0.6.9 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/toml-rs/toml | Copyright (c) Individual contributors |
@@ -447,12 +480,13 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | sha1 | 0.10.7 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2006-2009 Graydon Hoare；Copyright (c) 2009-2013 Mozilla Foundation；Copyright (c) 2016 Artyom Pavlov |
 | sha1-checked | 0.10.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2024 The RustCrypto Project Developers |
 | sha2 | 0.10.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2006-2009 Graydon Hoare；Copyright (c) 2009-2013 Mozilla Foundation；Copyright (c) 2016 Artyom Pavlov |
-| sha2 | 0.11.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2016-2026 The RustCrypto Project Developers；Copyright (c) 2016 Artyom Pavlov；Copyright (c) 2009-2013 Mozilla Foundation；Copyright (c) 2006-2009 Graydon Hoare |
+| sha2 | 0.11.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2016-2026 The RustCrypto Project Developers；Copyright (c) 2016 Artyom Pavlov；Copyright (c) 2009-2013 Mozilla Foundation；Copyright (c) 2006-2009 Graydon Hoare |
 | sha3 | 0.10.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/hashes | Copyright (c) 2006-2009 Graydon Hoare；Copyright (c) 2009-2013 Mozilla Foundation；Copyright (c) 2014 Sébastien Martini；Copyright (c) 2016-2023 Artyom Pavlov, Marek Kotewicz |
 | sharded-slab | 0.1.7 | 全部 | MIT | MIT | https://github.com/hawkw/sharded-slab | Copyright (c) 2019 Eliza Weisman |
 | signal-hook-registry | 1.4.8 | macOS + Linux | MIT OR Apache-2.0 | MIT | https://github.com/vorner/signal-hook | Copyright (c) 2017 tokio-jsonrpc developers |
 | signature | 2.2.0 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/traits/tree/master/signature | Copyright (c) 2018-2023 RustCrypto Developers |
 | simd-adler32 | 0.3.10 | 全部 | MIT | MIT | https://github.com/mcountryman/simd-adler32 | Copyright (c) [2021] [Marvin Countryman] |
+| simdutf8 | 0.1.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rusticstuff/simdutf8 | 作者：Hans Kratz |
 | siphasher | 1.0.4 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/jedisct1/rust-siphash | Copyright 2012-2016 The Rust Project Developers.；Copyright 2016-2026 Frank Denis. |
 | slab | 0.4.12 | 全部 | MIT | MIT | https://github.com/tokio-rs/slab | Copyright (c) 2019 Carl Lerche |
 | smallvec | 1.16.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-smallvec | Copyright (c) 2018 The Servo Project Developers |
@@ -465,7 +499,9 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | spake2 | 0.4.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/PAKEs/tree/master/spake2 | Copyright (c) 2017-2023 Brian Warner |
 | spin | 0.9.9 | 全部 | MIT | MIT | https://github.com/mvdnes/spin-rs.git | Copyright (c) 2014 Mathijs van de Nes |
 | spki | 0.7.3 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats/tree/master/spki | Copyright (c) 2021-2023 The RustCrypto Project Developers |
+| spm_precompiled | 0.1.4 | 全部 | Apache-2.0 | Apache-2.0 | https://github.com/huggingface/spm_precompiled | 作者：Nicolas Patry |
 | stable_deref_trait | 1.2.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/storyyeller/stable_deref_trait | Copyright (c) 2017 Robert Grosse |
+| static_assertions | 1.1.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/nvzqz/static-assertions-rs | Copyright (c) 2017 Nikolai Vazquez |
 | string_cache | 0.9.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/string-cache | Copyright (c) 2012-2013 Mozilla Foundation |
 | strsim | 0.11.1 | 全部 | MIT | MIT | https://github.com/rapidfuzz/strsim-rs | Copyright (c) 2015 Danny Guo；Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>；Copyright (c) 2018 Akash Kurdekar |
 | subtle | 2.6.1 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/subtle | Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.；Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved. |
@@ -504,7 +540,8 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | time-core | 0.1.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/time-rs/time | Copyright (c) Jacob Pratt et al. |
 | time-macros | 0.2.32 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/time-rs/time | Copyright (c) Jacob Pratt et al. |
 | tinystr | 0.8.4 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
-| tokio | 1.53.1 | 全部 | MIT | MIT | https://github.com/tokio-rs/tokio | Copyright (c) Tokio Contributors |
+| tokenizers | 0.23.2 | 全部 | Apache-2.0 | Apache-2.0 | https://github.com/huggingface/tokenizers | 作者：Anthony MOI、Nicolas Patry |
+| tokio | 1.54.1 | 全部 | MIT | MIT | https://github.com/tokio-rs/tokio | Copyright (c) Tokio Contributors |
 | tokio-macros | 2.7.2 | 全部 | MIT | MIT | https://github.com/tokio-rs/tokio | Copyright (c) 2019 Yoshua Wuyts；Copyright (c) Tokio Contributors |
 | tokio-rustls | 0.26.5 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/rustls/tokio-rustls | Copyright 2017 quininer kel；Copyright (c) 2017 quininer kel |
 | tokio-tungstenite | 0.29.0 | 全部 | MIT | MIT | https://github.com/snapview/tokio-tungstenite | Copyright (c) 2017 Daniel Abramov；Copyright (c) 2017 Alexey Galakhov |
@@ -526,19 +563,21 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | tracing-core | 0.1.36 | 全部 | MIT | MIT | https://github.com/tokio-rs/tracing | Copyright (c) 2019 Tokio Contributors |
 | tracing-log | 0.2.0 | 全部 | MIT | MIT | https://github.com/tokio-rs/tracing | Copyright (c) 2019 Tokio Contributors |
 | tracing-subscriber | 0.3.23 | 全部 | MIT | MIT | https://github.com/tokio-rs/tracing | Copyright (c) 2019 Tokio Contributors |
-| trash | 5.2.9 | 全部 | MIT | MIT | https://github.com/ArturKovacs/trash | Copyright 2019 Artúr Barnabás Kovács |
+| trash | 5.4.0 | 全部 | MIT | MIT | https://github.com/ArturKovacs/trash | Copyright 2019 Artúr Barnabás Kovács |
 | try-lock | 0.2.5 | 全部 | MIT | MIT | https://github.com/seanmonstar/try-lock | Copyright (c) 2018-2023 Sean McArthur；Copyright (c) 2016 Alex Crichton |
 | tungstenite | 0.29.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/snapview/tungstenite-rs | Copyright (c) 2017 Alexey Galakhov；Copyright (c) 2016 Jason Housley |
 | twofish | 0.7.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-ciphers | Copyright (c) 2017 Alexander Krotov |
-| typed-path | 0.13.0 | Windows | MIT OR Apache-2.0 | MIT | https://github.com/chipsenkbeil/typed-path | 作者：Chip Senkbeil |
+| typed-path | 0.13.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/chipsenkbeil/typed-path | 作者：Chip Senkbeil |
 | typeid | 1.0.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/typeid | 作者：David Tolnay |
 | typenum | 1.20.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/paholg/typenum | Copyright 2014 Paho Lurie-Gregg；Copyright (c) 2014 Paho Lurie-Gregg |
 | unicode-ident | 1.0.26 | 全部 | (MIT OR Apache-2.0) AND Unicode-3.0 | MIT + Unicode-3.0 | https://github.com/dtolnay/unicode-ident | Copyright © 1991-2023 Unicode, Inc. |
+| unicode-normalization-alignments | 0.1.12 | 全部 | MIT/Apache-2.0 | MIT | https://github.com/n1t0/unicode-normalization | Copyright (c) 2015 The Rust Project Developers |
 | unicode-segmentation | 1.13.3 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/unicode-rs/unicode-segmentation | Copyright (c) 2015 The Rust Project Developers |
 | unicode-xid | 0.2.6 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/unicode-rs/unicode-xid | Copyright (c) 2015 The Rust Project Developers |
+| unicode_categories | 0.1.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/swgillespie/unicode-categories | Copyright (c) 2015 The unicode-categories Developers |
 | universal-hash | 0.5.1 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits | Copyright (c) 2019-2020 RustCrypto Developers |
 | untrusted | 0.9.0 | 全部 | ISC | ISC | https://github.com/briansmith/untrusted | Copyright 2015-2016 Brian Smith. |
-| url | 2.5.8 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-url | Copyright (c) 2013-2025 The rust-url developers |
+| url | 2.5.9 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/rust-url | Copyright (c) 2013-2025 The rust-url developers |
 | urlencoding | 2.1.3 | Linux | MIT | MIT | https://github.com/kornelski/rust_urlencoding | © 2016 Bertram Truong；© 2021 Kornel Lesiński |
 | urlpattern | 0.6.0 | 全部 | MIT | MIT | https://github.com/denoland/rust-urlpattern | Copyright (c) 2021 the Deno authors |
 | utf8_iter | 1.0.4 | 全部 | Apache-2.0 OR MIT | MIT | https://github.com/hsivonen/utf8_iter | Copyright Mozilla Foundation |
@@ -549,7 +588,7 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | web_atoms | 0.2.6 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/servo/html5ever | Copyright (c) 2014 The html5ever Project Developers |
 | webkit2gtk | 2.0.2 | Linux | MIT | MIT | https://github.com/tauri-apps/webkit2gtk-rs | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com>；Copyright (c) 2017-2021, The Gtk-rs Project Developers.；Copyright (c) 2021, Tauri Programme within The Commons Conservancy |
 | webkit2gtk-sys | 2.0.2 | Linux | MIT | MIT | https://github.com/tauri-apps/webkit2gtk-rs | Copyright (c) 2016 Boucher, Antoni <bouanto@zoho.com> |
-| webpki-roots | 1.0.9 | 全部 | CDLA-Permissive-2.0 | CDLA-Permissive-2.0 | https://github.com/rustls/webpki-roots | — |
+| webpki-roots | 1.0.12 | 全部 | CDLA-Permissive-2.0 | CDLA-Permissive-2.0 | https://github.com/rustls/webpki-roots | — |
 | webview2-com | 0.39.1 | Windows | MIT | MIT | https://github.com/wravery/webview2-rs | — |
 | webview2-com-macros | 0.8.1 | Windows | MIT | MIT | https://github.com/wravery/webview2-rs | — |
 | webview2-com-sys | 0.39.1 | Windows | MIT | MIT | https://github.com/wravery/webview2-rs | — |
@@ -594,9 +633,10 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | x11rb-protocol | 0.13.2 | Linux | MIT OR Apache-2.0 | MIT | https://github.com/psychon/x11rb | Copyright 2019 x11rb Contributers |
 | x25519-dalek | 2.0.1 | 全部 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek | Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved.；Copyright (c) 2019-2021 DebugSteven. All rights reserved. |
 | xattr | 1.6.1 | macOS + Linux | MIT OR Apache-2.0 | MIT | https://github.com/Stebalien/xattr | Copyright (c) 2015 Steven Allen |
+| yaml-rust2 | 0.13.2 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/Ethiraric/yaml-rust2 | 作者：Yuheng Chen、Ethiraric、David Aguilar |
 | yasna | 0.6.0 | 全部 | MIT OR Apache-2.0 | MIT | https://github.com/qnighy/yasna.rs | Copyright (c) 2016 Masaki Hara |
 | yoke | 0.8.3 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
-| yoke-derive | 0.8.3 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
+| yoke-derive | 0.8.4 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
 | zbus | 5.19.0 | Linux | MIT | MIT | https://github.com/z-galaxy/zbus/ | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
 | zbus_macros | 5.19.0 | Linux | MIT | MIT | https://github.com/z-galaxy/zbus/ | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
 | zbus_names | 4.3.4 | Linux | MIT | MIT | https://github.com/z-galaxy/zbus/ | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
@@ -610,8 +650,7 @@ Linux（x86_64 GNU）上真正编进去的第三方 crate，合成一张表，�
 | zerotrie | 0.2.5 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
 | zerovec | 0.11.8 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
 | zerovec-derive | 0.11.6 | 全部 | Unicode-3.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Copyright © 2020-2024 Unicode, Inc. |
-| zip | 4.6.1 | 全部 | MIT | MIT | https://github.com/zip-rs/zip2.git | Copyright (c) 2014 Mathijs van de Nes |
-| zip | 9.9.0 | Windows | MIT | MIT | https://github.com/zip-rs/zip2 | Copyright (c) 2014 Mathijs van de Nes |
+| zip | 9.9.0 | 全部 | MIT | MIT | https://github.com/zip-rs/zip2 | Copyright (c) 2014 Mathijs van de Nes |
 | zlib-rs | 0.6.8 | 全部 | Zlib | Zlib | https://github.com/trifectatechfoundation/zlib-rs | (C) 2024 Trifecta Tech Foundation |
 | zmij | 1.0.23 | 全部 | MIT | MIT | https://github.com/dtolnay/zmij | 作者：David Tolnay |
 | zopfli | 0.8.4 | 全部 | Apache-2.0 | Apache-2.0 | https://github.com/zopfli-rs/zopfli | Copyright 2011 Google Inc. |
@@ -857,13 +896,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 这些包没有附许可证文件，许可证是 BSD-3-Clause，标准文本见 https://spdx.org/licenses/BSD-3-Clause.html ，版权归各自的作者（见上表）。
 ```
 
-### captae-remote 0.5.0
-
-```
-这些包没有附许可证文件，许可证是 AGPL-3.0-or-later，标准文本见 https://spdx.org/licenses/AGPL-3.0-or-later.html ，版权归各自的作者（见上表）。
-```
-
-### clipboard-win 5.4.1
+### clipboard-win 5.4.3
 
 ```
 这些包没有附许可证文件，许可证是 BSL-1.0，标准文本见 https://spdx.org/licenses/BSL-1.0.html ，版权归各自的作者（见上表）。
@@ -1350,6 +1383,37 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+### encoding_rs 0.8.44（LICENSE-WHATWG）
+
+```
+Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ### error-code 3.4.0（LICENSE）、windows-win 3.0.0（LICENSE）
 
 ```
@@ -1378,7 +1442,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### foldhash 0.1.5（LICENSE）、foldhash 0.2.0（LICENSE）
+### foldhash 0.2.0（LICENSE）
 
 ```
 Copyright (c) 2024 Orson Peters
@@ -1402,7 +1466,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### icu_collections 2.3.0（LICENSE）、icu_locale_core 2.3.0（LICENSE）、icu_normalizer 2.3.0（LICENSE）、icu_normalizer_data 2.3.0（LICENSE）、icu_properties 2.3.0（LICENSE）、icu_properties_data 2.3.0（LICENSE）、icu_provider 2.3.1（LICENSE）、litemap 0.8.3（LICENSE）、potential_utf 0.1.6（LICENSE）、tinystr 0.8.4（LICENSE）、writeable 0.6.4（LICENSE）、yoke 0.8.3（LICENSE）、yoke-derive 0.8.3（LICENSE）、zerofrom 0.1.8（LICENSE）、zerofrom-derive 0.1.8（LICENSE）、zerotrie 0.2.5（LICENSE）、zerovec 0.11.8（LICENSE）、zerovec-derive 0.11.6（LICENSE）
+### icu_collections 2.3.0（LICENSE）、icu_locale_core 2.3.0（LICENSE）、icu_normalizer 2.3.0（LICENSE）、icu_normalizer_data 2.3.0（LICENSE）、icu_properties 2.3.0（LICENSE）、icu_properties_data 2.3.0（LICENSE）、icu_provider 2.3.1（LICENSE）、litemap 0.8.3（LICENSE）、potential_utf 0.1.6（LICENSE）、tinystr 0.8.4（LICENSE）、writeable 0.6.4（LICENSE）、yoke 0.8.3（LICENSE）、yoke-derive 0.8.4（LICENSE）、zerofrom 0.1.8（LICENSE）、zerofrom-derive 0.1.8（LICENSE）、zerotrie 0.2.5（LICENSE）、zerovec 0.11.8（LICENSE）、zerovec-derive 0.11.6（LICENSE）
 
 ```
 UNICODE LICENSE V3
@@ -1451,6 +1515,23 @@ SPDX-License-Identifier: Unicode-3.0
 
 Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
+```
+
+### libloading 0.9.1（LICENSE）
+
+```
+Copyright © 2015, Simonas Kazlauskas
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without
+fee is hereby granted, provided that the above copyright notice and this permission notice appear
+in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
 ```
 
 ### matchit 0.8.4（LICENSE）
@@ -2199,7 +2280,7 @@ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### rustls-webpki 0.103.15（LICENSE）
+### rustls-webpki 0.103.17（LICENSE）
 
 ```
 Except as otherwise noted, this project is licensed under the following
@@ -2325,7 +2406,7 @@ authorization of the copyright holder.
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### webpki-roots 1.0.9（LICENSE）
+### webpki-roots 1.0.12（LICENSE）
 
 ```
 # Community Data License Agreement - Permissive - Version 2.0

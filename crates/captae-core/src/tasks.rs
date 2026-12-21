@@ -65,7 +65,7 @@ pub fn discard_partials() {
 pub struct Scratch(std::path::PathBuf);
 
 /// 中间文件的名字开头。新加一种中间文件时加在这里，`sweep_scratch` 也认
-pub const SCRATCH: [&str; 6] = ["subs-", "share-subs-", "whisper-", "burn-", "preset-", "cut-lines-"];
+pub const SCRATCH: [&str; 8] = ["subs-", "share-subs-", "whisper-", "burn-", "preset-", "cut-lines-", "edl-", "music-"];
 
 fn is_scratch(p: &std::path::Path) -> bool {
     p.file_name().and_then(|n| n.to_str()).is_some_and(|n| SCRATCH.iter().any(|s| n.starts_with(s)))
@@ -163,7 +163,7 @@ impl Tasks {
 #[derive(Debug, Clone, Serialize)]
 pub struct TaskStatus {
     pub id: u64,
-    /// convert / subtitle / trim / concat / burn / preset / share
+    /// convert / subtitle / trim / concat / burn / preset / share / export（按剪辑方案导出）
     pub kind: String,
     pub title: String,
     #[serde(rename = "assetId", skip_serializing_if = "Option::is_none")]
@@ -184,6 +184,16 @@ pub struct TaskStatus {
     /// 这个任务是对哪个网页做的（插件按网址下字幕的 subs 任务有）：下载列表那一行显示网站图标
     #[serde(skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
+    /// 分成几步做的任务现在在第几步：`[第几步, 共几步]`（按剪辑方案导出：第几段、共几段）。界面按这两个数写，不从 note 里猜
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<(u32, u32)>,
+    // ---- 加入 Apple Music（M2）
+    /// 在等用户做什么，界面照着写一句：`perm` 是第一次加入时系统窗口在问「是否允许 Captae 控制『音乐』」（「等你在系统窗口里点『好』」）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wait: Option<String>,
+    /// M3：加入 Apple Music 的组件（任务种类 `music_pack`）装的是哪一个：`align`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pack: Option<String>,
 }
 
 tokio::task_local! {
@@ -224,6 +234,38 @@ impl Reporter {
         let s = {
             let mut s = self.status.lock().unwrap();
             s.src = Some(url.to_string());
+            s.clone()
+        };
+        self.core.tasks.record(&s);
+        self.core.emit(Event::Task { task: s });
+    }
+
+    /// M3：记下这个任务装的是哪个组件（`music_pack` 任务；马上发一次进度事件，界面马上分得清是哪一行在装）
+    pub fn pack(&self, key: &str) {
+        let s = {
+            let mut s = self.status.lock().unwrap();
+            s.pack = Some(key.to_string());
+            s.clone()
+        };
+        self.core.tasks.record(&s);
+        self.core.emit(Event::Task { task: s });
+    }
+
+    /// 现在做到第几步、共几步，加一句说明（进度不变）。马上发一次进度事件
+    pub fn step(&self, k: u32, n: u32, note: impl Into<String>) {
+        let p = {
+            let mut s = self.status.lock().unwrap();
+            s.step = Some((k, n));
+            s.pct / 100.0
+        };
+        self.progress(p, note, None);
+    }
+
+    /// （M2 加的）在等用户做什么（`TaskStatus::wait`，`Some("perm")`），`None` 清掉。进度不变，马上发一次进度事件
+    pub fn wait(&self, w: Option<&str>) {
+        let s = {
+            let mut s = self.status.lock().unwrap();
+            s.wait = w.map(str::to_string);
             s.clone()
         };
         self.core.tasks.record(&s);
@@ -276,6 +318,23 @@ impl Core {
         self.tasks.recent.lock().unwrap().iter().find(|t| t.id == id).cloned()
     }
 
+    /// M3：还记着的任务里有没有这样的（「更准的对时间」是不是正在装）
+    pub fn any_task(&self, f: impl Fn(&TaskStatus) -> bool) -> bool {
+        self.tasks.recent.lock().unwrap().iter().any(f)
+    }
+
+    /// 还在跑的后台任务现在的状态（`boot` 的快照里带着）。页面的事件连接断过再连上时靠它对一遍：
+    /// 任务状态平时只靠 task 事件，断开那阵子里做完的那一条收不到，页面上就一直是「进行中」
+    pub fn tasks_now(&self) -> Vec<TaskStatus> {
+        let running = self.tasks.cancels.lock().unwrap();
+        self.tasks.recent.lock().unwrap().iter().filter(|t| t.st == "run" && running.contains_key(&t.id)).cloned().collect()
+    }
+
+    /// 还在跑的后台任务有几个（搜画面的后台队列据此让路，vision/index.rs）
+    pub fn tasks_running(&self) -> usize {
+        self.tasks.cancels.lock().unwrap().len()
+    }
+
     /// 取消一个还在跑的任务。已经结束的返回 false。
     pub fn cancel_task(&self, id: u64) -> bool {
         match self.tasks.cancels.lock().unwrap().get(&id) {
@@ -307,7 +366,7 @@ impl Core {
         F: FnOnce(Reporter) -> Fut,
         Fut: std::future::Future<Output = Result<serde_json::Value>>,
     {
-        let st = TaskStatus { id, kind: kind.into(), title, asset_id, pct: 0.0, st: "run", result: None, err: None, note: None, eta: None, src: None };
+        let st = TaskStatus { id, kind: kind.into(), title, asset_id, pct: 0.0, st: "run", result: None, err: None, note: None, eta: None, src: None, step: None, wait: None, pack: None };
         self.tasks.record(&st);
         self.emit(Event::Task { task: st.clone() });
         let cancel = CancellationToken::new();
@@ -318,13 +377,25 @@ impl Core {
             last: std::sync::Arc::new(std::sync::Mutex::new(std::time::Instant::now())),
             cancel: cancel.clone(),
         };
+        // 对象存储：这个任务要读的素材先取回临时盘，任务结束才放手（storage/）。「传到对象存储」这种任务自己不用取
+        let hold_for = asset_id.filter(|_| self.storage.is_remote() && kind != "store");
+        let (rep2, core) = (rep.clone(), self.clone());
+        let work = async move {
+            let _held = match hold_for {
+                Some(a) => Some(core.hold_asset(a).await?),
+                None => None,
+            };
+            f(rep2).await
+        };
         // 取消时直接丢掉正在跑的 future：子进程都是 kill_on_drop，需要额外收尾的步骤自己挂 drop guard（写文件的用 Partial）
         let r = tokio::select! {
-            r = CURRENT.scope(rep.clone(), f(rep.clone())) => r,
+            r = CURRENT.scope(rep.clone(), work) => r,
             _ = cancel.cancelled() => Err(anyhow!(CANCELLED)),
         };
         self.tasks.cancels.lock().unwrap().remove(&id);
         let mut s = rep.status.lock().unwrap().clone();
+        // （M2）结束了就不在等用户了（等系统窗口时被取消、出错，`wait` 不留在最后的状态里）
+        s.wait = None;
         match &r {
             Ok(v) => {
                 s.st = "ok";

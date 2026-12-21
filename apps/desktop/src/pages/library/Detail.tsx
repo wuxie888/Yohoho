@@ -3,6 +3,7 @@
 // 动效：换素材是高频操作，鼠标点只做 120ms 透明度交叉淡化，键盘上下键直接换、不动画（配方 e2）；分节展开收起用 Collapse。
 // 拼接按第一段记：第一段的「处理」最上面是拼接的进度和「取消」（Steps.tsx ConcatOp）。
 import {
+  ArrowExpand01Icon,
   AiBrain01Icon,
   ArrowDown01Icon,
   Cancel01Icon,
@@ -13,6 +14,7 @@ import {
   Folder01Icon,
   Link01Icon,
   MoreHorizontalIcon,
+  MusicNote03Icon,
   PlayIcon,
   PlusSignIcon,
   SparklesIcon,
@@ -32,8 +34,9 @@ import { fileSrc, invoke, native, platform } from "@/lib/bridge";
 import { bare, home } from "@/lib/format";
 import { getPref, setPref } from "@/lib/prefs";
 import { useApp } from "@/lib/store";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Collapse, Icon, IconSwap, TipIcon } from "@/parts";
-import { addTag, copyLink, moveToTrash, openFile, openProject, openSnapshot, openSource, redownload, removeTag, REVEAL, revealFile, revealProject, shareToAI, useOp } from "./act";
+import { addTag, convert, copyLink, moveToTrash, openFile, openProject, openSnapshot, openSource, redownload, removeTag, REVEAL, revealFile, revealProject, shareToAI, useOp } from "./act";
 import { Convert } from "./Convert";
 import { fetchAsset, knownAsset } from "./data";
 import { setCategory } from "./categories";
@@ -42,7 +45,17 @@ import { ConcatOp } from "./Steps";
 import { assetMenu, type Tool } from "./menu";
 import { fullTime, isAudio, isImage, isMedia, isSite, isVideo, isWeb, placeOf, sitePages, sourceUrl, type Asset } from "./model";
 import { Subtitle } from "./Subtitle";
+import { canMusic, openMusic } from "./music";
 import { Trim } from "./Trim";
+import { BACKEND, LAZY_MEDIA } from "./player/engine";
+import { MiniPreview } from "./player/Mini";
+// 网页版：下载到这台设备、放不了的编码、位置写服务器上的（web/MainParts.tsx）
+import { WEB } from "@/web/env";
+
+/** 画面是网页下面的原生层（macOS 桌面端的 libmpv）：预览固定在详情卡上面，不跟着卡片里的内容滚 */
+const PIN = !WEB && BACKEND === "native";
+import { CantPlay, placeOnServer, SaveButton } from "@/web/MainParts";
+import { usePlayable } from "@/web/playable";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -64,6 +77,8 @@ export type DetailProps = {
    *  免得换了素材再换回来、窄窗口宽窗口来回切（播放器重新挂上）时又从那一秒自己播起来 */
   seek?: { id: number; at: number; n: number } | null;
   onSeeked?: () => void;
+  /** 放大（1.0）：at 是现在播到的秒数；mode = edit 直接进剪辑 */
+  onBig?: (a: Asset, at?: number, mode?: "view" | "edit") => void;
 };
 
 /** 换素材的交叉淡化：鼠标点 120ms，键盘直接换。退场的那张拿不到新 props，
@@ -78,13 +93,31 @@ export function Detail(p: DetailProps) {
   const { a } = p;
   return (
     <AnimatePresence mode="popLayout" initial={false} custom={p.instant}>
-      <motion.div key={a.id} className="cp-dcard lib-dcard" custom={p.instant} variants={SWAP} initial="hide" animate="show" exit="gone">
+      {/* lib-dpin（1.0 播放器）：画面是原生层时，预览固定在卡片上面、下面那一截（lib-dscroll）自己滚，见 player/hole.ts */}
+      <motion.div key={a.id} className={`cp-dcard lib-dcard${PIN ? " lib-dpin" : ""}`} custom={p.instant} variants={SWAP} initial="hide" animate="show" exit="gone">
         {p.onClose && (
           <div className="cp-dclose">
             <TipIcon size="sm" variant="secondary" icon={Cancel01Icon} label={t("关上详情")} onClick={p.onClose} />
           </div>
         )}
-        <Preview a={a} seek={p.seek && p.seek.id === a.id ? p.seek : null} onSeeked={p.onSeeked} />
+        {WEB || BACKEND === "video" ? (
+          // 网页版用浏览器的 <video>（PLAN 第 3 节 D：libmpv 只在桌面端）；Windows、Linux 桌面端这一版也是（没有原生画面层），多一个「放大」
+          <LegacyPreview
+            a={a}
+            // 网页版也能放大、进剪辑（1.0 第 3 阶段 D）：那一页的播放器同样是浏览器的 <video>
+            onBig={p.onBig}
+            seek={p.seek && p.seek.id === a.id ? p.seek : null}
+            onSeeked={p.onSeeked}
+            // 「转一份能放的」：直接转成浏览器都能放的 MP4（H.264 + AAC），进度在下面「处理 › 转换」里
+            onConvert={() => {
+              p.onTool("convert");
+              void convert(a, "MP4", null, null);
+            }}
+          />
+        ) : (
+          <MiniPreview a={a} seek={p.seek && p.seek.id === a.id ? p.seek : null} onSeeked={p.onSeeked} onBig={p.onBig} />
+        )}
+        <div className="lib-dscroll">
         <div className="cp-dtitle lib-dtitle">{a.title}</div>
         {a.desc && <p className="cp-desc lib-desc">{a.desc}</p>}
         {!a.exists && (
@@ -129,6 +162,7 @@ export function Detail(p: DetailProps) {
             {!isMedia(a) || p.tool === "convert" ? <Convert a={a} /> : p.tool === "subtitle" ? <Subtitle a={a} /> : <Trim a={a} />}
           </Section>
         )}
+        </div>
       </motion.div>
     </AnimatePresence>
   );
@@ -159,7 +193,8 @@ function useMediaSrc(path: string, want: boolean): string {
   return direct ? fileSrc(path) : src;
 }
 
-function Preview({ a, seek, onSeeked }: { a: Asset; seek?: { at: number; n: number } | null; onSeeked?: () => void }) {
+/** 1.0 以前的小预览：系统的 <video>。桌面端换成 libmpv（player/Mini.tsx）以后，网页版和 Linux 上原生播放器不可用时还用它（PLAN 第 3 节 D） */
+export function LegacyPreview({ a, seek, onSeeked, onConvert, onBig }: { a: Asset; seek?: { at: number; n: number } | null; onSeeked?: () => void; onConvert?: () => void; onBig?: (a: Asset, at?: number) => void }) {
   const [play, setPlay] = useState(false);
   const [bad, setBad] = useState(false);
   const media = useRef<HTMLMediaElement | null>(null);
@@ -190,13 +225,20 @@ function Preview({ a, seek, onSeeked }: { a: Asset; seek?: { at: number; n: numb
       pending.current = null;
     }
   };
-  const canPlay = a.exists && (isVideo(a) || isAudio(a));
+  // D2 网页版：服务器先看过编码，这台浏览器放不了的（HEVC、AC3）不给播放按钮，直接说明（浏览器自己不报错，等不到 onError）。
+  // 列表里来的素材可能还没带着结论（服务器在后台看），这里补问一次；问到以前先不给播放按钮（一两百毫秒的事）
+  const verdict = usePlayable(a);
+  const cant = WEB && a.exists && !!verdict && !verdict.ok;
+  const canPlay = a.exists && (isVideo(a) || isAudio(a)) && !!verdict && !cant;
   const src = useMediaSrc(a.path, play);
   useEffect(() => {
     if (!play || bad) return;
     const timer = window.setTimeout(() => {
       const m = media.current;
-      if (m && m.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) setBad(true);
+      if (!m || m.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      // iPhone、iPad：点系统控件上的播放之前不取数据，只读到时长（player/engine.ts 的 LAZY_MEDIA）。读到了时长、还没开始播的是在等人点，不算放不了
+      if (LAZY_MEDIA && m.paused && m.readyState >= HTMLMediaElement.HAVE_METADATA) return;
+      setBad(true);
     }, STALL_MS);
     return () => window.clearTimeout(timer);
   }, [play, bad]);
@@ -214,15 +256,24 @@ function Preview({ a, seek, onSeeked }: { a: Asset; seek?: { at: number; n: numb
           <Icon icon={PlayIcon} size={15} />
         </button>
       )}
+      {/* Windows、Linux 桌面端：进放大后的预览（那里是 <video> 版的播放器壳）。按钮和 Mini.tsx 里的是同一个 */}
+      {canPlay && !play && onBig && (
+        <Tooltip content={t("放大")}>
+          <button className="cp-play lib-play lib-bigbtn" aria-label={t("放大")} onClick={() => onBig(a)}>
+            <Icon icon={ArrowExpand01Icon} size={15} />
+          </button>
+        </Tooltip>
+      )}
       {!play && a.dur && <span className="dur">{a.dur}</span>}
       {bad && (
         <div className="lib-unplayable">
           <span>{t("这个文件在这里放不了")}</span>
           <Button size="sm" variant="secondary" className="cp-pill" onClick={() => openFile(a)}>
-            {t("用默认程序打开")}
+            {WEB ? t("在新标签页打开") : t("用默认程序打开")}
           </Button>
         </div>
       )}
+      {cant && <CantPlay a={a} p={verdict} onConvert={() => onConvert?.()} />}
     </div>
   );
 }
@@ -257,10 +308,15 @@ function Actions({ a, onAskTrash, onAskRemove, onTool }: DetailProps) {
     );
   return (
     <div className="cp-dactions">
-      <TipIcon size="sm" variant="secondary" icon={SquareArrowUpRight02Icon} label={isWeb(a) ? t("在浏览器中打开") : t("用默认程序打开")} onClick={() => openFile(a)} />
-      <TipIcon size="sm" variant="secondary" icon={Folder01Icon} label={t(REVEAL)} onClick={() => revealFile(a)} />
+      {/* 网页版：复刻的整站先不给「打开」（回放服务挂到服务器上是第 3 阶段的事），定格版是单个文件，照样能看 */}
+      {!(WEB && isSite(a)) && (
+        <TipIcon size="sm" variant="secondary" icon={SquareArrowUpRight02Icon} label={isWeb(a) ? t("在浏览器中打开") : WEB ? t("在新标签页打开") : t("用默认程序打开")} onClick={() => openFile(a)} />
+      )}
+      {/* 网页版：复刻的整站是服务器上的一个文件夹，没有「下载到这台设备」；有定格版时下载定格版（下面 SiteButtons 里） */}
+      {WEB ? !isSite(a) && <SaveButton a={a} /> : <TipIcon size="sm" variant="secondary" icon={Folder01Icon} label={t(REVEAL)} onClick={() => revealFile(a)} />}
       {isSite(a) && <SiteButtons a={a} />}
-      {!isImage(a) && !isWeb(a) && <ShareButton a={a} />}
+      {!isImage(a) && !isWeb(a) && !WEB && <ShareButton a={a} />}
+      {canMusic(a) && <MusicButton a={a} />}
       {url && <TipIcon size="sm" variant="secondary" icon={Link01Icon} label={t("复制来源链接")} onClick={() => copyLink(a)} />}
       {more}
       <span className="end">
@@ -272,7 +328,8 @@ function Actions({ a, onAskTrash, onAskRemove, onTool }: DetailProps) {
   );
 }
 
-/** 复刻的整站：第一页的定格版存成了才给「打开定格版」；有 AI 写的工程（插件里「用 AI 复刻成可改的工程」写的）才给预览、在访达中显示 */
+/** 复刻的整站：第一页的定格版存成了才给「打开定格版」；有 AI 写的工程（插件里「用 AI 复刻成可改的工程」写的）才给预览、在访达中显示。
+ *  网页版只有定格版（在新标签页打开）；AI 复刻的工程要回放服务，先藏着 */
 function SiteButtons({ a }: { a: Asset }) {
   const [snap, setSnap] = useState<string | null>(null);
   const [dir, setDir] = useState<string | null>(null);
@@ -283,17 +340,20 @@ function SiteButtons({ a }: { a: Asset }) {
     invoke<string | null>("site_snapshot", { id: a.id })
       .then((p) => live && setSnap(p))
       .catch(() => undefined);
-    invoke<string | null>("site_project_dir", { id: a.id })
-      .then((d) => live && setDir(d))
-      .catch(() => undefined);
+    // 网页版不问：预览和「在访达中显示」都要这台电脑上的回放服务和文件夹，服务器上没有（按钮本来就不出现）
+    if (!WEB)
+      invoke<string | null>("site_project_dir", { id: a.id })
+        .then((d) => live && setDir(d))
+        .catch(() => undefined);
     return () => {
       live = false;
     };
   }, [a.id]);
   return (
     <>
-      {snap && <TipIcon size="sm" variant="secondary" icon={File01Icon} label={t("打开定格版（原网站的代码回放不了时看它）")} onClick={() => openSnapshot(snap)} />}
-      {dir && (
+      {snap && <TipIcon size="sm" variant="secondary" icon={File01Icon} label={WEB ? t("在新标签页打开定格版") : t("打开定格版（原网站的代码回放不了时看它）")} onClick={() => openSnapshot(snap)} />}
+      {snap && WEB && <TipIcon size="sm" variant="secondary" icon={Download04Icon} label={t("把定格版下载到这台设备")} onClick={() => revealFile(a)} />}
+      {dir && !WEB && (
         <>
           <TipIcon size="sm" variant="secondary" icon={AiBrain01Icon} label={t("预览 AI 复刻的工程")} onClick={() => openProject(a)} />
           <TipIcon size="sm" variant="secondary" icon={FolderCodeIcon} label={t("在访达中显示 AI 复刻的工程")} onClick={() => revealProject(dir)} />
@@ -319,6 +379,41 @@ function ShareButton({ a }: { a: Asset }) {
         </IconSwap>
       }
       onClick={() => !busy && shareToAI(a)}
+    />
+  );
+}
+
+/** 加入 Apple Music（work/apple-music/PLAN.md 1.1）：右键菜单「加入 Apple Music…」在详情里看得见的入口。
+ *  三种样子：平时；正在加（照 ShareButton，图标换成转圈，配方 c7 的 IconSwap 100ms）；加过了（音符右下角一个小对勾）。
+ *  正在加时点它打开弹窗看步骤（弹窗认得这个任务，直接是「加入中」那一步）；加过了点它是「这首已经加进「音乐」了」 */
+function MusicButton({ a }: { a: Asset }) {
+  const op = useOp(a.id, "music");
+  const busy = op?.st === "run";
+  const added = !busy && (!!a.music || op?.st === "ok");
+  return (
+    <TipIcon
+      size="sm"
+      variant="secondary"
+      label={busy ? t("正在加入 Apple Music {pct}%", { pct: Math.round(op?.p ?? 0) }) : added ? t("已在 Apple Music 里") : t("加入 Apple Music")}
+      aria-busy={busy || undefined}
+      icon={
+        <IconSwap k={busy ? "busy" : added ? "added" : "idle"}>
+          {busy ? (
+            <Spinner size={14} />
+          ) : (
+            <span className="lib-am-ico" data-added={added || undefined}>
+              <Icon icon={MusicNote03Icon} size={16} />
+              {added && (
+                <svg className="ok" viewBox="0 0 10 10" aria-hidden>
+                  <circle cx="5" cy="5" r="5" />
+                  <path d="M2.9 5.1l1.4 1.4 2.8-3" />
+                </svg>
+              )}
+            </span>
+          )}
+        </IconSwap>
+      }
+      onClick={() => openMusic(a)}
     />
   );
 }
@@ -398,7 +493,7 @@ function Info({ a, onOpenAsset }: { a: Asset; onOpenAsset: (id: number) => void 
       <dd>
         {a.exists ? (
           <button className="lib-place" title={t("{action}：{path}", { action: t(REVEAL), path: home(a.path) })} onClick={() => revealFile(a)}>
-            {placeOf(a.path)}
+            {WEB ? placeOnServer(a.path) : placeOf(a.path)}
           </button>
         ) : (
           <span className="lib-muted" title={home(a.path)}>

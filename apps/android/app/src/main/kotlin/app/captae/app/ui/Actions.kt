@@ -31,8 +31,10 @@ interface JobActions {
   fun pickVariant(item: DownloadItem, index: Int) {}
   fun chooseEntries(item: DownloadItem, ids: List<String>) {}
   fun copyLink(item: DownloadItem) {}
-  /** 出错状态行右边的按钮（重试、打开设置、在电脑上下、复制错误信息） */
-  fun failAction(item: DownloadItem) {}
+  /** 出错状态行右边的按钮：做什么由 failInfo 定（重试、交给电脑、去配对、打开设置） */
+  fun failAction(item: DownloadItem, act: app.captae.app.ui.downloads.FailAct?) {}
+  /** 长按菜单「复制错误信息」（原文；没有原文时是那一句话） */
+  fun copyError(item: DownloadItem) {}
   /** 长按菜单「在电脑上下 / 在手机上下」 */
   fun moveTo(item: DownloadItem) {}
 }
@@ -78,35 +80,47 @@ class AppJobActions(
       else if (op == JobOp.Retry) RemoteRuntime.hub?.retryPending(pid.toULong())
       return
     }
+    // 电脑上的任务只交给它所在的那台；不知道是哪台（device 为空）就什么都不做，不能落到手机上同编号的任务上
+    // （手机和每台电脑的任务编号各自从 1 起，会撞号）
     val dev = item.device
-    if (item.where == Where.Computer && dev != null) remote { it.remoteAction(dev, item.job.id.toULong(), core(op)) }
-    else CaptaeRuntime.act(item.job.id.toULong(), core(op))
+    when {
+      item.where == Where.Phone -> CaptaeRuntime.act(item.job.id.toULong(), core(op))
+      dev != null -> remote { it.remoteAction(dev, item.job.id.toULong(), core(op)) }
+    }
   }
 
   override fun pickVariant(item: DownloadItem, index: Int) {
     val dev = item.device
-    if (item.where == Where.Computer && dev != null) remote { it.remoteSetVariant(dev, item.job.id.toULong(), index.toUInt()) }
-    else CaptaeRuntime.setVariant(item.job.id.toULong(), index)
+    when {
+      item.where == Where.Phone -> CaptaeRuntime.setVariant(item.job.id.toULong(), index)
+      dev != null -> remote { it.remoteSetVariant(dev, item.job.id.toULong(), index.toUInt()) }
+    }
   }
 
   override fun chooseEntries(item: DownloadItem, ids: List<String>) {
     val dev = item.device
-    if (item.where == Where.Computer && dev != null) remote { it.remoteChooseEntries(dev, item.job.id.toULong(), ids) }
-    else CaptaeRuntime.chooseEntries(item.job.id.toULong(), ids)
+    when {
+      item.where == Where.Phone -> CaptaeRuntime.chooseEntries(item.job.id.toULong(), ids)
+      dev != null -> remote { it.remoteChooseEntries(dev, item.job.id.toULong(), ids) }
+    }
   }
 
   override fun copyLink(item: DownloadItem) = copy(context, item.job.url)
 
-  override fun failAction(item: DownloadItem) {
-    val f = item.job.fail ?: return act(item, JobOp.Retry)
-    when (f.code.action) {
-      // 要登录、要验证：手机上没有登录状态，交给电脑下（没配对就去配一台）
-      app.captae.app.model.FailAction.Login, app.captae.app.model.FailAction.Verify -> if (item.where == Where.Phone && computer() != null) moveTo(item) else onOpenComputers()
-      app.captae.app.model.FailAction.Repair, app.captae.app.model.FailAction.ChangeDir -> onOpenSettings()
-      app.captae.app.model.FailAction.CopyError -> copy(context, f.raw.ifEmpty { f.message })
-      app.captae.app.model.FailAction.None -> {}
-      else -> act(item, JobOp.Retry)
+  // 按钮上写的是什么就做什么：说明、按钮、动作都出自 failInfo
+  override fun failAction(item: DownloadItem, act: app.captae.app.ui.downloads.FailAct?) {
+    when (act) {
+      app.captae.app.ui.downloads.FailAct.Retry -> act(item, JobOp.Retry)
+      app.captae.app.ui.downloads.FailAct.HandOver -> moveTo(item)
+      app.captae.app.ui.downloads.FailAct.Pair -> onOpenComputers()
+      app.captae.app.ui.downloads.FailAct.Settings -> onOpenSettings()
+      null -> {}
     }
+  }
+
+  override fun copyError(item: DownloadItem) {
+    val f = item.job.fail ?: return
+    copy(context, f.raw.ifEmpty { f.message })
   }
 
   /** 长按菜单「在电脑上下 / 在手机上下」：在另一边加上，这边的取消 */
@@ -165,10 +179,15 @@ fun addOptions(url: String, fmt: FmtChoice, isPage: Boolean?, pageTitle: String?
   )
 }
 
-/** 素材的打开、分享（手机上的素材存在 MediaStore 里，见 MediaSaver） */
+/**
+ 素材的打开、分享（手机上的素材存在 MediaStore 里，见 MediaSaver）。
+ 只管这台手机上的素材：按编号查的是手机自己的素材库，电脑上的素材（[app.captae.app.model.Asset.device] 不为空）编号是电脑那边的，
+ 和手机的各自从 1 起、会撞号，拿来查会打开、分享出另一条。所以收整条素材、先看设备，不是只收一个编号
+ */
 object AssetOps {
-  private suspend fun intentFor(context: Context, id: Long, action: String): Intent? {
-    val a = CaptaeRuntime.asset(id) ?: return null
+  private suspend fun intentFor(context: Context, asset: app.captae.app.model.Asset, action: String): Intent? {
+    if (asset.device != null) return null
+    val a = CaptaeRuntime.asset(asset.id) ?: return null
     val uri = MediaSaver.uriFor(a) ?: return null
     val mime = MediaSaver.mimeOf(a.path, a.kind)
     return Intent(action).apply {
@@ -178,13 +197,19 @@ object AssetOps {
     }
   }
 
-  suspend fun open(context: Context, id: Long) {
-    val i = intentFor(context, id, Intent.ACTION_VIEW) ?: return
+  suspend fun open(context: Context, asset: app.captae.app.model.Asset) {
+    val i = intentFor(context, asset, Intent.ACTION_VIEW) ?: return
     runCatching { context.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Log.w("Captae", "打不开", it) }
   }
 
-  suspend fun share(context: Context, id: Long) {
-    val i = intentFor(context, id, Intent.ACTION_SEND) ?: return
+  /** 分享一条链接（文字） */
+  fun shareText(context: Context, text: String) {
+    val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+    runCatching { context.startActivity(Intent.createChooser(i, context.getString(R.string.asset_share_link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+  }
+
+  suspend fun share(context: Context, asset: app.captae.app.model.Asset) {
+    val i = intentFor(context, asset, Intent.ACTION_SEND) ?: return
     runCatching { context.startActivity(Intent.createChooser(i, context.getString(R.string.ctx_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
   }
 }
@@ -199,6 +224,8 @@ interface AssetActions {
   fun transfer(a: app.captae.app.model.Asset, remote: Boolean) {}
   /** 取消存到手机（删掉下了一半的） */
   fun cancelSave(a: app.captae.app.model.Asset) {}
+  /** 电脑上的素材「分享链接」：分享它的来源网页（没有就是下载的链接），不是文件 */
+  fun shareLink(a: app.captae.app.model.Asset) {}
 }
 
 object NoAssetActions : AssetActions

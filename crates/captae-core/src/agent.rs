@@ -163,7 +163,10 @@ pub const TOOLS: &[ToolDef] = &[
                 "format": {"type": "string", "enum": ["srt", "vtt", "txt"], "default": "srt"},
                 "translate_to": {"type": "string", "description": "Language to translate into. Requires the user to set up a translation service in Captae's settings"},
                 "bilingual": {"type": "boolean", "default": false, "description": "With translate_to: keep the original under each translated line (two lines per subtitle; when burned in, the original is smaller)"},
-                "burn": {"type": "boolean", "default": false, "description": "Also make a copy of the video with the subtitles burned in"}
+                "translation_track": {"type": "string", "description": "With translate_to: take the translation from this subtitle track of the site instead of the AI model, aligned to the original by time. Use a track code in the target language, such as zh-Hans (on YouTube this can be YouTube's own auto-translation)"},
+                "burn": {"type": "boolean", "default": false, "description": "Also make a copy of the video with the subtitles burned in (same as embed=burn)"},
+                "embed": {"type": "string", "enum": ["track", "burn"], "description": "Also make a copy of the video with the subtitles in it: track adds them as subtitle tracks that players can turn on and off (no re-encoding, takes seconds); burn draws them into the picture (re-encodes)"},
+                "burn_style": {"type": "string", "enum": ["plate", "glow"], "default": "plate", "description": "Look of burned-in subtitles (and of the tracks in an MKV): plate is a translucent dark box, glow is a soft dark glow without a box"}
             })), output_props("subtitle file"))})
         },
     },
@@ -224,6 +227,20 @@ pub const TOOLS: &[ToolDef] = &[
             json!({"type": "object", "properties": {
                 "q": {"type": "string", "description": "Words to look for in the subtitles"},
                 "per": {"type": "integer", "default": 3, "maximum": 20, "description": "Matching lines to return per item"},
+                "limit": {"type": "integer", "default": 10, "maximum": 50, "description": "Items to return"}
+            }, "required": ["q"]})
+        },
+    },
+    ToolDef {
+        name: "search_frames",
+        label: crate::tr_key!("按画面内容找镜头"),
+        description: "Search what is SHOWN in the user's library: describe a picture in a few words (English or Chinese, e.g. \"a cat on a sofa\", \"白板上写字\") and get the video frames and images that look like it. Returns items, best match first, and for each one up to `per` frames with the time in seconds (`at`), a similarity `score` and a still image file (`image`). It runs on a local model on the user's computer, so it is approximate: English queries are usually right, Chinese ones are right about half the time, and something that isn't in the library can still return a few look-alikes. Check the stills, or say the results are similar-looking frames, before presenting them as exact. Only items Captae has already looked at are searched; `note` says when the model isn't downloaded yet (the user does that in Captae's Settings › Search) or when the library is still being indexed. For spoken words use search_cues instead.",
+        read_only: true,
+        schema: || {
+            json!({"type": "object", "properties": {
+                "q": {"type": "string", "description": "What the picture shows, in a few words"},
+                "type": {"type": "string", "enum": ["video", "image"], "description": "Only videos, or only images"},
+                "per": {"type": "integer", "default": 3, "maximum": 12, "description": "Frames to return per item"},
                 "limit": {"type": "integer", "default": 10, "maximum": 50, "description": "Items to return"}
             }, "required": ["q"]})
         },
@@ -698,6 +715,7 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
                 translate_to: s(a, "translate_to"),
                 model: None,
                 bilingual: flag(a, "bilingual"),
+                translate_track: s(a, "translation_track"),
             };
             let dst = match s(a, "output") {
                 Some(out) => Some(resolve_output(&p, &out, crate::subtitle::render(&[], &o.format)?.1, adv, flag(a, "overwrite"))?),
@@ -705,13 +723,19 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
             };
             let replace = flag(a, "overwrite") && adv;
             let burn = a.get("burn").and_then(Value::as_bool).unwrap_or(false);
+            let embed = crate::subtitle::Embed::from_args(burn, s(a, "embed").as_deref());
+            let style = crate::subtitle::SubStyle::parse(s(a, "burn_style").as_deref());
             let c2 = core.clone();
             let p2 = p.clone();
             // 任务标题先算好：带参数的 tr! 有个临时参数表（&dyn Display，不是 Send），不能跨过下面的 .await
             let title = tr!("{title} 的字幕", title = asset.title);
             let r = core
                 .run_task("subtitle", title, Some(id), |rep| async move {
-                    let k = if burn { 0.6 } else { 1.0 };
+                    let k = match embed {
+                        Some(crate::subtitle::Embed::Burn) => 0.6,
+                        Some(crate::subtitle::Embed::Track) => 0.9,
+                        None => 1.0,
+                    };
                     let mut r = crate::subtitle::run(&c2, id, &url, &p2, &o, |x| rep.pct(x * k)).await?;
                     if let Some(dst) = dst {
                         if let Err(e) = place(&r.path, &dst, replace).await {
@@ -721,9 +745,13 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
                         r.path = dst;
                     }
                     let mut v = serde_json::to_value(&r)?;
-                    // 嵌进画面用字幕内容本身（导出成 TXT 也能烧录）
-                    if burn {
-                        let burned = crate::subtitle::burn_result(&c2, &p2, &r, |x| rep.pct(0.6 + x * 0.4)).await?;
+                    // 放进视频用字幕内容本身（导出成 TXT 也能放）
+                    if let Some(how) = embed {
+                        let on = |x: f64| rep.pct(k + x * (1.0 - k));
+                        let burned = match how {
+                            crate::subtitle::Embed::Track => crate::subtitle::embed_tracks(&c2, &p2, &r, style, on).await?,
+                            crate::subtitle::Embed::Burn => crate::subtitle::burn_result(&c2, &p2, &r, style, on).await?,
+                        };
                         let bid = c2.import_file(&burned, Some(id), None).await?;
                         v["burned_path"] = json!(burned);
                         v["burned_asset_id"] = json!(bid);
@@ -825,6 +853,41 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
                 "results": r.groups.iter().map(|g| json!({"item": asset_json(&g.asset, &cats), "lines": g.lines, "more_lines": g.more})).collect::<Vec<_>>()
             }))
         }
+        "search_frames" => {
+            let q = s(a, "q").filter(|q| !q.trim().is_empty()).ok_or_else(|| anyhow!("BAD_ARGS: {}", tr!("需要 {name}", name = "q")))?;
+            let per = a.get("per").and_then(Value::as_u64).unwrap_or(3).clamp(1, 12) as usize;
+            let limit = a.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
+            let r = crate::ops::vision::frames_search(core, &q, s(a, "type"), Some(per)).await?;
+            let (cats, _) = core.lib.categories()?;
+            let st = &r.status;
+            // 模型没下、开关关着、还没看完：不报错，用一句话说清楚（给 AI 看的，英文）
+            let note = if !st.available {
+                Some("Frame search isn't available in this build of Captae.".to_string())
+            } else if !st.enabled {
+                Some("Frame search is turned off. The user can turn it on in Captae: Settings › Search.".to_string())
+            } else if !st.model.have {
+                Some(format!("Frame search needs a model that isn't downloaded yet (about {} MB). The user can download it in Captae: Settings › Search. Titles and subtitles can still be searched with library_query and search_cues.", st.model.bytes / 1_000_000))
+            } else if st.model.unusable.is_some() {
+                Some("Frame search can't be used on this computer: the downloaded model fails Captae's self-check here (its results come out wrong on this machine). Titles and subtitles can still be searched with library_query and search_cues.".to_string())
+            } else if st.indexed < st.total {
+                Some(format!("Captae has looked at {} of {} items so far{}; only those are searched.", st.indexed, st.total, if st.paused { " (paused by the user)" } else { "" }))
+            } else {
+                None
+            };
+            let mut out = json!({
+                "frames": r.total,
+                "items": r.groups.len(),
+                "results": r.groups.iter().take(limit).map(|g| json!({
+                    "item": asset_json(&g.asset, &cats),
+                    "frames": g.hits.iter().map(|h| if g.asset.kind == "image" { json!({"score": h.score, "image": h.thumb}) } else { json!({"at": h.at, "score": h.score, "image": h.thumb}) }).collect::<Vec<_>>(),
+                    "more_frames": g.more
+                })).collect::<Vec<_>>()
+            });
+            if let Some(n) = note {
+                out["note"] = json!(n);
+            }
+            Ok(out)
+        }
         "get_cues" => {
             let id = a.get("asset_id").and_then(Value::as_i64).ok_or_else(|| anyhow!("BAD_ARGS: {}", tr!("需要 {name}", name = "asset_id")))?;
             if core.lib.get(id)?.is_none() {
@@ -861,10 +924,8 @@ async fn dispatch(core: &Core, client: &str, name: &str, a: &Value, adv: bool) -
         }
         "preset_run" => {
             let n = s(a, "name").ok_or_else(|| anyhow!(tr!("需要 {name}", name = "name")))?;
-            let p = core.preset(&n).ok_or_else(|| anyhow!("PRESET_NOT_FOUND: {}", tr!("没有叫「{name}」的预设", name = n)))?;
-            if !p.agent {
-                bail!("PRESET_NOT_ALLOWED: {}", tr!("用户没有允许 AI 使用预设「{name}」", name = n));
-            }
+            // 不存在的和用户没许 AI 用的回同一句话（试不出有哪些预设）；带 url 时 Core::add 里还会再查一次
+            let p = core.preset(&n).filter(|p| p.agent).ok_or_else(|| anyhow!("PRESET_NOT_FOUND: {}", tr!("没有叫「{name}」的预设，或者用户没有允许 AI 使用它", name = n)))?;
             if let Some(url) = s(a, "url") {
                 let job = core.add(AddRequest { url, preset: Some(n), origin: Some(format!("agent:{client}")), ..Default::default() })?;
                 let j = core.wait(job.id).await?;

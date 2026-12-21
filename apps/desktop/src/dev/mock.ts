@@ -11,6 +11,8 @@
 //   &wait          打开后 YouTube 那个要登录的任务（27）进入「正在等你在弹出的窗口里登录」
 //   &notice        打开后来一条「这次带上了你的 YouTube 登录状态」（只提示一次的那条）
 //   &browser=chrome 设置里「也读取浏览器里的登录状态」打开，读 Chrome（safari 等同理）
+//   &cookieimport=… 设置 ›「已登录的网站」›「导入 cookies.txt…」的结果（login_import_cookies）：不带是导入了 X 和 Instagram、另有 23 个网站没导入；
+//                  =none 文件里没有认得的网站，=bad 格式不对（第 3 行），=cancel 没选文件
 //   &rec          多一个正在录的直播（31，已录 12:34）和一个录完的（15）；点「停止并保存」1.5 秒后录完、放进素材库
 //   &rec=saving   录直播那个停在「正在保存录到的部分」；&rec=interrupted 录完的那个是「录制被中断」以后整理好的
 //   &fails        多几种第三阶段的失败说法（41–45）：下载引擎读不了、图片帖、要登录的试看片段、地区限制、正在直播
@@ -31,6 +33,7 @@ import { categoryHandlers } from "./mock-categories";
 import { subsHandlers } from "./mock-subs";
 import { remoteHandlers } from "./mock-remote";
 import { updateHandlers } from "./mock-update";
+import { webHandlers } from "./mock-web";
 import bbb from "./img/bbb-frank.jpg";
 import edEmo from "./img/ed-emo-proog.jpg";
 import edPlat from "./img/ed-platform.jpg";
@@ -40,6 +43,7 @@ import tos1 from "./img/tos-01.jpg";
 import tos5 from "./img/tos-05.jpg";
 import webSintel from "./img/web-sintel.jpg";
 import { localizer } from "./mock-i18n";
+import { LONG, LONG_EN, LONG_ZH } from "./mock-long";
 
 export const IMG = { bbb, edEmo, edPlat, sintel1, sintel3, tos1, tos5, webSintel };
 
@@ -190,7 +194,17 @@ const TOS_VARS = [
   { r: "854x356", p: "480p", b: 1_100_000, mb: 112 },
 ];
 
+/** &long：长标题（mock-long.ts），换在前两条在下的任务上 */
 function demoJobs(): Job[] {
+  const L = demoJobs0();
+  if (!LONG) return L;
+  const a = L.find((j) => j.id === 22);
+  const b = L.find((j) => j.id === 23);
+  if (a) a.title = LONG_EN;
+  if (b) b.title = LONG_ZH;
+  return L;
+}
+function demoJobs0(): Job[] {
   const t = T0;
   return [
     job({
@@ -627,7 +641,13 @@ function manySniffed(): Sniffed[] {
 
 export function createMock() {
   const state: MockState = {
-    settings: { ...SETTINGS, cookiesFromBrowser: q.get("browser") ?? "", language: q.get("lang") ?? "" },
+    settings: {
+      ...SETTINGS,
+      cookiesFromBrowser: q.get("browser") ?? "",
+      language: q.get("lang") ?? "",
+      // &proxy=socks：手动填了一个带用户名密码的 socks 代理（设置 › 代理多一句说明）
+      ...(q.get("proxy") === "socks" ? { proxyMode: "manual" as const, proxyUrl: "socks5://sol:secret@127.0.0.1:1080" } : {}),
+    },
     jobs: new Map(EMPTY ? [] : demoJobs().map((j) => [j.id, j])),
     sniffed: EMPTY
       ? []
@@ -835,6 +855,8 @@ export function createMock() {
       systemLang: "zh-CN",
       settings: { ...state.settings },
       jobs: [...state.jobs.values()].map(copy),
+      // 还在跑的后台任务（和真后端 boot 的 tasks 一样）：网页版的事件连接连上以后拿它对一遍，不带的话演示里正在跑的任务会被当成「已经结束」去掉
+      tasks: [...state.tasks.values()].filter((x) => x.st === "run").map((x) => ({ ...x })),
       sniffed: state.sniffed,
       presets: state.presets,
       libraryCount: state.libraryCount,
@@ -1029,6 +1051,23 @@ export function createMock() {
       if (row) Object.assign(row, { state: "out", at: null, note: row.gain });
       return { site, removed: 7 };
     },
+    // 导入 cookies.txt（src-tauri/src/login.rs 的 login_import_cookies）：演示里不弹选文件的窗口，等 0.6 秒当成选好了
+    login_import_cookies: async () => {
+      await sleep(STILL ? 0 : 600);
+      const how = q.get("cookieimport");
+      if (how === "cancel") return null;
+      if (how === "none") throw new Error("这个文件里没有 Captae 认得的网站（23 个网站都没有导入）。别的网站请用「登录其他网站」在 Captae 里登录");
+      if (how === "bad") throw new Error("第 3 行读不了：要用制表符隔开的 7 列，这一行有 1 列（要 Netscape 格式的 cookies.txt）");
+      const sites = [
+        { site: "x", count: 6, state: "in" as const },
+        { site: "instagram", count: 9, state: "in" as const },
+      ];
+      for (const x of sites) {
+        const row = loginRows.find((r) => r.site === x.site);
+        if (row) Object.assign(row, { state: x.state, at: Date.now(), note: row.gain });
+      }
+      return { sites: sites.map((x) => ({ ...x, name: SITE_NAME[x.site] })), others: 23, expired: 4, retried: 0 };
+    },
     login_bar_state: () => ({ ...demoBar(), lang: q.get("lang") || "zh-CN" }),
     login_done: () => undefined,
     login_cancel: () => undefined,
@@ -1057,7 +1096,20 @@ export function createMock() {
       const mode = state.settings.proxyMode ?? "system";
       const sysp = { http: "127.0.0.1:6152", https: "127.0.0.1:6152", socks: "127.0.0.1:6153", exceptions: ["127.0.0.1", "localhost", "*.local"], pac: false };
       const use = mode === "none" ? null : mode === "manual" ? state.settings.proxyUrl || null : "http://127.0.0.1:6152";
-      return { mode, http: use, https: use, noProxy: ["localhost", ".local"], pac: false, system: sysp, aria2: true };
+      // 和 net.rs 的 status 一样：密码抹成 ***；socks 时直链换成自带下载器、ffmpeg 自己读网络的几步用不了
+      const socks = !!use && /^socks/i.test(use);
+      const red = use ? use.replace(/(:\/\/[^:@/]+):[^@/]*@/, "$1:***@") : use;
+      return {
+        mode,
+        http: red,
+        https: red,
+        noProxy: ["localhost", ".local"],
+        pac: false,
+        system: sysp,
+        aria2: !socks,
+        socks,
+        through: { captae: true, ytdlp: true, direct: true, directBy: socks ? "builtin" : "aria2", ffmpeg: !socks },
+      };
     },
     take_sniffed: ({ url }) => {
       state.sniffed = state.sniffed.filter((s) => s.url !== url);
@@ -1129,6 +1181,13 @@ export function createMock() {
   };
 
   const tables = [core, libraryHandlers, categoryHandlers, agentHandlers, extensionHandlers, remoteHandlers, updateHandlers, subsHandlers];
+  // D2 网页版：带 &web 时把网页版的命令排到最前面（mock-web.ts），同名的盖掉桌面端的
+  if (q.has("web")) tables.unshift(webHandlers);
+  // 加入 Apple Music 的设计稿：带 &music 时它的命令排到最前面（mock-music.ts），deps_status、task_cancel 以它为准
+  if (MUSIC_ON) {
+    wrapLibrary(libraryHandlers);
+    tables.unshift(musicHandlers);
+  }
 
   // 等界面画出来、下载页订阅了事件再发（截图时也要等一下）
   if (q.has("wait")) setTimeout(() => void core.login_open({ jobId: 27, kind: "login" }, ctx), STILL ? 400 : 1200);
@@ -1178,3 +1237,13 @@ export function createMock() {
     },
   };
 }
+
+/* ==== 1.0 设计稿 D1（桌面端：播放器、剪辑、搜画面、Captae Engine）加的，开始 ==== */
+// 演示命令在 mock-d1.ts，它自己挂到素材库那张表上（libraryHandlers），这里只负责把它带进来
+import "./mock-d1";
+/* ==== D1 结束 ==== */
+
+/* ==== 加入 Apple Music 的设计稿（work/apple-music/）加的，开始 ==== */
+// 演示命令在 mock-music.ts；带 &music 时在上面 createMock 里排到命令表最前面
+import { MUSIC_ON, musicHandlers, wrapLibrary } from "./mock-music";
+/* ==== 加入 Apple Music 结束 ==== */

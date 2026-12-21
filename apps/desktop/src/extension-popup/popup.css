@@ -76,12 +76,37 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.xp-page-t > span {
+/* 第二行「网站名 · 在这个页面找到 N 个」：网站名可以省略（一行里它让位），后面那句不截；
+   两段加起来一行放不下时，后面那句整句折到下一行（别的语言里原来被截成「3 auf dieser Seit…」）。
+   中间的「·」画在后一句前面（::before，8.421875px 宽 = 原来「 · 」三个字符在 12px Geist 里量出来的宽度，一行时位置和原来一样）；
+   这一行整个往左挪 8.421875px、外面裁掉：后一句折到行首时那个点正好落在外面，不会留一个点在行首 */
+.xp-page-t {
   overflow: hidden;
+}
+.xp-page-t > span {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -8.421875px;
   font-size: 12px;
   color: var(--ink-3);
+}
+.xp-page-t > span > .h {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 8.421875px;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.xp-page-t > span > .n {
+  flex: none;
+  max-width: 100%;
+}
+.xp-page-t > span > .n::before {
+  content: "·";
+  display: inline-block;
+  width: 8.421875px;
+  text-align: center;
 }
 .xp-hello {
   display: flex;
@@ -207,6 +232,11 @@ body {
   color: var(--err);
   white-space: normal;
   line-height: 1.35;
+}
+/* 带报错的那一行不跟着被压扁：列表放不下时各行会被压到 46px，报错折成两行的（英文、韩文、法文）被压以后会叠到下一行的名字上。
+   和录直播的那一行同一个做法（下面 [data-v="rec"]） */
+.xp-row:has(.bad) {
+  flex: none;
 }
 .xp-row .act {
   display: flex;
@@ -378,10 +408,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* 左边的说明长了自己折行，右边的链接不缩、不折（别的语言里原来两边挤在一起各折成两行） */
+  gap: 12px;
   min-height: 44px;
-  padding: 0 14px 2px;
+  padding: 6px 14px 8px;
   font-size: 12px;
   color: var(--ink-3);
+}
+.xp-foot > span {
+  min-width: 0;
+}
+.xp-foot > .xp-link {
+  flex: none;
+  white-space: nowrap;
 }
 .xp-link {
   display: inline-flex;
@@ -408,3 +447,213 @@ body {
     animation: none;
   }
 }
+
+/* ---------------- D2：我的 Captae 服务器（1.0 设计稿，Server.tsx） 开始 ---------------- */
+/* 还没连：开关那组下面的一行入口（白卡，整行可点） */
+.xp-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 20px);
+  margin: 8px 10px 0;
+  padding: 10px 10px 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--sh-card);
+  text-align: left;
+  color: var(--ink-3);
+  transition: background-color var(--t-hover) ease;
+}
+.xp-entry > span {
+  flex: 1;
+  min-width: 0;
+}
+.xp-entry b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 520;
+  color: var(--ink);
+}
+.xp-entry small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (hover: hover) and (pointer: fine) {
+  .xp-entry:hover {
+    background: #fafafa;
+  }
+}
+.xp-entry:focus-visible {
+  outline: 2px solid var(--aui-focus);
+  outline-offset: 2px;
+}
+
+/* 连着（或者连过）：服务器的名字、状态，下面是下载去向 */
+.xp-srv {
+  margin: 8px 10px 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--sh-card);
+}
+.xp-srv-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 8px 0;
+}
+.xp-srv-h .cp-live {
+  margin: 0 2px 0 1px;
+}
+/* 谁让位：右边的按钮（「再试一次」「重新连接」）上的字不截，主机名也尽量不截：
+   这一行放不下「主机名 + 按钮」时，按钮那一组整个折到下一行（靠右），主机名和下面那句说明占满第一行。
+   .who 最窄就是主机名那么宽（min-content），所以是按内容折的；主机名比整行还长才省略（最宽 284px = 面板里这一行的宽度） */
+.xp-srv-h {
+  flex-wrap: wrap;
+}
+.xp-srv-h .who {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+.xp-srv-h .acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.xp-srv-h b {
+  display: block;
+  max-width: 284px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xp-srv-h small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+.xp-dest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0 10px;
+  border-top: 0.5px solid var(--line-2);
+  font-size: 13.5px;
+  font-weight: 520;
+}
+.xp-dest-only {
+  margin: 0;
+  padding: 9px 0 11px;
+  border-top: 0.5px solid var(--line-2);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* 开关那组里「把登录状态交给服务器」那一行 */
+.xp-ck {
+  gap: 10px;
+}
+.xp-ck b {
+  font-size: 13px;
+}
+
+/* 填地址、交登录状态：顶上一行「返回 + 名字」，下面是内容 */
+.xp-sub-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px 0 6px;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+.xp-sub-h b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.xp-form {
+  display: grid;
+  gap: 12px;
+  margin: 2px 10px 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--sh-card);
+}
+.xp-p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.xp-ask {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.xp-points {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.xp-points b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* 两颗按钮平分一行；有一颗的字比半行宽（英文「Open the server’s page」）就换成上下排、各占一行，主要的那颗在上面，字不截。
+   倒着折行（wrap-reverse）：元素的先后不变（取消在前），键盘走的顺序和原来一样 */
+.xp-acts {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 8px;
+  margin-top: 2px;
+}
+.xp-acts > .ui-button {
+  flex: 1 1 calc(50% - 4px);
+  min-width: max-content;
+}
+/* 配对码（正在连服务器时）：名字在左，码在右，等宽、字距拉开，一眼能和服务器页面上的对上 */
+.xp-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 13px;
+  font-weight: 560;
+}
+.xp-pair code {
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  user-select: all;
+}
+.xp-err {
+  margin: -6px 14px 12px;
+  color: var(--err);
+}
+/* ---------------- D2：我的 Captae 服务器 结束 ---------------- */

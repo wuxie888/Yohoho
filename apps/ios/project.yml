@@ -2,8 +2,9 @@
 #   scripts/mobile/build-rust-ios.sh   # 先编 Rust 核心（target/mobile/ 下的 xcframework 和 Swift 绑定，生成物不入库）
 #   cd apps/ios && xcodegen generate
 # 计划见 work/mobile/PLAN.md 第 5.6 节；设计稿说明见 work/mobile/design/BRIEF.md；这一轮的记录在 work/mobile/M3-ios.md。
-# 三个目标：
+# 四个目标：
 #   Captae       App 本体（上架版，平台 iosStore）
+#   CaptaeLive   Widget 扩展：下载进度的 Live Activity（锁屏、灵动岛），画面和 App 里是同一份源码
 #   CaptaeKit    动态框架：UniFFI 生成的 Swift 绑定 + 链接 Rust 静态库，App 和分享扩展共用（只打进 App 一份）
 #   CaptaeShare  分享扩展：在别的 App 里分享链接给 Captae，弹分享卡片（BRIEF 08），待发的任务经 App Group 交给 App
 # 演示数据只在 Debug 编进去，启动参数 `-captaeDemo <编号>-<状态>`（如 `-captaeDemo 01-list`）打开某一页的某个状态截设计稿；
@@ -13,8 +14,16 @@ options:
   bundleIdPrefix: app.captae
   deploymentTarget:
     iOS: "26.0"
-  developmentLanguage: zh-Hans
+  # 开发语言决定「系统语言一种都不支持时用哪种」（CFBundleDevelopmentRegion），所以写英文：意大利语、阿拉伯语的用户看到英文，不是中文。
+  # 源码里的原文照旧是简体中文：两份 .xcstrings 的 sourceLanguage 是 zh-Hans，和这里不是一回事。docs/DESIGN.md 18.10「iOS 的语言」。
+  developmentLanguage: en
   createIntermediateGroups: true
+# 版本号（MARKETING_VERSION、CURRENT_PROJECT_VERSION）不写在这里：跟着仓库根 Cargo.toml 的 [workspace.package] version 走，
+# 由 scripts/mobile/version.sh 写成 target/mobile/CaptaeVersion.xcconfig（build-rust-ios.sh 每次顺手写一遍）。
+# 这个文件不入库，所以要先跑过 build-rust-ios.sh（或者 scripts/mobile/version.sh ios）再 xcodegen generate。
+configFiles:
+  Debug: ../../target/mobile/CaptaeVersion.xcconfig
+  Release: ../../target/mobile/CaptaeVersion.xcconfig
 settings:
   base:
     DEVELOPMENT_TEAM: ZA795Q8H86
@@ -24,8 +33,6 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.3.0"
-    CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     # 编译时导出字符串字面量（.stringsdata），scripts/sync-strings.sh 用它更新 Localizable.xcstrings
@@ -58,6 +65,12 @@ targets:
             echo "error: 缺少 Rust 核心的生成物：$missing。先在仓库根目录运行 scripts/mobile/build-rust-ios.sh，再 cd apps/ios && xcodegen generate"
             exit 1
           fi
+          # 版本号跟着仓库根 Cargo.toml 走：这次编译用的数（来自 target/mobile/CaptaeVersion.xcconfig）和 Cargo.toml 对不上就停下
+          want="$("$root/scripts/mobile/version.sh")" || exit 1
+          if [ "$MARKETING_VERSION" != "$want" ]; then
+            echo "error: App 的版本号是「$MARKETING_VERSION」，仓库根 Cargo.toml 里是「$want」。先运行 scripts/mobile/version.sh ios，再编一次"
+            exit 1
+          fi
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.captae.mobile.kit
@@ -72,7 +85,7 @@ targets:
         # 检查脚本要看仓库里 target/ 下的东西在不在
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         SWIFT_EMIT_LOC_STRINGS: NO
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
 
   Captae:
     type: application
@@ -89,11 +102,41 @@ targets:
         buildPhase: resources
       - path: Captae/Resources/SITE-ICONS-CREDITS.md
         buildPhase: resources
+      # 出处只有仓库根那一份：Captae 自己的许可证（AGPL-3.0）、Rust 核心的依赖清单（scripts/gen-licenses.py 生成，文末附着许可证原文）
+      - path: ../../LICENSE
+        buildPhase: resources
+        group: Captae/Resources/Licenses
+      - path: ../../licenses/rust-crates-mobile.md
+        buildPhase: resources
+        group: Captae/Resources/Licenses
     dependencies:
       - target: CaptaeKit
         embed: true
       - target: CaptaeShare
         embed: true
+      - target: CaptaeLive
+        embed: true
+    preBuildScripts:
+      # 系统选定一种语言以后只查那一种：某种语言缺一条时显示的是键（中文），不会退回英文。所以发出去的包 8 种语言必须条条都有。
+      # 只拦 Release；Debug 不拦，开发时可以先只写中文和英文。docs/DESIGN.md 18.10「iOS 的语言」
+      - name: 检查文字表
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(SRCROOT)/scripts/check-strings.py
+          - $(SRCROOT)/Captae/Resources/Localizable.xcstrings
+          - $(SRCROOT)/Captae/Resources/InfoPlist.xcstrings
+        script: |
+          [ "$CONFIGURATION" = Release ] || exit 0
+          out="$(/usr/bin/python3 "${SRCROOT}/scripts/check-strings.py" 2>&1)"; rc=$?
+          [ $rc -eq 0 ] && exit 0
+          echo "$out" | tail -40
+          # 退出码 1 是文字表有问题；别的是脚本自己没跑起来（比如系统的 python3 太旧），两种分开说
+          if [ $rc -eq 1 ]; then
+            echo "error: 文字表没翻齐或者有对不上的（上面是最后 40 条）。运行 python3 apps/ios/scripts/check-strings.py 看全部，补齐以后再编 Release"
+          else
+            echo "error: 检查文字表的脚本没跑起来（退出码 $rc，上面是它的输出）：apps/ios/scripts/check-strings.py"
+          fi
+          exit 1
     entitlements:
       path: Captae/Captae.entitlements
       properties:
@@ -108,8 +151,16 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        ITSAppUsesNonExemptEncryption: false
+        # 1.0：放开横屏，加 iPad（四个方向都支持，才能进多窗口和台前调度）。iPhone Duo 的内屏不理会这里声明的方向
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # 出口合规（ITSAppUsesNonExemptEncryption）故意不写在这里。照实际情况：Rust 核心自己带着一套 TLS（rustls + ring）和配对用的 SPAKE2，
+        # 都是标准算法，但不是 Apple 系统里的那一套。Apple 的表（App Store Connect 帮助「Export compliance documentation for encryption」）里这属于
+        # 「industry standard algorithm, not provided within the Apple operating system」：在法国的 App Store 上架要交法国的加密申报，别的地区不用交文件。
+        # 写 false 等于声明「不用交任何文件」，只在不上法国区时才成立，所以先不写：每次上传时 App Store Connect 会问一遍，照当时的上架地区答。
+        # 定下来以后（不上法国区 → false；交了申报拿到编号 → true 加 ITSEncryptionExportComplianceCode）再写回来。docs/DESIGN.md 18.10。
+        # 下载进度的 Live Activity（CaptaeLive 扩展画，App 更新）
+        NSSupportsLiveActivities: true
         # 字体：Geist / Geist Mono（OFL 1.1，Vercel 官方 release v1.9.2 的静态字重）；中文交给系统苹方
         UIAppFonts:
           - Geist-Regular.ttf
@@ -120,7 +171,8 @@ targets:
           - GeistMono-Medium.ttf
           - GeistMono-SemiBold.ttf
         # 配对：扫电脑上的二维码；同一个 Wi-Fi 里找电脑（计划 5.3「系统权限」）
-        NSCameraUsageDescription: 扫电脑上 Captae「设置 › 手机」里的二维码，和电脑配对。
+        # 这三句权限说明的英文和另外 6 种语言在 Captae/Resources/InfoPlist.xcstrings（键就是这里的键名），改了这里的中文要一起改那边（scripts/check-strings.py 会查）
+        NSCameraUsageDescription: 扫电脑上 Captae「设置 › 手机」里的二维码，或者你自己的 Captae 服务器网页上的二维码，用来配对。
         NSLocalNetworkUsageDescription: 在同一个 Wi-Fi 里找到你电脑上的 Captae，把下载交给它、看它的素材库。
         NSBonjourServices: [_captae._tcp]
         # 保存（计划 5.4）：视频、图片存进相册只要「添加」权限；声音存「文件」› Captae（App 的 Documents 在「文件」里能看到）
@@ -129,12 +181,18 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         # 后台：M3U8 和直链任务开始时申请继续运行（iOS 26 的 BGContinuedProcessingTask，系统在灵动岛 / 锁屏显示进度）
         BGTaskSchedulerPermittedIdentifiers: [app.captae.mobile.download.*]
+        # 不声明 UIBackgroundModes（1.0 发版前核对过，2026-12-08）：连续任务只按上面这条通配标识认。
+        # 依据：本机 SDK 的 BGTask.h 写明 BGProcessingTask 要 processing、BGAppRefreshTask 要 fetch，BGContinuedProcessingTask 那一段没有这句；
+        # BGTaskRequest.h 对它只要求标识是「<包名>.<名字>.*」的写法；Apple 的文章「Performing long-running tasks on iOS and iPadOS」
+        # 和 BGContinuedProcessingTaskRequest 的参考页也只提了用 GPU 时要的那一项授权。
+        # 真机上还没验过（模拟器没有这个调度器）：要是申请时报 BGTaskSchedulerErrorDomain 3（not permitted），
+        # 在这里加一行 UIBackgroundModes: [processing] 再试
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.captae.mobile
         PRODUCT_NAME: Captae
-        # 这一轮只做 iPhone；iPad 分栏（计划 4.3）做的时候改成 "1,2"
-        TARGETED_DEVICE_FAMILY: "1"
+        # 1.0：iPhone（含 iPhone Duo）和 iPad。大屏布局只看 size class 和系统给的竖栏位置、折痕区域，不看机型
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
@@ -142,8 +200,8 @@ targets:
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
       configs:
         Release:
-          # 演示用的开放电影剧照只在 Debug 里（演示路由也只在 Debug 编进去）
-          EXCLUDED_SOURCE_FILE_NAMES: Demo.xcassets
+          # 演示用的开放电影剧照、用剧照做的那段演示片子只在 Debug 里（演示路由也只在 Debug 编进去）
+          EXCLUDED_SOURCE_FILE_NAMES: "Demo.xcassets demo-clip.mp4 DEMO-CREDITS.md"
 
   CaptaeShare:
     type: app-extension
@@ -201,7 +259,69 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.captae.mobile.share
         PRODUCT_NAME: CaptaeShare
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../../Frameworks"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  CaptaeLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CaptaeLive
+        excludes:
+          - "*.entitlements"
+      # Live Activity 的画面和数据：和 App 里是同一份源码
+      - path: Captae/Live/DownloadActivityViews.swift
+      - path: Captae/Live/DownloadAttributes.swift
+      # 画面用到的部件（和分享扩展共用的是同一批）
+      - path: Captae/Design/Typography.swift
+      - path: Captae/Design/Palette.swift
+      - path: Captae/Design/Surfaces.swift
+      - path: Captae/Design/Buttons.swift
+      - path: Captae/Design/Media.swift
+      - path: Captae/Design/StatusRow.swift
+      - path: Captae/Design/Progress.swift
+      - path: Captae/Design/Motion.swift
+      - path: Captae/Design/RemoteImage.swift
+      - path: Captae/Model/Site.swift
+      - path: Captae/Model/Format.swift
+      - path: Captae/Resources/Fonts
+        buildPhase: resources
+        excludes:
+          - "OFL.txt"
+      - path: Captae/Resources/Assets.xcassets
+      - path: Captae/Resources/Localizable.xcstrings
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: CaptaeLive/CaptaeLive.entitlements
+      properties:
+        # 封面小图放在 App Group 的目录里，扩展从那里读
+        com.apple.security.application-groups: [group.app.captae.mobile]
+    info:
+      path: CaptaeLive/Info.plist
+      properties:
+        CFBundleDisplayName: Captae
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
+          - Geist-Bold.ttf
+          - GeistMono-Regular.ttf
+          - GeistMono-Medium.ttf
+          - GeistMono-SemiBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.captae.mobile.live
+        PRODUCT_NAME: CaptaeLive
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../../Frameworks"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_EMIT_LOC_STRINGS: NO

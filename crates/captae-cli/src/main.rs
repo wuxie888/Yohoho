@@ -6,8 +6,8 @@
 //!   captae probe <链接>                       读取视频信息：标题、时长、各清晰度；播放列表列出条目
 //!   captae download <链接> [选项]             下载（桌面端在运行就交给它，否则在本进程里下）
 //!   captae download <链接> --sample <MB>      只下开头几 MB，用 ffprobe 检查能不能读（批量测试用，不进队列、不入素材库）
-//!   captae update [--force]                  检查下载引擎（yt-dlp）有没有新版，有就下载、验签、自检后换上
-//!   captae engine [--health]                 下载引擎的版本、来源和自动更新状态；--health 体检正在用的新版
+//!   captae update [--force]                  检查 Captae Engine（yt-dlp）有没有新版，有就下载、验签、自检后换上
+//!   captae engine [--health]                 Captae Engine（yt-dlp）的版本、来源和自动更新状态；--health 体检正在用的新版
 //!   captae query [关键词]                     检索素材库
 //!   captae cues search <词> / get <编号>       搜字幕里说的话、读一条素材的逐句字幕（2026-11-30）
 //!   captae status                            看看桌面端和工具是否就绪
@@ -188,12 +188,15 @@ fn headers(args: &[String]) -> Result<BTreeMap<String, String>> {
 }
 
 /// 第一个参数后面的链接；不像链接就算用法不对。
+/// 也收一整段分享文案（「7.43 … https://v.douyin.com/xxx/ 复制此链接…」，要用引号括起来）：从里面取链接，和桌面端的输入框同一个规则
+/// （`detect::pick_links`）。命令行一次只下一条，文案里有好几条时用第一条。
 fn url_arg(args: &[String], help: &str) -> Result<String> {
     let u = args.get(1).filter(|a| !a.starts_with("--")).ok_or_else(|| usage(help))?;
-    if captae_core::detect::detect(u).is_none() {
-        return Err(usage(format!("{}\n{help}", tr!("「{url}」不像一个完整的链接（要以 http:// 或 https:// 开头）", url = u))));
-    }
-    Ok(u.clone())
+    link_in(u).ok_or_else(|| usage(format!("{}\n{help}", tr!("「{url}」不像一个完整的链接（要以 http:// 或 https:// 开头）", url = u))))
+}
+
+fn link_in(text: &str) -> Option<String> {
+    captae_core::detect::pick_links(text).into_iter().find(|l| captae_core::detect::detect(l).is_some())
 }
 
 fn print_json(v: &Value) {
@@ -473,7 +476,7 @@ async fn update(args: &[String]) -> Result<i32> {
     let (_, tools, http) = local_tools(&p);
     let how = if has(args, "--force") { How::Reinstall } else { How::Manual };
     if !has(args, "--json") {
-        eprintln!("{}", tr!("正在检查下载引擎（yt-dlp）的新版…"));
+        eprintln!("{}", tr!("正在检查 Captae Engine（yt-dlp）的新版…"));
     }
     let r = check(&tools, &http, &p.data, how).await;
     if has(args, "--json") {
@@ -585,7 +588,7 @@ async fn run(args: &[String]) -> Result<i32> {
             println!("{}", tr!("桌面端：{state}", state = if app { tr!("运行中§命令行 status 里桌面端的状态") } else { tr!("没有运行§命令行 status 里桌面端的状态") }));
             println!("{}", tr!("数据目录：{path}", path = p.data.display()));
             let (s, tb, _) = local_tools(&p);
-            println!("{}", tr!("AI 助手访问：{mcp}  高级模式：{adv}  自动更新下载引擎：{auto}", mcp = on_off(s.mcp_on), adv = on_off(s.adv), auto = on_off(s.auto_update)));
+            println!("{}", tr!("AI 助手访问：{mcp}  高级模式：{adv}  自动更新 Captae Engine：{auto}", mcp = on_off(s.mcp_on), adv = on_off(s.adv), auto = on_off(s.auto_update)));
             for (n, v) in tb.versions().await {
                 println!("{n:<8} {}", v.unwrap_or_else(|| tr!("未找到§命令行 status 里没装的工具")));
             }
@@ -790,4 +793,22 @@ async fn main() {
     captae_core::tools::kill_all();
     let _ = std::io::stdout().flush();
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::link_in;
+
+    #[test]
+    fn links_from_share_text() {
+        // 干净的链接原样
+        assert_eq!(link_in("https://www.douyin.com/video/7704278089505695333").as_deref(), Some("https://www.douyin.com/video/7704278089505695333"));
+        // 分享文案里取链接
+        assert_eq!(link_in("7.43 pda:/ 让你在几秒钟之内记住我  https://v.douyin.com/L5pbfdP/ 复制此链接，打开Dou音搜索，直接观看视频！").as_deref(), Some("https://v.douyin.com/L5pbfdP/"));
+        // 好几条时用第一条
+        assert_eq!(link_in("看这两个 https://a.example/1.mp4 和 https://b.example/2.mp4").as_deref(), Some("https://a.example/1.mp4"));
+        // 没有链接
+        assert_eq!(link_in("没有链接的一句话"), None);
+        assert_eq!(link_in("example.com/video"), None);
+    }
 }

@@ -21,12 +21,16 @@ enum JobCardAction {
   case moveToPhone
   /// 手机上的改成交给电脑下
   case moveToComputer
+  /// 失败的：复制错误信息（原文）
+  case copyError
 }
 
 struct JobCard: View {
   var item: DownloadItem
   /// 配对过的电脑名字（没配对时为空）：状态行按钮上用
   var computer: String?
+  /// 那一台是自己部署的服务器：状态行里说「服务器」不说「电脑」
+  var server = false
   /// M3U8 选清晰度的倒计时一共几秒（设置里的值）
   var pickSeconds = 10
   /// 已完成后面那句：已存进相册 / 已存到「文件」
@@ -40,11 +44,12 @@ struct JobCard: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
 
   init(
-    item: DownloadItem, computer: String?, pickSeconds: Int = 10, savedNote: String? = nil, still: Bool = false,
+    item: DownloadItem, computer: String?, server: Bool = false, pickSeconds: Int = 10, savedNote: String? = nil, still: Bool = false,
     onAction: @escaping (JobCardAction) -> Void = { _ in }
   ) {
     self.item = item
     self.computer = computer
+    self.server = server
     self.pickSeconds = pickSeconds
     self.savedNote = savedNote
     self.still = still
@@ -125,11 +130,21 @@ struct JobCard: View {
         .truncationMode(j.untitled ? .middle : .tail)
         .fixedSize(horizontal: false, vertical: true)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
-        SiteIcon(plat: j.plat, url: j.url)
+        if item.export != nil {
+          // 在电脑上按剪辑方案导出的那一行：没有来源网站，画一把剪刀
+          Image(systemName: "scissors")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Palette.ink3)
+            .accessibilityHidden(true)
+        } else {
+          SiteIcon(plat: j.plat, url: j.url)
+        }
         Text(verbatim: meta)
           .font(.cpMeta)
           .foregroundStyle(Palette.ink3)
           .lineLimit(large ? nil : 1)
+          // 右边两颗按钮的点按区是 44 点，这一列窄：「哔哩哔哩 · MP4 · 1080p」差几点放不下时略缩一点字，不截成「108…」
+          .minimumScaleFactor(0.88)
           .fixedSize(horizontal: false, vertical: large)
       }
     }
@@ -139,7 +154,8 @@ struct JobCard: View {
 
   /// 「哔哩哔哩 · MP4 · 1080p」：还没读到标题时只有网站名
   private var meta: String {
-    j.untitled || j.fmt.isEmpty ? j.siteName : "\(j.siteName) · \(j.fmt)"
+    if item.export != nil { return j.fmt }
+    return j.untitled || j.fmt.isEmpty ? j.siteName : "\(j.siteName) · \(j.fmt)"
   }
 
   /// 大字号时进度下面那一行：「45% · 143 MB / 312 MB · 6.4 MB/s · 剩余 26 秒」
@@ -150,7 +166,8 @@ struct JobCard: View {
   }
 
   private var canPause: Bool {
-    item.hold == nil && (j.state == .run || j.state == .queue || j.state == .pause)
+    // 在电脑上导出的那一行不能暂停，只能取消
+    item.hold == nil && item.export == nil && (j.state == .run || j.state == .queue || j.state == .pause)
   }
 
   private var actions: some View {
@@ -181,7 +198,12 @@ struct JobCard: View {
         if j.recording {
           Button("停止并保存", systemImage: "stop.fill") { onAction(.stop) }
         }
-        Button("复制链接", systemImage: "link") { onAction(.copyLink) }
+        if item.export == nil {
+          Button("复制链接", systemImage: "link") { onAction(.copyLink) }
+        }
+        if j.state == .failed, j.fail != nil {
+          Button("复制错误信息", systemImage: "doc.on.doc") { onAction(.copyError) }
+        }
         if j.state.isActive || item.hold != nil {
           Button(j.cancelLabel, systemImage: "xmark", role: .destructive) { onAction(.cancel) }
         } else {
@@ -213,7 +235,7 @@ struct JobCard: View {
           ShimmerText(text: "正在读取视频信息…", font: .cpMeta, still: still)
           Elapsed(since: j.probeAt, still: still)
         }
-        ProgressBar(value: 0, indeterminate: true, label: "正在读取视频信息")
+        ProgressBar(value: 0, indeterminate: true, label: String(localized: "正在读取视频信息"))
       }
 
     case .pick:
@@ -221,15 +243,28 @@ struct JobCard: View {
         WellSegments(
           items: j.vars.enumerated().map { k, v in .init(value: k, title: v.p, detail: Fmt.mb(v.mb)) },
           selection: Binding(get: { choice }, set: { choice = $0; onAction(.pick($0)) }),
-          label: "清晰度"
+          label: String(localized: "清晰度")
         )
-        HStack(spacing: 7) {
-          PickCountdown(
-            until: still ? Int64((Date.now.timeIntervalSince1970 + 2.4) * 1000) : j.pickUntil, total: still ? 4 : pickSeconds,
-            variant: j.vars.indices.contains(choice) ? j.vars[choice].p : j.variantName)
-          Spacer(minLength: 8)
-          Button("马上开始") { onAction(.pickNow) }
-            .buttonStyle(.link)
+        // 倒计时那句和「马上开始」：一行放得下就并排；放不下（长的译文、大字号）那句话在上面折行，按钮在下面靠右
+        let countdown = PickCountdown(
+          until: still ? Int64((Date.now.timeIntervalSince1970 + 2.4) * 1000) : j.pickUntil, total: still ? 4 : pickSeconds,
+          variant: j.vars.indices.contains(choice) ? j.vars[choice].p : j.variantName)
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 7) {
+            countdown.fixedSize()
+            Spacer(minLength: 8)
+            Button("马上开始") { onAction(.pickNow) }
+              .buttonStyle(.link)
+              .fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 6) {
+            countdown.fixedSize(horizontal: false, vertical: true)
+            HStack {
+              Spacer(minLength: 0)
+              Button("马上开始") { onAction(.pickNow) }
+                .buttonStyle(.link)
+            }
+          }
         }
       }
 
@@ -238,7 +273,7 @@ struct JobCard: View {
         ProgressBar(
           value: view == .merge ? j.merge / 100 : j.progress,
           tone: view == .pause || view == .queue ? .paused : .accent,
-          label: view == .merge ? "处理进度" : "下载进度"
+          label: view == .merge ? String(localized: "处理进度") : String(localized: "下载进度")
         )
         if typeSize.isAccessibilitySize {
           // 大字号：拼成一段文字自然换行，不挤成一行缩小
@@ -282,12 +317,11 @@ struct JobCard: View {
       }
 
     case .login, .verify, .fail, .computerOnly, .waiting:
-      if let note = JobText.note(for: item, computer: computer) {
+      if let note = JobText.note(for: item, computer: computer, server: server) {
         StatusRow(tone: note.tone, icon: note.icon, title: note.title, hint: note.hint, stacked: note.stacked) {
           if let label = note.label {
             Button(label) { onAction(.note) }
               .buttonStyle(.secondary)
-              .fixedSize()
           }
         }
       }
@@ -297,7 +331,10 @@ struct JobCard: View {
         Label("已完成", systemImage: "checkmark.circle.fill")
           .labelStyle(.titleAndIcon)
           .foregroundStyle(Palette.ok)
-        Text(Fmt.mb(j.size)).foregroundStyle(Palette.ink3)
+        // 导出的结果在电脑上，多大手机这头不知道
+        if item.export == nil {
+          Text(Fmt.mb(j.size)).foregroundStyle(Palette.ink3)
+        }
         if let savedNote {
           Text(verbatim: savedNote).foregroundStyle(Palette.ink3)
         }

@@ -112,7 +112,8 @@
   "正在识别链接": "Analyse du lien",
   "开始下载": "Démarrer le téléchargement",
   "正在识别链接…": "Analyse du lien…",
-  "回车开始 · 输入 @ 选预设": "Appuyez sur Retour pour démarrer · Tapez @ pour un préréglage",
+  "回车开始§输入框下面的提示，后面可能跟着「· 输入 @ 选预设」": "Appuyez sur Retour pour démarrer",
+  "输入 @ 选预设§输入框下面的提示，接在「回车开始 ·」后面；放不下时整句不显示": "Tapez @ pour un préréglage",
   "回车开始下载": "Appuyez sur Retour pour télécharger",
   "链接好像不完整，检查一下有没有复制全": "Ce lien semble incomplet, vérifiez que vous l’avez copié en entier",
   "预设里有{n}步做不了": {
@@ -127,7 +128,6 @@
   "继续": "Reprendre",
   "暂停": "Mettre en pause",
   "这个下载的更多操作": "Plus d’actions pour ce téléchargement",
-  "更多": "Plus",
   "正在读取视频信息…": "Récupération des infos de la vidéo…",
   "正在读取视频信息": "Récupération des infos de la vidéo",
   "{n}秒后自动用{quality}": {
@@ -210,7 +210,8 @@
   "YouTube、B 站、X、抖音等上千个网站都可以，M3U8 和直链也行": "Fonctionne avec des milliers de sites comme YouTube, Bilibili, X ou Douyin, ainsi qu’avec les M3U8 et les liens directs",
   "试试这些链接": "Essayez ces liens",
   "装好浏览器插件以后，也可以在网页上直接点视频的「下载」": "Avec l’extension de navigateur, vous pouvez aussi cliquer sur « Télécharger » directement sur les vidéos des pages web",
-  "{n}个下载中 · {speed} MB/s": "{n} en cours · {speed} MB/s",
+  "{n}个下载中§下载页顶栏的状态，后面可能跟着「· 速度」": "{n} en cours",
+  "{speed} MB/s§下载页顶栏的状态，接在「几个下载中 ·」后面；放不下时不显示": "{speed} MB/s",
   "全部暂停了": "Tout est en pause",
   "{n}个等着下载": "{n} en attente",
   "已清空{n}个已完成的下载": {
@@ -323,5 +324,9 @@
   "{name}出新视频时，在「订阅」里告诉你": "Quand {name} publie une nouvelle vidéo, vous la verrez dans Abonnements",
   "没订阅上": "Impossible de s’abonner",
   "订阅这个播客": "S’abonner à ce podcast",
-  "已暂停 · 已下载的部分会保留": "En pause · Ce qui a été téléchargé est conservé"
+  "已暂停 · 已下载的部分会保留": "En pause · Ce qui a été téléchargé est conservé",
+  "把代理换成 http 的再试；只下一段的话，也可以整个下完再剪": "Passez à un proxy HTTP et réessayez. Pour une partie seulement, vous pouvez aussi tout télécharger puis rogner",
+  "正在传到对象存储 · {pct}%": "Envoi vers le stockage objet · {pct} %",
+  "传到对象存储的进度": "Progression de l’envoi vers le stockage objet",
+  "下载好了，正在传到对象存储": "Téléchargé, envoi vers le stockage objet en cours"
 }

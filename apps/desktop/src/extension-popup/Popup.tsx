@@ -64,9 +64,43 @@ import {
   type State,
 } from "./model";
 import "./popup.css";
+// D2「我的 Captae 服务器」：面板里多出来的几块（Server.tsx）
+import { CookiesAsk, CookiesRow, normalizeServer, ServerAdd, ServerCard, ServerEntry, ServerPending, type View } from "./Server";
+import type { Dest, ServerLink } from "./model";
 
 type Filter = "all" | Item["kind"];
 const HOST_DOWN = /HOST_MISSING|HOST_BROKEN|APP_NOT_RUNNING|HOST_GONE|TIMEOUT/;
+/** 交给我的服务器没成：连不上、服务器上撤销了这个浏览器（extension/lib/server.js 的 srvError） */
+const SRV_DOWN = /SRV_OFFLINE|SRV_REVOKED/;
+
+/** 连接要哪几个源的权限：填的那个；填的是 http 时再加上同一个主机的 https（不限端口）。
+ *  服务器前面的反向代理常把 http 转到 https：后台核对地址时跟着跳过去，之后取令牌、交任务都发给 https 那个源
+ *  （extension/lib/server.js 的 begin）。只申请了 http 的话，发给 https 的请求没有主机权限、服务器又不回跨域的头，都被浏览器拦住。
+ *  IPv6 的字面地址（http://[::1]:8787）不加：没有人给它配转到 https 的反向代理，方括号的写法浏览器认不认也没验过 */
+function accessOrigins(origin: string): string[] {
+  const out = [`${origin}/*`];
+  try {
+    const u = new URL(origin);
+    if (u.protocol === "http:" && !u.hostname.startsWith("[")) out.push(`https://${u.hostname}/*`);
+  } catch {
+    /* 不像网址：照旧只申请填的那个 */
+  }
+  return out;
+}
+
+/** 连接前按填的那个地址单独要主机权限。插件装上时已经有所有网站的权限，一般这里什么都不会弹；
+ *  用户在浏览器里把「网站访问权限」收紧过（只在点击时、只在指定网站）时，后台去连这台服务器会被拦，这里对着这一个源申请（http 的连同 https，见 accessOrigins）。
+ *  要在用户点按钮的那一下里调（浏览器的规定），所以放在面板里。回 false = 用户没同意 */
+async function hostAccess(origin: string): Promise<boolean> {
+  if (!inExtension || typeof chrome === "undefined" || !chrome.permissions) return true;
+  const want = { origins: accessOrigins(origin) };
+  try {
+    if (await chrome.permissions.contains(want)) return true;
+    return await chrome.permissions.request(want);
+  } catch {
+    return true;
+  }
+}
 
 /** 电脑是什么系统：去哪里打开 Captae、怎么装，说法不一样（macOS「应用程序」，Windows 开始菜单、安装程序，Linux 应用列表、deb / AppImage）。
  *  面板不走桌面端的 lib/bridge（那里带着 Tauri 的接口），这里自己看；演示构建可以用 `&os=win` / `&os=linux` 换 */
@@ -92,15 +126,52 @@ export function Popup() {
   const [filter, setFilter] = useState<Filter>("all");
   const [waking, setWaking] = useState<"" | "busy" | "fail">("");
   const [hello, setHello] = useState(false);
+  // D2「我的 Captae 服务器」：面板现在画哪一块（演示构建可以用 &view=add|cookies 直接打开）、连接中、没连上的原因、办成以后顶上的一句
+  const demo = inExtension ? null : new URLSearchParams(location.search);
+  const [view, setView] = useState<View>((demo?.get("view") as View) || "main");
+  const [srvBusy, setSrvBusy] = useState(false);
+  const [srvErr, setSrvErr] = useState(() => (demo?.has("adderr") ? t("这个地址上没有找到 Captae 服务器。检查一下地址，或者在浏览器里先打开它看看") : ""));
+  /** 填地址那一块里先填上的地址（服务器上撤销了这个浏览器以后点「重新连接」：还是原来那台） */
+  const [srvUrl, setSrvUrl] = useState("");
+  const [note, setNote] = useState<{ text: string; warn?: boolean } | null>(null);
 
+  /** 第几次读后台的状态：补问服务器的回话回来时，只有它还是最新的那一次才用 */
+  const loads = useRef(0);
   /** 读一次后台的状态：连接、这个页面的条目、进行中的下载、开关 */
   const load = useCallback(async () => {
+    const seq = ++loads.current;
     const s = await send<State>({ t: "state" });
     setSt(s);
     setDl(s.dl || {});
     setQual(s.qual || {});
+    // 服务器一时没回话（连不上而且是超时那种）：后台先给了记着的那一份，面板照它画出来、不空着等；
+    // 这里接着等服务器的回话（最多几秒），到了只换服务器那几样（样子、去向、登录状态交没交过），别的不动
+    if (s.srvWait)
+      void send<Partial<State>>({ t: "server-state" })
+        .then((f) => {
+          if (seq === loads.current) setSt((x) => x && { ...x, ...f, cookies: f.cookies, note: x.note });
+        })
+        .catch(() => undefined);
+    // 上一次连服务器的结果（后台只说一次）：连上了、主人点了「不允许」、等太久了
+    const n = s.note;
+    if (n)
+      setNote(
+        n.kind === "connected"
+          ? { text: t("服务器连上了，可以把下载交给它") }
+          : n.kind === "denied"
+            ? { text: t("你在 {host} 的页面上点了「不允许」，没有连接", { host: n.host }), warn: true }
+            : { text: t("等了 10 分钟没有等到「允许」，这一次连接作废了", { host: n.host }), warn: true },
+      );
     return s;
   }, []);
+
+  // 正在等主人在服务器的页面上点「允许」：这一块开着时每 2 秒看一次，连上了（或者被拒绝了）自己换回主界面
+  const pending = st?.server?.st === "pending" && st.server.opened;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void load().catch(() => undefined), 2000);
+    return () => clearInterval(timer);
+  }, [pending, load]);
 
   useEffect(() => {
     load().catch((e: Error) => setFatal(e.message));
@@ -108,11 +179,15 @@ export function Popup() {
 
   const conn: Conn | null = st?.conn ?? null;
   const items = useMemo(() => st?.items ?? [], [st]);
+  /** 下载现在交给我的服务器（后台算好的） */
+  const toServer = st?.dest === "server" && st.server?.st === "ok";
+  /** 有地方可以下：这台电脑上的 Captae 连着，或者去向是服务器 */
+  const usable = conn === "ok" || toServer;
 
   // 补信息：整页的问下载引擎（各清晰度多大，几秒），每一条查一下素材库里有没有，图片读一下尺寸
   const asked = useRef(new Set<string>());
   useEffect(() => {
-    if (conn !== "ok") return;
+    if (!usable) return;
     for (const it of items) {
       if (asked.current.has(it.id)) continue;
       asked.current.add(it.id);
@@ -124,13 +199,15 @@ export function Popup() {
           .then((p) => setSt((s) => s && { ...s, items: s.items.map((x) => (x.id === it.id ? { ...x, probe: p, name: p.title || x.name, img: x.img || p.thumbnail || undefined } : x)) }))
           .catch(() => undefined);
     }
-  }, [conn, items]);
+  }, [usable, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 进度：有下载在进行就每 800ms 问一次；在 Captae 里取消了的任务不再回来，那一行回到可以下载
   const ids = useMemo(() => Object.values(dl).map((d) => d.job).filter((x): x is number => typeof x === "number" && x > 0), [dl]);
   const idKey = ids.join(",");
+  const srvOk = st?.server?.st === "ok";
   useEffect(() => {
-    if (conn !== "ok" || !ids.length) return;
+    // 这台电脑上的任务问 Captae，服务器上的问服务器（后台按编号分）：有一边连着就问
+    if (!(conn === "ok" || srvOk) || !ids.length) return;
     let alive = true;
     const tick = async () => {
       // 这一次问的是哪几个任务：回复回来以前，「全部下载」可能又开始了新的一条（dl 里多了它，ids 里还没有）
@@ -165,7 +242,7 @@ export function Popup() {
     };
     // ids 用 idKey 比较，避免每次渲染都重新开计时器
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conn, idKey]);
+  }, [conn, srvOk, idKey]);
 
   /** 和 Captae 断开了（中途关掉、卸载）：重新读一次状态，界面换成对应的说明。
    *  Captae 还开着、只是这一次没交出去（等太久没回话、连接程序中途断了）：这一行写清楚，不悄悄回到「可以下载」 */
@@ -173,6 +250,12 @@ export function Popup() {
     (it: Item | null, e: unknown) => {
       const err = e as PopupError;
       const code = err.code || err.message || "";
+      // 交给服务器没成（连不上、被撤销了）：重新读一次状态（去向会退回这台电脑，服务器那一块写清楚），这一行写原因
+      if (SRV_DOWN.test(code)) {
+        load().catch(() => undefined);
+        if (it) setRowErr((m) => ({ ...m, [it.id]: err.message }));
+        return;
+      }
       if (HOST_DOWN.test(code)) {
         load().catch(() => undefined);
         if (it && /TIMEOUT|HOST_GONE/.test(code))
@@ -318,15 +401,136 @@ export function Popup() {
     setWaking("fail");
   }, [load]);
 
+  /* ---- D2「我的 Captae 服务器」 ---- */
+  /** 连服务器的第一步：核对地址上是不是 Captae 服务器，后台算好配对码（面板换成显示配对码的那一块）。还不打开服务器的页面 */
+  const connectServer = useCallback(
+    async (url: string) => {
+      setSrvBusy(true);
+      setSrvErr("");
+      setNote(null);
+      try {
+        if (!(await hostAccess(url))) throw new Error(t("浏览器没有让插件访问这个地址，连不了"));
+        const begun = await send<{ url?: string } | null>({ t: "server-begin", url });
+        // 后台核对时地址被转到了别处，用的是转过去的那个源：http → https 上面已经一起申请了；转到别的主机名的这里补一次。
+        // 没有那个源的权限，之后取令牌的请求都发不出去：这一次不连了，说清楚
+        if (begun?.url && begun.url !== url && !(await hostAccess(begun.url))) {
+          await send({ t: "server-cancel" }).catch(() => undefined);
+          throw new Error(t("浏览器没有让插件访问这个地址，连不了"));
+        }
+        await load();
+        setView("main");
+      } catch (e) {
+        setSrvErr((e as Error).message || t("没办成"));
+      } finally {
+        setSrvBusy(false);
+      }
+    },
+    [load],
+  );
+  /** 第二步：打开服务器的页面（主人在那里登录、核对配对码、点「允许」）。新标签页一开，面板就被浏览器关了 */
+  const openApprove = useCallback(() => {
+    setSrvBusy(true);
+    send({ t: "server-open" })
+      .then(() => load())
+      .catch((e) => setSrvErr((e as Error).message || t("没办成")))
+      .finally(() => setSrvBusy(false));
+  }, [load]);
+  const cancelServer = useCallback(() => {
+    send({ t: "server-cancel" })
+      .catch(() => undefined)
+      .then(() => load().catch(() => undefined));
+  }, [load]);
+  const forgetServer = useCallback(() => {
+    send({ t: "server-forget" })
+      .catch(() => undefined)
+      .then(() => load().catch(() => undefined))
+      .then(() => setNote({ text: t("已经断开这台服务器。服务器的「浏览器插件」页里还留着这个浏览器，可以在那里撤销") }));
+  }, [load]);
+  const setDest = useCallback(
+    (dest: Dest) => {
+      setSt((s) => s && { ...s, dest });
+      send({ t: "dest", dest })
+        .catch(() => undefined)
+        .then(() => load().catch(() => undefined));
+    },
+    [load],
+  );
+  const retryServer = useCallback(() => {
+    send({ t: "server-retry" })
+      .then(() => load())
+      .catch(() => undefined);
+  }, [load]);
+  /** 把这个网站的登录状态交给服务器（确认过才调）。带上确认页上写的那个网站：面板开着的时候标签页换了网站的话，后台对不上就不交 */
+  const sendCookies = useCallback(async () => {
+    setSrvBusy(true);
+    try {
+      await send({ t: "cookies-send", site: st?.cookies?.site ?? "" });
+      const s = await load();
+      setView("main");
+      setNote({ text: t("{site} 的登录状态已经交给服务器", { site: s.cookies?.site ?? "" }) });
+    } catch (e) {
+      setView("main");
+      setNote({ text: (e as Error).message || t("没办成"), warn: true });
+      load().catch(() => undefined);
+    } finally {
+      setSrvBusy(false);
+    }
+  }, [load, st?.cookies?.site]);
+
   const views = useMemo(() => {
     const v: Record<string, RowView> = {};
-    for (const it of items) v[it.id] = rowView(it, dl, jobs, checks);
+    for (const it of items) v[it.id] = rowView(it, dl, jobs, checks, toServer);
     return v;
-  }, [items, dl, jobs, checks]);
+  }, [items, dl, jobs, checks, toServer]);
 
   if (fatal) return <Shell conn={null} onGear={() => undefined}><EmptyState bare icon={null} title={t("出了点问题")} text={fatal} /></Shell>;
   if (!st) return <Shell conn={null} onGear={() => undefined} loading />;
 
+  // D2：服务器连没连着、这台电脑上的 Captae 用不用得了、下载交给谁（后台算好的：电脑上没有 Captae 时只有服务器，服务器连不上时退回这台电脑）
+  const srv: ServerLink = st.server ?? { st: "none" };
+  const local = st.conn === "ok";
+  /** 这台电脑上的 Captae 能不能选成去向（装了没开也算：点下载时会先把它打开） */
+  const localPick = st.localUsable ?? local;
+  const remote = srv.st === "ok";
+  const dest: Dest = remote && st.dest === "server" ? "server" : "local";
+  const openServer = () => "url" in srv && window.open(srv.url, "_blank", "noopener");
+  const reconnect = () => {
+    if (!("url" in srv)) return;
+    setSrvUrl(srv.url);
+    setSrvErr("");
+    setView("add");
+  };
+  // 正在连服务器：显示配对码的那一块（填地址那一块点了「连接」以后，和等「允许」的这段时间再点开面板，都是它）
+  if (srv.st === "pending")
+    return (
+      <Shell conn={st.conn} onGear={() => open({ page: "extension" })} foot={null}>
+        <ServerPending srv={srv} busy={srvBusy} onOpen={openApprove} onCancel={cancelServer} />
+        {srvErr && <p className="xp-p xp-err">{srvErr}</p>}
+      </Shell>
+    );
+  if (view === "add")
+    return (
+      <Shell conn={st.conn} onGear={() => open({ page: "extension" })} foot={null}>
+        <ServerAdd initial={srvUrl || (demo?.has("adderr") ? "captae.example.co" : "")} error={srvErr || undefined} busy={srvBusy} onBack={() => setView("main")} onConnect={connectServer} />
+      </Shell>
+    );
+  if (view === "cookies" && remote && st.cookies)
+    return (
+      <Shell conn={st.conn} onGear={() => open({ page: "extension" })} foot={null}>
+        <CookiesAsk site={st.cookies.site} count={st.cookies.count} host={srv.host} busy={srvBusy} onBack={() => setView("main")} onSend={sendCookies} />
+      </Shell>
+    );
+  const card = srv.st !== "none" && (
+    <ServerCard srv={srv} dest={dest} local={localPick} onDest={setDest} onRetry={retryServer} onOpen={openServer} onReconnect={reconnect} onForget={forgetServer} />
+  );
+
+  // 连服务器、交登录状态办完以后顶上的一句（没办成的用提醒色的图标）
+  const noteLine = note && (
+    <div className={note.warn ? "xp-hello xp-stale" : "xp-hello"} role="status">
+      <Icon icon={note.warn ? AlertCircleIcon : CheckmarkCircle02Icon} size={15} />
+      <span>{note.text}</span>
+    </div>
+  );
   const host_ = host(st.page.url || "");
   const title = cleanTitle(st.page.title) || host_;
   const counts: Record<Filter, number> = { all: items.length, video: 0, audio: 0, image: 0 };
@@ -339,14 +543,34 @@ export function Popup() {
   const recs = items.filter((i) => views[i.id]?.k === "rec" || views[i.id]?.k === "saving").length;
 
   return (
-    <Shell conn={st.conn} onGear={() => open({ page: "extension" })} onOpen={() => open({})}>
-      {st.conn !== "ok" ? (
+    <Shell
+      conn={dest === "server" ? "ok" : st.conn}
+      label={dest === "server" && !local ? t("服务器已连上") : undefined}
+      onGear={() => (local ? open({ page: "extension" }) : openServer())}
+      onOpen={() => open({})}
+      foot={
+        dest === "server" ? (
+          <>
+            <span>{t("下载的东西在你的服务器上")}</span>
+            <button type="button" className="xp-link" onClick={openServer}>
+              {t("打开服务器")}
+              <Icon icon={ArrowRight01Icon} size={13} />
+            </button>
+          </>
+        ) : undefined
+      }
+    >
+      {!local && dest !== "server" ? (
         <>
+          {noteLine}
           {/^https?:/.test(st.page.url || "") && <PageCard title={title} sub={host_} canClone={false} />}
           <Offline conn={st.conn} reason={st.reason} waking={waking} onWake={wake} onRetry={() => load().catch(() => undefined)} />
+          {/* D2：电脑上的 Captae 用不了时，也可以改连自己的服务器；连过但现在连不上的（或者被撤销了的），写清楚是哪台 */}
+          {srv.st === "none" ? <ServerEntry onAdd={() => setView("add")} /> : card}
         </>
       ) : (
         <>
+          {noteLine}
           {hello && (
             <div className="xp-hello" role="status">
               <Icon icon={CheckmarkCircle02Icon} size={15} />
@@ -362,7 +586,8 @@ export function Popup() {
               </button>
             </div>
           )}
-          <PageCard title={title} sub={`${host_}${items.length ? ` · ${t("在这个页面找到{n}个", { n: items.length })}` : ""}`} canClone />
+          {/* 复刻整站、存进素材库要这台电脑上的 Captae：只有服务器时「复刻整站」那一项点不了 */}
+          <PageCard title={title} sub={host_} found={items.length ? t("在这个页面找到{n}个", { n: items.length }) : undefined} canClone={local} />
           {items.length ? (
             <>
               {kinds.length > 1 && (
@@ -384,7 +609,8 @@ export function Popup() {
                     it={it}
                     view={views[it.id]}
                     err={rowErr[it.id]}
-                    loginOff={st.login?.on === false}
+                    loginOff={dest !== "server" && st.login?.on === false}
+                    canAI={local}
                     qual={qual}
                     qpref={st.settings.qpref}
                     onDownload={download}
@@ -406,7 +632,7 @@ export function Popup() {
                     for (const it of idle) await download(it);
                   }}
                 >
-                  {idle.length ? t("全部下载（{n}）", { n: idle.length }) : running ? t("正在下载{n}个…", { n: running }) : recs ? t("正在录直播…") : t("都在 Captae 里了")}
+                  {idle.length ? t("全部下载（{n}）", { n: idle.length }) : running ? t("正在下载{n}个…", { n: running }) : recs ? t("正在录直播…") : dest === "server" ? t("都在服务器上了") : t("都在 Captae 里了")}
                 </Button>
               </div>
             </>
@@ -416,19 +642,25 @@ export function Popup() {
               bare
               icon={Video01Icon}
               title={t("这个页面没找到能下载的视频或图片")}
-              text={t("有的网站要先点播放，视频才会出现。手上有链接的话，也可以直接交给 Captae。")}
+              text={local ? t("有的网站要先点播放，视频才会出现。手上有链接的话，也可以直接交给 Captae。") : t("有的网站要先点播放，视频才会出现。手上有链接的话，也可以打开服务器的网页，粘贴进去下载。")}
               action={
-                <Button variant="secondary" size="sm" icon={<Icon icon={Link01Icon} size={15} />} onClick={() => open({ paste: true })}>
-                  {t("粘贴链接下载")}
-                </Button>
+                local ? (
+                  <Button variant="secondary" size="sm" icon={<Icon icon={Link01Icon} size={15} />} onClick={() => open({ paste: true })}>
+                    {t("粘贴链接下载")}
+                  </Button>
+                ) : undefined
               }
             />
           )}
+          {/* D2：连着服务器（或者连过）时，这里是服务器的名字、状态和下载去向 */}
+          {card}
           <div className="xp-opts cp-group" role="group" aria-label={t("插件设置")}>
             <div className="cp-set-sw">
               <Switch size="sm" placement="end" label={t("在网页上显示下载按钮")} checked={st.settings.inj} onChange={(e) => setOpt("inj", e.target.checked)} />
             </div>
-            {st.login?.site && (
+            {/* 下载交给服务器时，这个开关换成「把登录状态交给服务器」那一行：服务器读不到这个浏览器里的登录状态，要交上去才有 */}
+            {dest === "server" && st.cookies?.site && <CookiesRow site={st.cookies.site} given={st.cookies.given} onAsk={() => setView("cookies")} />}
+            {dest !== "server" && st.login?.site && (
               <div className="cp-set-sw">
                 <Switch
                   size="sm"
@@ -441,6 +673,8 @@ export function Popup() {
               </div>
             )}
           </div>
+          {/* D2：还没连过服务器时的一行入口 */}
+          {srv.st === "none" && <ServerEntry onAdd={() => setView("add")} />}
         </>
       )}
     </Shell>
@@ -449,7 +683,7 @@ export function Popup() {
 
 /** 这个网页：标题、网站名，右边「存下」菜单（交给网页部件做，面板关掉，进度在网页右下角的卡片里）。
  *  复刻整站要 Captae 开着（录下的文件交给它、打开时由它回放），没开时那一项不能点 */
-function PageCard({ title, sub, canClone }: { title: string; sub: string; canClone: boolean }) {
+function PageCard({ title, sub, found, canClone }: { title: string; sub: string; found?: string; canClone: boolean }) {
   const run = (cmd: "ctx-page" | "ctx-md" | "ctx-clone") => {
     tellPage({ t: cmd }).catch(() => undefined);
     closePopup();
@@ -463,7 +697,11 @@ function PageCard({ title, sub, canClone }: { title: string; sub: string; canClo
     <section className="xp-page" aria-label={t("这个网页")}>
       <div className="xp-page-t">
         <strong title={title}>{title}</strong>
-        <span>{sub}</span>
+        {/* 网站名可以省略，「找到几个」那句不截：放不下时折到下一行（popup.css） */}
+        <span>
+          <span className="h">{sub}</span>
+          {found && <span className="n">{found}</span>}
+        </span>
       </div>
       <DropdownMenu
         align="end"
@@ -511,8 +749,25 @@ function openExtensionsPage() {
 }
 
 /** 面板外框：顶上 logo + 状态 + 设置，底下「打开 Captae」 */
-function Shell({ conn, onGear, onOpen, loading, children }: { conn: Conn | null; onGear: () => void; onOpen?: () => void; loading?: boolean; children?: ReactNode }) {
-  const label = conn === "ok" ? t("已连上") : conn === "off" ? t("没有打开") : conn === "nohost" ? t("没有安装") : conn === "broken" ? t("连不上") : "";
+function Shell({
+  conn,
+  onGear,
+  onOpen,
+  loading,
+  children,
+  label: labelOver,
+  foot,
+}: {
+  conn: Conn | null;
+  onGear: () => void;
+  onOpen?: () => void;
+  loading?: boolean;
+  children?: ReactNode;
+  /** D2：下载交给服务器时顶上那句状态、底下那一行换掉；foot 传 null 是不要底下那一行（填地址、交登录状态那两块） */
+  label?: string;
+  foot?: ReactNode | null;
+}) {
+  const label = labelOver ?? (conn === "ok" ? t("已连上") : conn === "off" ? t("没有打开") : conn === "nohost" ? t("没有安装") : conn === "broken" ? t("连不上") : "");
   return (
     <div className="xp" data-conn={conn ?? undefined}>
       <header className="xp-head">
@@ -529,15 +784,19 @@ function Shell({ conn, onGear, onOpen, loading, children }: { conn: Conn | null;
         </span>
       </header>
       {children}
-      <footer className="xp-foot">
-        <span>{t("下载的东西都在 Captae 里")}</span>
-        {onOpen && conn === "ok" && (
-          <button type="button" className="xp-link" onClick={onOpen}>
-            {t("打开 Captae")}
-            <Icon icon={ArrowRight01Icon} size={13} />
-          </button>
-        )}
-      </footer>
+      {foot === null ? null : foot ? (
+        <footer className="xp-foot">{foot}</footer>
+      ) : (
+        <footer className="xp-foot">
+          <span>{t("下载的东西都在 Captae 里")}</span>
+          {onOpen && conn === "ok" && (
+            <button type="button" className="xp-link" onClick={onOpen}>
+              {t("打开 Captae")}
+              <Icon icon={ArrowRight01Icon} size={13} />
+            </button>
+          )}
+        </footer>
+      )}
     </div>
   );
 }
@@ -611,6 +870,8 @@ type RowProps = {
   err?: string;
   /** 这个网站的「带上登录状态」关着：要登录的失败提示去打开它 */
   loginOff?: boolean;
+  /** 能不能「发给 AI」：要这台电脑上的 Captae 连着（只有服务器时没有这个按钮） */
+  canAI?: boolean;
   qual: Record<string, Choice>;
   qpref?: string;
   onDownload: (it: Item) => void;
@@ -629,7 +890,7 @@ function failLine(f: Fail | null | undefined, fallback: string, loginOff?: boole
   return loginOff && (f?.code === "need_login" || f?.code === "need_verify") ? t("{msg}（下面「带上这个网站的登录状态」关着）", { msg }) : msg;
 }
 
-function Row({ it, view, err, loginOff, qual, qpref, onDownload, onRetry, onStop, onSave, onPick, onAI, onOpen }: RowProps) {
+function Row({ it, view, err, loginOff, canAI = true, qual, qpref, onDownload, onRetry, onStop, onSave, onPick, onAI, onOpen }: RowProps) {
   const opts = options(it);
   const k = chosen(it, opts, qual, qpref);
   const cur = k >= 0 ? opts[k] : null;
@@ -713,7 +974,15 @@ function Row({ it, view, err, loginOff, qual, qpref, onDownload, onRetry, onStop
           label={view.k === "done" && view.job.rec ? t("录好了，在 Captae 里打开") : t("下载过了，在 Captae 里打开")}
           size="sm"
           className="xp-got"
-          onClick={() => onOpen(view.k === "got" ? { asset: view.check.assetId } : view.job.assetId != null ? { asset: view.job.assetId } : { page: "library" })}
+          onClick={() =>
+            onOpen(
+              view.k === "got"
+                ? { asset: view.check.assetId, srv: !!view.check.srv }
+                : view.job.assetId != null
+                  ? { asset: view.job.assetId, srv: !!view.job.srv }
+                  : { page: "library", srv: !!view.job.srv },
+            )
+          }
         />
       );
       break;
@@ -751,7 +1020,7 @@ function Row({ it, view, err, loginOff, qual, qpref, onDownload, onRetry, onStop
       if (err) meta = <span className="bad">{err}</span>;
       act = (
         <>
-          {it.kind === "video" && (
+          {it.kind === "video" && canAI && (
             <Tooltip content={t("发给 AI")} side="left">
               <IconButton icon={AiBrain01Icon} label={t("把「{name}」发给 AI", { name: it.name })} title="" size="sm" className="xp-ai" onClick={() => onAI(it)} />
             </Tooltip>

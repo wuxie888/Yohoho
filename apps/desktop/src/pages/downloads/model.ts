@@ -6,6 +6,7 @@ import { clock, dur, home, mb } from "@/lib/format";
 import { MOVIES_CAPTAE } from "@/lib/os";
 import type { Job, Section, Settings } from "@/lib/types";
 import type { Step } from "@/parts";
+import { WEB } from "@/web/env";
 
 export type Tab = "run" | "done" | "fail";
 
@@ -215,6 +216,22 @@ export function failInfo(j: Job): { title: string; hint?: string; action: FailAc
   // site 是存下来的原文（判断是不是 YouTube 用它），按钮上显示翻译过的 name
   const site = siteLabel(j.plat, j.url, f?.site);
   const name = tAny(site);
+  // D 块 · 网页版：服务器上没有登录窗口，登录状态要从用户的浏览器交上来（设置 › 已登录的网站：上传 cookies.txt 或用插件交）。
+  // 按钮还是 login / verify 这两个动作（行上的图标、等登录的状态都认它），点了以后去哪在 act.ts 的 runFail 里分
+  if (WEB && (f?.action === "login" || f?.action === "verify"))
+    return {
+      title,
+      hint:
+        f.action === "login"
+          ? t("服务器上没有登录窗口。到「设置 › 已登录的网站」把{site}的登录状态交上来，再重试", { site: name })
+          : t("服务器上过不了这个验证。到「设置 › 已登录的网站」把{site}的登录状态交上来，或者在「网络」里换一个代理，再重试", { site: name }),
+      action: f.action,
+      label: t("去交登录状态"),
+    };
+  // socks 代理下要靠 ffmpeg 读网络的几步（只下一段、录部分直播）不支持：错误码是 unsupported，但不是「换成用插件下」，是换代理（net.rs）
+  if (f?.reason === "socks_proxy") return { title, hint: t("把代理换成 http 的再试；只下一段的话，也可以整个下完再剪"), action: "settings", label: t("打开设置") };
+  // 内网地址被拦下（服务器上默认拦，插件交来的一律拦）：重试也是一样的结果，不给按钮
+  if (f?.reason === "internal_address") return { title, action: null };
   switch (f?.action) {
     case "login":
       return {
@@ -259,6 +276,8 @@ export function failInfo(j: Job): { title: string; hint?: string; action: FailAc
       return { title, hint: min ? t("约{n}分钟后自动再试，也可以现在重试", { n: min }) : t("过几分钟会自动再试，也可以现在重试"), action: "retry", label: t("重试") };
     }
     case "change_dir":
+      // 网页版：保存位置固定在服务器的数据卷里，换不了。去「设置 › 保存位置」看还剩多少，删掉一些素材再重试
+      if (WEB) return { title, hint: t("服务器上的空间不够了。到「设置 › 保存位置」看看还剩多少，删掉一些素材再重试"), action: "change_dir", label: t("看保存位置") };
       return { title, hint: t("换一个保存位置，或者清出一些空间"), action: "change_dir", label: t("换保存位置") };
     case "repair":
       return { title, hint: t("下载组件出了问题，到设置里检查一下"), action: "settings", label: t("打开设置") };

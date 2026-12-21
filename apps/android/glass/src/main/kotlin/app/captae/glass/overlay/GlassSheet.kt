@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import app.captae.glass.R
+import app.captae.glass.controls.BarTitle
 import app.captae.glass.controls.GlassIconButton
 import app.captae.glass.icons.Sym
 import android.os.Build
@@ -341,7 +342,7 @@ fun GlassSheet(
           // 全高时变成不透明的纸色（画在玻璃表面里，标题栏的玻璃按钮取样时也是纸色）
           .glassSurface(panelLook, tier, shape, Color.Unspecified, root, null, exportedBackdrop = surface, overlay = fill)
           .nestedScroll(nested)
-          .clickable(interactionSource = null, indication = null) {},
+          .swallowTaps(),
       ) {
         // 顶部拖动区（标题栏那一条）。没有 header 时内容自己画标题栏（sheet 里的返回栈），拖动区垫在内容下面，不挡返回钮这些
         val dragStrip = @Composable {
@@ -418,9 +419,10 @@ fun SheetHeader(
       .height(SheetMetrics.headerHeight)
       .padding(horizontal = SheetMetrics.headerSide),
   ) {
-    Text(
-      title, style = CaptaeType.headline, maxLines = 1, textAlign = TextAlign.Center,
-      modifier = Modifier.align(Alignment.Center).padding(horizontal = 84.dp).semantics { heading() },
+    // 只有左上一颗 44 的关闭钮时，标题两边各让出 68（钮 44 + 离边的 15 已经在外面 + 9 的空）；有文字按钮（取消 / 完成）时让出 84
+    BarTitle(
+      title,
+      modifier = Modifier.align(Alignment.Center).padding(horizontal = if (onCancel != null || onConfirm != null) 84.dp else 53.dp).semantics { heading() },
     )
     if (onClose != null) {
       GlassIconButton(

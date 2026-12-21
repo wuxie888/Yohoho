@@ -20,6 +20,32 @@ struct Computer: Identifiable, Hashable, Sendable {
   var needsPairing = false
   /// 正在连
   var connecting = false
+  /// 是家里的电脑，还是自己部署的服务器（1.0：服务器和电脑并列，扫网页上的二维码配对）
+  var kind: Kind = .computer
+
+  enum Kind: Hashable, Sendable {
+    case computer
+    case server
+  }
+
+  /// 菜单和列表里用的图标
+  var icon: String { kind == .server ? "server.rack" : "laptopcomputer" }
+
+  /// 现在连不上时怎么让它回来：电脑要回到同一个 Wi-Fi；服务器在哪都连得上，连不上多半是它没开着、网址变了
+  var offlineHint: String {
+    // 被撤销了、令牌没了：等再久也不会自己回来，要重新配对
+    if needsPairing {
+      return kind == .server
+        ? String(localized: "要重新配对：在「管理设备」里重新扫服务器网页上的二维码")
+        : String(localized: "要重新配对：在「管理设备」里重新扫电脑上的二维码")
+    }
+    return kind == .server ? String(localized: "服务器现在连不上，检查一下它是不是开着、网址有没有变") : String(localized: "回到同一个 Wi-Fi，打开电脑上的 Captae")
+  }
+
+  /// 不在线时发给它的任务会怎样（去向菜单里那一行小字）
+  var queueHint: String {
+    kind == .server ? String(localized: "现在连不上，连上以后自动发过去") : String(localized: "现在连不上，回到同一个 Wi-Fi 后自动发过去")
+  }
 }
 
 extension NearbyComputer: @retroactive Identifiable {
@@ -43,6 +69,8 @@ struct DownloadItem: Identifiable, Hashable, Sendable {
   var ahead: Int = 0
   /// 电脑上的任务、等它上线的任务：那台电脑的设备 id
   var device: String?
+  /// 这一行是在电脑上按剪辑方案导出：电脑上那个任务的编号（取消时用）。不能暂停，只能取消
+  var export: UInt64? = nil
 
   /// 列表里的 id：电脑上的任务号和手机上的会重复，带上在哪台设备、是不是待发的
   var id: String {

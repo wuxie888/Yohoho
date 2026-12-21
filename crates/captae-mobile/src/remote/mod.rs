@@ -9,24 +9,29 @@
 //!   能改成在手机上下（`move_to_phone`，iOS 上架版只改得动直链和 M3U8）。
 //! - 存到手机：`save_to_phone` 断点续传下到 App 给的路径，可以暂停、继续、取消，进度回调 `on_save`。
 //! - 合并视图：`devices`、`merged_jobs`、`merged_library`，每条带设备 id（这台手机是 `"phone"`，电脑是证书指纹）。
+//! - 自己部署的服务器（1.0 第 3 阶段）和电脑并列：扫服务器网页上「设置 › 手机」的二维码配对（`pair_qr` 认两种码），设备 id 是
+//!   `srv-<服务器的编号>`。连它用的是 `Client::for_server`（https、系统的证书校验、走手机上设的代理），上面这些都是同一份代码；
+//!   不一样的只有：不靠发现找它（地址是一个域名）、出错时的说法。
 //!
 //! 所有联网的事都在 `MobileCore` 的 tokio Runtime 上跑（UniFFI 的 async 由 Swift / Kotlin 那边驱动，不在 tokio 里）。
 //! 锁里不调回调、不联网。
 
 mod convert;
+mod edit;
 mod store;
 mod types;
 
 #[cfg(test)]
 mod tests;
 
+pub use edit::*;
 pub use types::*;
 
 use crate::types::code_str;
 use crate::{AbortOnDrop, AddOptions, CancelToken, LibraryPage, LibraryQuery, MobileAction, MobileAsset, MobileCore, MobileError, MobileFailure, MobileJob, MobileLogLine, MobileProbe};
 use captae_core::tr;
-use captae_remote::client::{self as rc, Client, Credentials, RemoteEvent};
-use captae_remote::proto::{AddJob, LibQuery, PairLink, PhoneHello};
+use captae_remote::client::{self as rc, Client, Credentials, RemoteEvent, ServerCredentials, ServerOptions};
+use captae_remote::proto::{cap, AddJob, ClipSection, LibQuery, PairLink, PhoneHello, ServerLink};
 use convert::code;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -74,6 +79,10 @@ struct Conn {
     jobs: BTreeMap<u64, Value>,
     /// 正在往这台电脑发队列里的任务
     flushing: bool,
+    /// 电脑上手机发起的导出（电脑推来的 JSON），按任务编号
+    exports: BTreeMap<u64, Value>,
+    /// 这次连上以后问过电脑会什么了（`info.caps` 是上次记下的，可能是旧的）
+    caps_fresh: bool,
 }
 
 impl Conn {
@@ -82,6 +91,7 @@ impl Conn {
             t.abort();
         }
         self.client = None;
+        self.caps_fresh = false;
     }
     fn running(&self) -> u32 {
         self.jobs.values().filter(|j| j["state"] == "run").count() as u32
@@ -131,6 +141,7 @@ impl State {
             waiting: self.waiting(&i.fp),
             hosts: i.hosts.clone(),
             port: i.port,
+            server: i.server,
         }
     }
 }
@@ -146,6 +157,7 @@ pub struct RemoteHub {
     store: store::Store,
     state: Mutex<State>,
     listener: Mutex<Option<Arc<dyn RemoteListener>>>,
+    edit_listener: Mutex<Option<Arc<dyn RemoteEditListener>>>,
     active: AtomicBool,
 }
 
@@ -164,7 +176,18 @@ impl Drop for RemoteHub {
 }
 
 fn link_info(l: &PairLink, known: bool) -> PairLinkInfo {
-    PairLinkInfo { name: l.name.clone(), hosts: l.hosts.clone(), port: l.port, fingerprint: l.fp.clone(), known }
+    PairLinkInfo { name: l.name.clone(), hosts: l.hosts.clone(), port: l.port, fingerprint: l.fp.clone(), known, server: false }
+}
+
+/// 服务器对外地址里的主机名和端口（没写端口是 443）
+fn origin_host(origin: &str) -> (String, u16) {
+    let u = url::Url::parse(origin).ok();
+    (u.as_ref().and_then(|u| u.host_str()).unwrap_or_default().to_string(), u.as_ref().and_then(|u| u.port()).unwrap_or(443))
+}
+
+/// 服务器在手机这头的设备 id
+fn server_device_id(server_id: &str) -> String {
+    format!("srv-{server_id}")
 }
 
 fn valid_url(url: &str) -> bool {
@@ -231,9 +254,11 @@ impl RemoteHub {
             format: p.format.clone(),
             audio_only: p.audio_only,
             preset: p.preset.clone(),
+            section: p.section.map(|(start, end)| ClipRange { start, end }),
             created_at: p.created_at,
             error: p.error_code.as_ref().map(|c| MobileFailure::coded(c, p.error_message.clone().unwrap_or_default(), None)),
-            can_run_here: self.core.store_rule(&captae_core::detect::canonical(p.url.trim())).is_ok(),
+            // 只下一段的手机上下不了（要 yt-dlp 或者 ffmpeg 截）：留着等电脑
+            can_run_here: p.section.is_none() && self.core.store_rule(&captae_core::detect::canonical(p.url.trim())).is_ok(),
         }
     }
 
@@ -252,7 +277,43 @@ impl RemoteHub {
             waiting: 0,
             hosts: vec![],
             port: 0,
+            server: false,
         }
+    }
+
+    /// 这台设备是不是自己部署的服务器
+    pub(super) fn is_server(&self, fp: &str) -> bool {
+        self.state.lock().unwrap().find(fp).is_some_and(|c| c.info.server)
+    }
+
+    /// 出错的说法：对着服务器时换成服务器的说法（代码不变）
+    pub(super) fn say(&self, fp: &str, e: MobileError) -> MobileError {
+        if self.is_server(fp) {
+            convert::for_server(e)
+        } else {
+            e
+        }
+    }
+
+    /// 连服务器时的几样设置：走手机上设的代理（局域网的电脑不走）；系统的证书校验（Android 上要 App 先把它初始化好）
+    fn server_options(&self) -> ServerOptions {
+        let eff = captae_core::net::effective(&self.core.core.settings());
+        ServerOptions { proxy: eff.https.clone(), platform_tls: captae_core::net::tls_kind() == "platform" }
+    }
+
+    /// 建一个连这台设备的客户端（不联网）：电脑按指纹钉证书，服务器走 https 和系统的证书校验。令牌从安全存储里读
+    fn new_client(&self, fp: &str) -> Result<Client, MobileError> {
+        let creds = self.credentials(fp)?;
+        let server = {
+            let st = self.state.lock().unwrap();
+            st.find(fp).filter(|c| c.info.server).map(|c| c.info.origin.clone())
+        };
+        let _g = self.core.rt.enter();
+        let r = match server {
+            Some(origin) => Client::for_server(ServerCredentials { name: creds.name, id: creds.fp, origin, token: creds.token, device: creds.device }, &self.server_options()),
+            None => Client::new(creds),
+        };
+        r.map_err(|e| self.say(fp, convert::remote(&e)))
     }
 
     fn device_now(&self, fp: &str) -> Option<MobileDevice> {
@@ -292,28 +353,26 @@ impl RemoteHub {
             let st = self.state.lock().unwrap();
             let c = st.find(fp).ok_or_else(no_device)?;
             if c.info.revoked {
-                return Err(revoked());
+                return Err(if c.info.server { convert::for_server(revoked()) } else { revoked() });
             }
             if let Some(cl) = &c.client {
                 return Ok(cl.clone());
             }
         }
-        let creds = match self.credentials(fp) {
-            Ok(c) => c,
+        match self.new_client(fp) {
+            Ok(c) => Ok(Arc::new(c)),
             Err(e) => {
                 if convert::code_of(&e) == code::NEEDS_PAIRING {
                     self.set_status(fp, DeviceStatus::NeedsPairing);
                 }
-                return Err(e);
+                Err(self.say(fp, e))
             }
-        };
-        let _g = self.core.rt.enter();
-        Client::new(creds).map(Arc::new).map_err(|e| convert::remote(&e))
+        }
     }
 
     /// 联网出错：被撤销了就记下、删令牌
     fn failed(&self, fp: &str, e: &anyhow::Error) -> MobileError {
-        let m = convert::remote(e);
+        let m = self.say(fp, convert::remote(e));
         if convert::code_of(&m) == code::UNAUTHORIZED {
             self.mark_revoked(fp);
         }
@@ -369,29 +428,22 @@ impl RemoteHub {
 
     /// 开始连一台电脑（已经在连的先停掉重来：马上找一次，不等重连的间隔）
     fn start(&self, fp: &str) {
-        let creds = {
+        {
             let st = self.state.lock().unwrap();
             match st.find(fp) {
                 Some(c) if !c.info.revoked => {}
                 _ => return,
             }
-            drop(st);
-            match self.credentials(fp) {
-                Ok(c) => c,
-                Err(_) => {
-                    self.set_status(fp, DeviceStatus::NeedsPairing);
-                    return;
-                }
+        }
+        let client = match self.new_client(fp) {
+            Ok(c) => Arc::new(c),
+            Err(e) if convert::code_of(&e) == code::NEEDS_PAIRING => {
+                self.set_status(fp, DeviceStatus::NeedsPairing);
+                return;
             }
-        };
-        let client = {
-            let _g = self.core.rt.enter();
-            match Client::new(creds) {
-                Ok(c) => Arc::new(c),
-                Err(e) => {
-                    tracing::warn!("建远程客户端失败：{e:#}");
-                    return;
-                }
+            Err(e) => {
+                tracing::warn!("建远程客户端失败：{}", e.detail().raw);
+                return;
             }
         };
         {
@@ -443,7 +495,8 @@ impl RemoteHub {
                     self.save_computers(&st);
                 }
                 self.emit_device(fp);
-                self.flush(fp);
+                // 先问电脑会什么，问完再把等它上线的任务发出去（edit.rs 的 load_info）
+                self.load_info(fp, client.clone());
                 self.resume_restored(fp);
             }
             RemoteEvent::Jobs(list) => {
@@ -483,6 +536,7 @@ impl RemoteHub {
             }
             RemoteEvent::Finished { id, title, asset_id } => self.emit(|l| l.on_finished(device, id, title, asset_id)),
             RemoteEvent::Library => self.emit(|l| l.on_library(device)),
+            RemoteEvent::Export(v) => self.export_event(fp, v),
             RemoteEvent::Disconnected { reason, .. } => {
                 tracing::debug!("和电脑断开了（{fp}）：{reason}");
                 let changed = {
@@ -528,7 +582,21 @@ impl RemoteHub {
                     client.zip(task)
                 };
                 let Some((client, task)) = next else { break };
-                let add = AddJob { url: task.url.clone(), quality: task.quality.clone(), format: task.format.clone(), audio_only: task.audio_only, preset: task.preset.clone() };
+                // 只下一段：电脑端要认这个字段（0.5.0 不认，带了整个请求被拒）。不认的记下原因，不发
+                if task.section.is_some() && !hub.has_cap(&fp, cap::SECTION) {
+                    {
+                        let mut st = hub.state.lock().unwrap();
+                        if let Some(p) = st.pending.iter_mut().find(|p| p.id == task.id) {
+                            p.error_code = Some(code::TOO_OLD.into());
+                            p.error_message = Some(tr!("这台电脑上的 Captae 版本太旧，不能只下一段。先把电脑上的 Captae 更新到最新"));
+                        }
+                        hub.save_pending(&st);
+                    }
+                    hub.emit(|l| l.on_pending());
+                    continue;
+                }
+                let section = task.section.map(|(start, end)| ClipSection { start, end, precise: false });
+                let add = AddJob { url: task.url.clone(), quality: task.quality.clone(), format: task.format.clone(), audio_only: task.audio_only, preset: task.preset.clone(), section };
                 match client.add(&add).await {
                     Ok(v) => {
                         let sent = hub.pending_task(&task);
@@ -595,7 +663,7 @@ impl RemoteHub {
             st.nearby.retain(|n| n.fingerprint.as_deref() != Some(fp.as_str()));
             let fresh = st.find(&fp).is_none();
             if fresh {
-                st.comps.push(Conn { info: Computer { fp: fp.clone(), ..Default::default() }, status: DeviceStatus::Idle, client: None, task: None, jobs: BTreeMap::new(), flushing: false });
+                st.comps.push(Conn { info: Computer { fp: fp.clone(), ..Default::default() }, status: DeviceStatus::Idle, client: None, task: None, jobs: BTreeMap::new(), flushing: false, exports: BTreeMap::new(), caps_fresh: false });
             }
             let c = st.find_mut(&fp).expect("刚放进去");
             c.stop();
@@ -615,6 +683,49 @@ impl RemoteHub {
         }
         self.emit(|l| l.on_devices());
         self.device_now(&fp).ok_or_else(no_device)
+    }
+
+    /// 和服务器配对成功：令牌进安全存储，其余存 computers.json，开始连。设备 id 是 `srv-<服务器的编号>`
+    fn add_paired_server(&self, creds: ServerCredentials) -> Result<MobileDevice, MobileError> {
+        let id = server_device_id(&creds.id);
+        if !self.secure.write(token_key(&id), creds.token.clone()) {
+            return Err(convert::coded(code::NEEDS_PAIRING, tr!("配对成功了，但是存不进手机的安全存储，再配对一次试试")));
+        }
+        let (host, port) = origin_host(&creds.origin);
+        // 同一个地址上原来配的是另一台（服务器的数据重置过、换了一台机器）：原来那条已经没用了
+        let stale: Vec<String> = {
+            let st = self.state.lock().unwrap();
+            st.comps.iter().filter(|c| c.info.server && c.info.origin == creds.origin && c.info.fp != id).map(|c| c.info.fp.clone()).collect()
+        };
+        for old in stale {
+            let _ = self.remove(old);
+        }
+        let fresh = {
+            let mut st = self.state.lock().unwrap();
+            let fresh = st.find(&id).is_none();
+            if fresh {
+                st.comps.push(Conn { info: Computer { fp: id.clone(), ..Default::default() }, status: DeviceStatus::Idle, client: None, task: None, jobs: BTreeMap::new(), flushing: false, exports: BTreeMap::new(), caps_fresh: false });
+            }
+            let c = st.find_mut(&id).expect("刚放进去");
+            c.stop();
+            c.info.name = creds.name.clone();
+            c.info.hosts = vec![host];
+            c.info.port = port;
+            c.info.device = creds.device.clone();
+            c.info.paired_at = now_ms();
+            c.info.revoked = false;
+            c.info.server = true;
+            c.info.origin = creds.origin.clone();
+            c.status = DeviceStatus::Idle;
+            self.save_computers(&st);
+            fresh
+        };
+        tracing::info!("配对了一台服务器：{}（新的：{fresh}）", creds.name);
+        if self.active.load(Ordering::SeqCst) {
+            self.start(&id);
+        }
+        self.emit(|l| l.on_devices());
+        self.device_now(&id).ok_or_else(no_device)
     }
 
     /// 存到手机：开始（或接着）下。设状态、起任务、记句柄在同一个锁里做，任务结束得再快也不会被改回「在下」
@@ -705,8 +816,26 @@ impl RemoteHub {
             }
         }
         let info = meta.as_ref().map(|m| convert::import_info(m, thumb.clone())).unwrap_or(crate::ImportInfo { thumb_path: thumb, ..Default::default() });
+        // 逐句字幕跟着带过来（电脑会的话）：手机上这条素材也能点一句跳过去、按句子剪。要不到不算失败
+        let (mut cues, mut lang): (Vec<captae_core::subtitle::Cue>, String) = (vec![], String::new());
+        if self.has_cap(fp, cap::CUES) {
+            if let Ok(v) = client.cues(asset, None).await {
+                cues = serde_json::from_value(v["cues"].clone()).unwrap_or_default();
+                lang = v["lang"].as_str().filter(|l| !l.is_empty()).unwrap_or("und").to_string();
+            }
+        }
         let (core, path) = (self.core.clone(), path.to_path_buf());
-        match tokio::task::spawn_blocking(move || core.import_path(&path, info)).await {
+        match tokio::task::spawn_blocking(move || {
+            let a = core.import_path(&path, info)?;
+            if !cues.is_empty() {
+                if let Err(e) = core.core.lib.set_cues(a.id, &lang, "file", &cues) {
+                    tracing::warn!("存到手机以后没能把逐句字幕带过来：{e:#}");
+                }
+            }
+            Ok::<_, MobileError>(a)
+        })
+        .await
+        {
             Ok(Ok(a)) => Some(a.id),
             Ok(Err(e)) => {
                 tracing::warn!("存到手机以后导入素材库失败：{}", e.detail().message);
@@ -808,10 +937,12 @@ impl RemoteHub {
         LibraryPage { total: v["total"].as_u64().unwrap_or(items.len() as u64), items }
     }
 
-    fn lib_query(q: &LibraryQuery) -> LibQuery {
+    /// 查电脑素材库的参数。分类是 1.0 加的：电脑端不会分类时不带（0.5.0 对不认识的参数整个回 400）
+    fn lib_query(&self, fp: &str, q: &LibraryQuery) -> LibQuery {
         LibQuery {
             q: q.search.clone().filter(|s| !s.trim().is_empty()),
             kind: q.kind.clone().filter(|k| !k.is_empty() && k != "all"),
+            category: q.category.filter(|_| self.has_cap(fp, cap::CATEGORIES)),
             limit: (q.limit > 0).then_some(q.limit),
             offset: (q.offset > 0).then_some(q.offset),
             ..Default::default()
@@ -834,7 +965,7 @@ impl RemoteHub {
             } else {
                 DeviceStatus::NeedsPairing
             };
-            st.comps.push(Conn { info, status, client: None, task: None, jobs: BTreeMap::new(), flushing: false });
+            st.comps.push(Conn { info, status, client: None, task: None, jobs: BTreeMap::new(), flushing: false, exports: BTreeMap::new(), caps_fresh: false });
         }
         (st.pending, st.next_pending) = store.pending();
         // 存到手机的记录：电脑删掉了的、下完超过 7 天的不要；没下完的按文件实际大小算进度，「在下」的等那台电脑连上接着下
@@ -874,6 +1005,7 @@ impl RemoteHub {
             store,
             state: Mutex::new(st),
             listener: Mutex::new(None),
+            edit_listener: Mutex::new(None),
             active: AtomicBool::new(false),
         });
         // 过期的、电脑删掉了的记录从文件里也去掉
@@ -929,6 +1061,12 @@ impl RemoteHub {
 
     /// 扫到的内容是不是 Captae 的配对二维码；是的话先给用户看连的是哪台电脑。不联网
     pub fn parse_pair_link(&self, text: String) -> Option<PairLinkInfo> {
+        // 两种码都认：电脑的（`captae://pair?…`）和服务器网页上的（`captae://server?…`，只认 https 的地址）
+        if let Some(l) = ServerLink::parse(&text) {
+            let (host, port) = origin_host(&l.origin);
+            let known = self.state.lock().unwrap().comps.iter().any(|c| c.info.server && c.info.origin == l.origin);
+            return Some(PairLinkInfo { name: l.name.clone(), hosts: vec![host], port, fingerprint: String::new(), known, server: true });
+        }
         let l = PairLink::parse(&text)?;
         let known = self.state.lock().unwrap().find(&l.fp).is_some();
         Some(link_info(&l, known))
@@ -936,6 +1074,12 @@ impl RemoteHub {
 
     /// 扫码配对：按二维码里的指纹钉死证书，用一次性码换令牌。成功后这台电脑进设备列表，`set_active(true)` 着就马上连
     pub async fn pair_qr(&self, text: String) -> Result<MobileDevice, MobileError> {
+        // 服务器的二维码：拿里面的一次性配对值换令牌（https、系统的证书校验），配好以后和电脑并列在设备列表里
+        if let Some(link) = ServerLink::parse(&text) {
+            let (phone, opts) = (self.phone.clone(), self.server_options());
+            let creds = self.on_rt(async move { rc::pair_server(&link, &phone, &opts).await }).await.map_err(|e| convert::for_server(convert::remote(&e)))?;
+            return self.add_paired_server(creds);
+        }
         let link = PairLink::parse(&text).ok_or_else(|| convert::coded(code::BAD_LINK, tr!("这不是 Captae 的配对二维码")))?;
         let phone = self.phone.clone();
         let creds = self.on_rt(async move { rc::pair_qr(&link, &phone).await }).await.map_err(|e| convert::remote(&e))?;
@@ -1118,12 +1262,29 @@ impl RemoteHub {
         if !valid_url(&url) {
             return Err(convert::coded(code::BAD_REQUEST, tr!("链接好像不完整，检查一下是不是少复制了开头的 https://")));
         }
+        if let Some(s) = &options.section {
+            if !(s.start.is_finite() && s.start >= 0.0) || s.end.is_some_and(|e| !e.is_finite() || e <= s.start) {
+                return Err(convert::coded(code::BAD_REQUEST, tr!("结束时间要晚于开始时间")));
+            }
+            // 只下一段要电脑端认这个字段：在线的现在就问清楚；离线的看上次记下的（没连上过的先排着，发的时候再看）
+            let (is_online, known) = {
+                let st = self.state.lock().unwrap();
+                let c = st.find(&device).ok_or_else(no_device)?;
+                (c.status == DeviceStatus::Online, !c.info.version.is_empty())
+            };
+            if is_online {
+                self.need(&device, cap::SECTION).await?;
+            } else if known && !self.has_cap(&device, cap::SECTION) {
+                return Err(self.say(&device, convert::coded(code::TOO_OLD, tr!("这台电脑上的 Captae 版本太旧，不能只下一段。先把电脑上的 Captae 更新到最新"))));
+            }
+        }
+        let section = options.section.map(|s| ClipSection { start: s.start, end: s.end, precise: false });
         let online = {
             let mut st = self.state.lock().unwrap();
             let c = st.find_mut(&device).ok_or_else(no_device)?;
             match c.status {
-                DeviceStatus::Revoked => return Err(revoked()),
-                DeviceStatus::NeedsPairing => return Err(needs_pairing()),
+                DeviceStatus::Revoked => return Err(if c.info.server { convert::for_server(revoked()) } else { revoked() }),
+                DeviceStatus::NeedsPairing => return Err(if c.info.server { convert::for_server(needs_pairing()) } else { needs_pairing() }),
                 _ => {}
             }
             c.info.last_used = Some(now_ms());
@@ -1132,7 +1293,7 @@ impl RemoteHub {
             online
         };
         if let Some(client) = online {
-            let add = AddJob { url: url.clone(), quality: options.quality.clone(), format: options.format.clone(), audio_only: options.audio_only, preset: options.preset.clone() };
+            let add = AddJob { url: url.clone(), quality: options.quality.clone(), format: options.format.clone(), audio_only: options.audio_only, preset: options.preset.clone(), section };
             match self.on_rt(async move { client.add(&add).await }).await {
                 Ok(v) => {
                     let job = convert::job(&v).ok_or_else(|| convert::coded(code::FAILED, tr!("和电脑通信出错了")))?;
@@ -1159,6 +1320,7 @@ impl RemoteHub {
                 format: options.format,
                 audio_only: options.audio_only,
                 preset: options.preset,
+                section: options.section.map(|s| (s.start, s.end)),
                 created_at: now_ms(),
                 error_code: None,
                 error_message: None,
@@ -1219,7 +1381,7 @@ impl RemoteHub {
 
     /// 查电脑的素材库（按下载时间从新到旧）。素材的 `path` 是空的；`thumb` 是缓存过的封面
     pub async fn remote_library(&self, device: String, query: LibraryQuery) -> Result<LibraryPage, MobileError> {
-        let q = Self::lib_query(&query);
+        let q = self.lib_query(&device, &query);
         let v = self.call(&device, move |c| async move { c.library(&q).await }).await?;
         Ok(self.remote_page(&device, &v))
     }
@@ -1402,7 +1564,8 @@ impl RemoteHub {
     pub fn move_to_phone(&self, ids: Vec<u64>) -> MoveResult {
         let picked: Vec<Pending> = {
             let st = self.state.lock().unwrap();
-            st.pending.iter().filter(|p| ids.is_empty() || ids.contains(&p.id)).cloned().collect()
+            // 只下一段的手机上下不了，留在队列里
+            st.pending.iter().filter(|p| (ids.is_empty() || ids.contains(&p.id)) && p.section.is_none()).cloned().collect()
         };
         let (mut moved, mut kept, mut done_ids, mut errs) = (vec![], vec![], vec![], vec![]);
         for p in picked {
@@ -1491,11 +1654,11 @@ impl RemoteHub {
         let mut waits = vec![];
         for dev in comps {
             let client = match dev.status {
-                DeviceStatus::Revoked => Err(revoked()),
-                DeviceStatus::NeedsPairing => Err(needs_pairing()),
+                DeviceStatus::Revoked => Err(self.say(&dev.id, revoked())),
+                DeviceStatus::NeedsPairing => Err(self.say(&dev.id, needs_pairing())),
                 _ => self.client_for(&dev.id),
             };
-            let q = Self::lib_query(&query);
+            let q = self.lib_query(&dev.id, &query);
             let t = client.map(|c| AbortOnDrop(self.core.rt.spawn(async move { c.library(&q).await })));
             waits.push((dev, t));
         }

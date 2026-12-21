@@ -71,6 +71,16 @@ scripts/yohoho-release-macos.sh
 - Windows、Linux 的打包脚本不直接改原项目的：`scripts/yohoho-gen-winlinux.py` 按替换表生成一份到 `target/yohoho-scripts/`（原项目改了脚本、替换表对不上时会停下）
 - 测更新：拿上一版的 .app 用 `CAPTAE_HOME=<空目录>` 打开（不碰正式数据），一分钟后会查到新版、在后台下好，设置 › 关于 里点「重新打开」
 
+## 跟原项目（Captae）
+
+- 原项目的更新用 `git merge upstream/<分支>` 合进来，冲突一般只在品牌层和下面这几处 Yohoho 自己的改动
+- 快手是 Yohoho 加的站点：`crates/captae-core/src/sites/kuaishou.rs`，登记在 `sites/mod.rs` 的 `registry()` 里（抖音后面）
+- 存 MP4 的大小预估 `engine/ytdlp.rs` 的 `estimate_for` 要和原项目的 `MP4_SORT` 同一个先后（原项目改了排序就跟着改）
+- 原项目写死 "Captae" 的地方，界面文字靠 `brandify` 换；不走界面文字的（Linux 的 `lib/Captae` 目录、Apple Music 的播放列表名、默认文件夹名、音乐文件里的编码器、对外请求的 User-Agent）改成用 `brand.rs` 的常量。合并以后 `git grep -n '"Captae'` 看一遍新加的
+- 原项目新测试里写着 Captae 的期望值改成 Yohoho（界面文字会被换名），源码里的原文不动
+- Mac 的打包脚本 `yohoho-release-macos.sh` 是照 `build-release.sh` 抄的，原项目改了最低系统、附带的库时要跟着改（1.0 起最低 macOS 12.3，带 libmpv）
+- 1.0 新加的网页版、服务器、手机 App 跟着代码进来了，Yohoho 先不发
+
 ## 官网 https://yohoho.wuxie.space
 
 - 原项目的官网换装：版式和真窗口演示都是原项目的，Yohoho 的部分在 `apps/desktop/src/site/yohoho*.ts(x)` 和 `yohoho-site.css`，原文件只留几处钩子

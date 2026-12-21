@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Yohoho",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "__MSG_description__",
   "default_locale": "en",
   "icons": {
@@ -69,6 +69,7 @@
         "lib/snapshot.js",
         "lib/outline.js",
         "lib/subs.js",
+        "lib/guard.js",
         "lib/sites/*.js",
         "lib/i18n/*.json",
         "lib/ui.css",

@@ -1,12 +1,15 @@
 // 下载页：标题是当前看的设备（标题菜单切换，BRIEF 2.1）。「全部设备」时分「Sol 的 MacBook Pro」「这台 iPhone」两组，
 // 选了某台就只看它。空的时候是居中的 logo、一句话、内嵌的输入卡（白卡）和几个能直接试的链接。
 // 长按任务卡是系统的上下文菜单（2.5）。对照桌面端 `pages/Downloads.tsx`、`screenshots/downloads.png`。
+// 1.0（PLAN 3B）：够宽时（iPhone Duo 展开横放、iPad）左格是任务列表，右格是选中那条的详情（原来 sheet 里的内容），
+// 分界对齐折痕；窄的时候只有列表，点一条照旧弹系统 sheet。容器见 Design/PaneSplit.swift。
 import SwiftUI
 
 struct DownloadsView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var cardWidth: CGFloat = 370
+  @State private var mode: PaneMode = .single
 
   /// 要显示的电脑组：全部设备时每台电脑一组（空的组不画），选了某台时只有那一台
   private var computerGroups: [(Computer, [DownloadItem])] {
@@ -21,14 +24,39 @@ struct DownloadsView: View {
     model.effectiveScope == .computer ? [] : model.phoneItems
   }
 
+  /// 右格里看的那一条：点过的；没点过就是第一个正在下的（没有在下的就是第一条）
+  private var paneItem: DownloadItem? {
+    let shown = shownComputer + shownPhone
+    return model.detail.flatMap { d in shown.first { $0.id == d.id } } ?? shown.first { $0.id == model.leadItem?.id } ?? shown.first
+  }
+
   var body: some View {
-    Group {
-      if shownComputer.isEmpty && shownPhone.isEmpty {
-        EmptyDownloads()
+    PaneSplit(mode: $mode, showsSecondary: false) {
+      Group {
+        if shownComputer.isEmpty && shownPhone.isEmpty {
+          EmptyDownloads()
+        } else {
+          list
+        }
+      }
+    } secondary: {
+      if let item = paneItem {
+        JobDetailBody(item: item, inPane: true) { model.detail = nil }
+          // 换了一条任务才重建（清晰度选到哪是这一条自己的）
+          .id(item.id)
       } else {
-        list
+        VStack(spacing: 6) {
+          Text("还没有任务")
+            .font(.cpTitle)
+            .foregroundStyle(Palette.ink2)
+          Text("下载的进度和详情会出现在这里")
+            .font(.cpSecondary)
+            .foregroundStyle(Palette.ink3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
+    .onChange(of: mode, initial: true) { _, new in model.downloadsMode = new }
     .pageBackground()
     .deviceTitle()
   }
@@ -63,22 +91,35 @@ struct DownloadsView: View {
 
   /// 状态行按钮上用的电脑名：电脑上的任务用它那台，手机上的用现在看的那台
   private func computerName(_ item: DownloadItem) -> String? {
-    item.device.flatMap { id in model.computers.first { $0.id == id }?.name } ?? model.computerName
+    model.peer(of: item)?.name
+  }
+
+  /// 那一台是不是自己部署的服务器（菜单和状态行里说「服务器」不说「电脑」）
+  private func isServer(_ item: DownloadItem) -> Bool {
+    model.peer(of: item)?.kind == .server
   }
 
   private func card(_ item: DownloadItem) -> some View {
     JobCard(
-      item: item, computer: computerName(item), pickSeconds: model.settings.pickSeconds, savedNote: item.placement == .phone ? model.savedNote(for: item.job) : nil,
-      still: model.isDemo
+      item: item, computer: computerName(item), server: isServer(item), pickSeconds: model.settings.pickSeconds,
+      savedNote: item.placement == .phone ? model.savedNote(for: item.job) : nil,
+      still: model.demoStill
     ) { model.perform($0, on: item) }
+    // 并排时右格里正看着的那一条：描一圈强调色（强调色只用在选中上）
+    .overlay {
+      if mode == .sideBySide && item.id == paneItem?.id {
+        RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).strokeBorder(Palette.accent, lineWidth: 2)
+          .allowsHitTesting(false)
+      }
+    }
     // 新任务从上方 8pt 淡入、取消的缩到 .95 淡出（MOTION c1、c3；动画由 AppModel.rebuildItems 在增删时给）
     .transition(.listItem(reduce: reduce))
     // 长按菜单：菜单项和预览只看不随进度变的字段（.equatable()），菜单开着时进度刷新不会重建它，点得中（第二轮实测发现的）
     .contextMenu {
-      JobMenuItems(item: item, computer: computerName(item)) { model.perform($0, on: item) }
+      JobMenuItems(item: item, computer: computerName(item), server: isServer(item)) { model.perform($0, on: item) }
         .equatable()
     } preview: {
-      FrozenJobCard(item: item, computer: computerName(item), pickSeconds: model.settings.pickSeconds)
+      FrozenJobCard(item: item, computer: computerName(item), server: isServer(item), pickSeconds: model.settings.pickSeconds)
         .equatable()
         .frame(width: cardWidth)
         .background(Palette.main)
@@ -90,13 +131,15 @@ struct DownloadsView: View {
 private struct JobMenuItems: View, Equatable {
   var item: DownloadItem
   var computer: String?
+  /// 那一台是自己部署的服务器
+  var server = false
   var act: (JobCardAction) -> Void
 
   /// 菜单项只取决于这些（状态、去向、能不能录、链接），进度、速度变了不算变
   static func == (a: Self, b: Self) -> Bool {
     a.item.id == b.item.id && a.item.job.state == b.item.job.state && a.item.hold == b.item.hold
       && a.item.placement == b.item.placement && a.item.job.recording == b.item.job.recording && a.item.job.live == b.item.job.live
-      && a.item.job.url == b.item.job.url && a.computer == b.computer
+      && a.item.job.url == b.item.job.url && a.computer == b.computer && a.server == b.server
   }
 
   var body: some View {
@@ -112,12 +155,19 @@ private struct JobMenuItems: View, Equatable {
     // 换设备：等电脑上线的可以改成在手机上下；手机上还没下完的可以交给电脑。电脑上已经在跑的不换
     if computer != nil {
       if item.hold == .waitingComputer {
-        Button("在手机上下", systemImage: "iphone") { act(.moveToPhone) }
+        Button(ThisDevice.line { String(localized: "在\($0)上下") }, systemImage: ThisDevice.icon) { act(.moveToPhone) }
       } else if item.placement == .phone && (j.state.isActive || j.state == .failed) {
-        Button("在电脑上下", systemImage: "laptopcomputer") { act(.moveToComputer) }
+        if server {
+          Button("在服务器上下", systemImage: "server.rack") { act(.moveToComputer) }
+        } else {
+          Button("在电脑上下", systemImage: "laptopcomputer") { act(.moveToComputer) }
+        }
       }
     }
     Button("复制链接", systemImage: "link") { act(.copyLink) }
+    if j.state == .failed, j.fail != nil {
+      Button("复制错误信息", systemImage: "doc.on.doc") { act(.copyError) }
+    }
     Section {
       // 「取消下载」，录直播时「取消录制」（BRIEF 2.8 第 3 条，和桌面端一样）；下完、失败的是「从列表里去掉」
       if j.state.isActive || item.hold != nil {
@@ -145,11 +195,19 @@ private struct EmptyDownloads: View {
     ("M3U8 测试流", "list.and.film", nil, "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"),
   ]
 
-  /// 副标题照桌面端写法，按版本说清楚能下什么：上架版 YouTube 这类网站只能交给电脑（计划 2）
-  private var subtitle: LocalizedStringKey {
-    model.appStoreBuild
-      ? "直链和 M3U8 在这台手机上下，YouTube、B 站这类网站交给电脑下"
-      : "YouTube、B 站、X、抖音等上千个网站都可以，M3U8 和直链也行"
+  /// 页面上真的摆出来的那几颗。上架版还没配对电脑或服务器时不摆 YouTube 那一颗：这时点了它只会得到一句「要交给电脑下」，
+  /// 第一次打开（App Store 的审核员也是）第一眼看到的却是 YouTube 的图标。配对以后它是真能用的（交给电脑或服务器下），照常出现
+  private var shownTries: [(label: LocalizedStringKey, icon: String?, site: String?, url: String)] {
+    model.appStoreBuild && model.computers.isEmpty ? tries.filter { $0.site == nil } : tries
+  }
+
+  /// 副标题照桌面端写法，按版本说清楚能下什么：上架版 YouTube 这类网站只能交给电脑（计划 2）。
+  /// 现在选的那台是自己部署的服务器时说服务器（只配了服务器的人没有「电脑」）
+  private var subtitle: String {
+    guard model.appStoreBuild else { return String(localized: "YouTube、B 站、X、抖音等上千个网站都可以，M3U8 和直链也行") }
+    return model.computer?.kind == .server
+      ? ThisDevice.line { String(localized: "直链和 M3U8 在这台\($0)上下，YouTube、B 站这类网站交给服务器下") }
+      : ThisDevice.line { String(localized: "直链和 M3U8 在这台\($0)上下，YouTube、B 站这类网站交给电脑下") }
   }
 
   var body: some View {
@@ -161,7 +219,7 @@ private struct EmptyDownloads: View {
           .font(.cpHero)
           .foregroundStyle(Palette.ink)
           .multilineTextAlignment(.center)
-        Text(subtitle)
+        Text(verbatim: subtitle)
           .font(.cpSecondary)
           .foregroundStyle(Palette.ink3)
           .multilineTextAlignment(.center)
@@ -182,14 +240,14 @@ private struct EmptyDownloads: View {
             .foregroundStyle(Palette.ink3)
             .accessibilityAddTraits(.isHeader)
           CenteredFlow(spacing: 8, lineSpacing: 8) {
-            ForEach(Array(tries.enumerated()), id: \.offset) { _, t in
+            ForEach(Array(shownTries.enumerated()), id: \.offset) { _, t in
               Button {
                 text = t.url
               } label: {
                 TryChip(label: t.label, icon: t.icon, site: t.site, url: t.url)
               }
-              // 这一轮不做动效（BRIEF 第 1 节），按下的反馈用系统 plain 样式自带的
-              .buttonStyle(.plain)
+              // 胶囊按下缩到 .97，和别的胶囊按钮一个样（MOTION 1.2）
+              .buttonStyle(.press)
               .accessibilityHint("填进输入框")
             }
           }
@@ -289,6 +347,7 @@ struct CenteredFlow: Layout {
 private struct FrozenJobCard: View, Equatable {
   var item: DownloadItem
   var computer: String?
+  var server = false
   var pickSeconds: Int
 
   static func == (a: Self, b: Self) -> Bool {
@@ -296,6 +355,6 @@ private struct FrozenJobCard: View, Equatable {
   }
 
   var body: some View {
-    JobCard(item: item, computer: computer, pickSeconds: pickSeconds, still: true)
+    JobCard(item: item, computer: computer, server: server, pickSeconds: pickSeconds, still: true)
   }
 }

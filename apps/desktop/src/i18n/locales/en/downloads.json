@@ -112,7 +112,8 @@
   "正在识别链接": "Checking link",
   "开始下载": "Start download",
   "正在识别链接…": "Checking link…",
-  "回车开始 · 输入 @ 选预设": "Press Return to start · Type @ for a preset",
+  "回车开始§输入框下面的提示，后面可能跟着「· 输入 @ 选预设」": "Press Return to start",
+  "输入 @ 选预设§输入框下面的提示，接在「回车开始 ·」后面；放不下时整句不显示": "Type @ for a preset",
   "回车开始下载": "Press Return to download",
   "链接好像不完整，检查一下有没有复制全": "This link looks incomplete. Check that you copied all of it.",
   "预设里有{n}步做不了": {
@@ -127,7 +128,6 @@
   "继续": "Resume",
   "暂停": "Pause",
   "这个下载的更多操作": "More actions for this download",
-  "更多": "More",
   "正在读取视频信息…": "Getting video info…",
   "正在读取视频信息": "Getting video info",
   "{n}秒后自动用{quality}": {
@@ -210,7 +210,8 @@
   "YouTube、B 站、X、抖音等上千个网站都可以，M3U8 和直链也行": "Works with thousands of sites like YouTube, Bilibili, X, and Douyin, plus M3U8 and direct links",
   "试试这些链接": "Try these links",
   "装好浏览器插件以后，也可以在网页上直接点视频的「下载」": "With the browser extension, you can also click “Download” on videos right on the web page",
-  "{n}个下载中 · {speed} MB/s": "{n} downloading · {speed} MB/s",
+  "{n}个下载中§下载页顶栏的状态，后面可能跟着「· 速度」": "{n} downloading",
+  "{speed} MB/s§下载页顶栏的状态，接在「几个下载中 ·」后面；放不下时不显示": "{speed} MB/s",
   "全部暂停了": "All paused",
   "{n}个等着下载": "{n} waiting",
   "已清空{n}个已完成的下载": {
@@ -323,5 +324,9 @@
   "{name}出新视频时，在「订阅」里告诉你": "When {name} posts a new video, you'll see it in Subscriptions",
   "没订阅上": "Couldn't subscribe",
   "订阅这个播客": "Subscribe to this podcast",
-  "已暂停 · 已下载的部分会保留": "Paused · What's downloaded so far is kept"
+  "已暂停 · 已下载的部分会保留": "Paused · What's downloaded so far is kept",
+  "把代理换成 http 的再试；只下一段的话，也可以整个下完再剪": "Switch to an HTTP proxy and try again. For a section, you can also download the whole video and trim it afterward",
+  "正在传到对象存储 · {pct}%": "Uploading to object storage · {pct}%",
+  "传到对象存储的进度": "Upload to object storage progress",
+  "下载好了，正在传到对象存储": "Downloaded, uploading to object storage"
 }

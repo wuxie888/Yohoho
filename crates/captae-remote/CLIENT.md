@@ -1,7 +1,7 @@
 # captae-remote 接入说明（给 crates/captae-mobile 和两个 App）
 
 手机在同一个 Wi-Fi 下遥控电脑上的 Captae。电脑端（`server` 特性）由桌面端开；手机端用这里的 Rust 客户端（`client` 特性），由 `crates/captae-mobile` 包成 UniFFI 接口给 Swift / Kotlin。
-设计在 `work/mobile/PLAN.md` 5.3，实测记录在 `work/mobile/M2.md`。
+设计在 `work/mobile/PLAN.md` 5.3，实测记录在 `work/mobile/M2.md`。1.0 起手机也能连自己部署的服务器（同一套接口，另一种连法），见第 8 节。
 
 ## 1. 依赖怎么写
 
@@ -24,6 +24,7 @@ captae-remote = { path = "../captae-remote", default-features = false, features 
 | `client.reconnect()` / `add_hosts(..)` / `credentials()` | 换网络、Bonjour 发现新地址后重新找；拿排好序的地址存回去 | |
 | `client.me()` `jobs()` `add(&AddJob)` `action(id, "pause")` `set_variant(id, i)` `choose_entries(id, ids)` `probe(url)` | 任务 | |
 | `client.library(&LibQuery)` `asset(id)` `thumb(id)` `file_range(id, a, b)` `download_to(id, path, progress)` | 素材库、存到手机（断点续传；续传按位置写，上一次被中途丢掉时还没落盘的写入不会错位） | `download_to` 包成带 `CancelToken` 的长任务（UniFFI 的 async 不能取消，和 M1 的做法一样） |
+| `client.categories()` `cues(id, lang)` `cues_search(q, kind, per)` | 素材库的分类、某条素材的逐句字幕、搜台词（都只读；电脑端 1.0 起有，见第 7 节末尾） | |
 | `client.subscribe()` / `subscribe_every(最长间隔)` → `Subscription::recv()` | 实时事件，断了自动重连（`subscribe` 最多 30 秒找一次；captae-mobile 用 `subscribe_every(15 秒)`，PLAN 5.3） | 包成回调接口（`RemoteListener.onEvent(event)`），丢掉订阅就停 |
 | `client::error_code(&e)` / `remote_error(&e)` | 错误代码、下载失败详情 `fail`、配对码还能试几次 `left` | 包成带 `code` 字段的错误枚举 |
 
@@ -62,19 +63,73 @@ Bonjour 服务类型 `_captae._tcp`，实例名是电脑名，TXT：`v=1`（协�
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/v1/info` | 不用令牌：`{app, v, version, name}` |
+| GET | `/v1/info` | 不用令牌：`{app, v, version, name, caps}`。`caps` 是 1.0 第 4 阶段加的：这台电脑会什么（见下面「能力」），0.5.0 没有这一项 |
 | POST | `/v1/pair` | 扫码：`{code, name, platform}` → `{token, device, name}` |
 | POST | `/v1/pair/start`、`/v1/pair/finish` | 6 位数（SPAKE2，`client::pair_code` 里做好了） |
 | GET | `/v1/me` | `{device, name, computer, version}` |
-| GET / POST | `/v1/jobs` | 任务列表 / 加任务 `{url, quality?, format?, audio_only?, preset?}`，多了别的字段整个拒掉 |
+| GET / POST | `/v1/jobs` | 任务列表 / 加任务 `{url, quality?, format?, audio_only?, preset?, section?}`，多了别的字段整个拒掉。`section`（只下一段，1.0 第 4 阶段）是 `{start, end?, precise?}`，秒 |
 | POST | `/v1/jobs/{id}/action` | `{action}`：toggle / pause / resume / now / up / down / cancel / remove / retry / segretry / pickgo / stop |
 | POST | `/v1/jobs/{id}/variant` | `{index}`：M3U8 选清晰度 |
 | POST | `/v1/jobs/{id}/entries` | `{ids}`：播放列表选条目 |
 | POST | `/v1/probe` | `{url}`：读取信息（电脑上读，不带登录状态） |
-| GET | `/v1/library` | `?q&kind&site&format&days&tag&limit&offset` → `{items, total}` |
+| GET | `/v1/library` | `?q&kind&site&format&days&tag&category&limit&offset` → `{items, total}`。`category` 是分类编号（1.0 加的，可选），`0` = 未分类 |
 | GET | `/v1/library/{id}`、`/thumb`、`/file` | 素材、封面、文件（`Range`、`If-Range`、`ETag`） |
-| GET | `/v1/events` | WebSocket |
+| GET | `/v1/categories` | 1.0 加的，只读：`{items: [{id, name, desc, sort, count, …}], none}`，`none` 是未分类的条数 |
+| GET | `/v1/cues` | 1.0 加的，只读：`?id=<素材编号>&lang=<可选>` → `{lang, langs, cues: [{start, end, text}]}`。不给 `lang` 是原文那一份；素材没有逐句字幕时 `cues` 是空的；没有这条素材是 404 |
+| GET | `/v1/cues/search` | 1.0 加的，只读（搜台词）：`?q=<要找的字>&kind=<video\|audio，可选>&per=<每个素材给前几句，默认 3，最多 20>` → `{total, assets, groups: [{asset, lines: [{start, end, text}], more}]}`，最多 50 个素材；`asset` 和 `/v1/library` 里的一样 |
+| GET / PUT | `/v1/library/{id}/edl` | 1.0 第 4 阶段：读写剪辑方案 `{v, segments: [{id, start, end}], cut: [秒], pad}`（`docs/DESIGN.md` 6.2）。`PUT` 整份换掉，回整理过的一份 |
+| GET | `/v1/library/{id}/keyframes` | `?from&to`（可选）→ `{keys: [秒], total, from, to}` |
+| GET | `/v1/library/{id}/frame` | `?tier=<每张隔多少毫秒>&idx=<第几张>` → 一张 JPEG（时间轴的小图） |
+| GET | `/v1/library/{id}/waveform` | `?n=<几个，默认 150>&from&to` → `{peaks: [0–1]}` |
+| GET | `/v1/library/{id}/playable` | 手机的系统播放器能不能放：`{play: direct / remux / no, reason?, container, video?, video_tag?, pix_fmt?, audio?, bytes}` |
+| POST | `/v1/library/{id}/prepare` | 换个封装的那一份（`remux` 时用）：`{state: ready / running, pct, bytes?}`，没好就再问 |
+| GET | `/v1/library/{id}/stream` | 带 `Range` 取换好封装的那一份（和 `/file` 一样的写法） |
+| GET / POST | `/v1/exports` | 手机发起的导出，新的在前 / 按存着的剪辑方案导出 `{id, lossless?, join?, only?}` → `{task}`，马上回、后台接着做 |
+| POST | `/v1/exports/{任务}/cancel` | `{ok}`。只认手机发起的导出，别的后台任务 404 |
+| GET | `/v1/events` | WebSocket。1.0 第 4 阶段多一种：`{"type": "export", "task": {id, assetId, title, pct, st: run / ok / err / cancel, note, step: [第几段, 共几段], err, files, secs, ranges, assetIds}}` |
+
+**能力**（`/v1/info` 的 `caps`，名字在 `proto::cap`）：`categories`、`cues`、`cues_search`、`section`、`edl`、`timeline`（关键帧、小图、带范围的波形）、`export`、`playable`；
+`frames_search`（画面搜索，`GET /v1/frames/search?q&kind`）只在电脑上现在搜得了时才报（模型下好了、开关开着、自检没说用不了）；回 `{status, total, groups: [{asset, hits: [{at, score}], more}]}`，`status` 是 `ok` / `indexing` / `off` / `no_model` / `unusable` 里的一个，小图按「素材 + 第几秒」走 `/v1/library/{id}/frame` 取。客户端的 `Client::caps()` 读它，`captae-mobile` 的 `RemoteHub` 每条新方法先看它再发请求（`crates/captae-mobile/REMOTE.md` 第 13 节）。
+回给手机的东西里没有电脑上的路径：出错的说明里带路径的换成一句不带路径的（`ops::lan::scrub`），导出的结果只给素材编号。
 
 其余一律 403 `NOT_ALLOWED`：改设置、读 cookies / 登录状态、AI 助手、删素材、插件那套接口都没有。
 
+**新旧搭配**：协议版本还是 1，上面标着「1.0 加的」「1.0 第 4 阶段」那几项是加出来的，旧客户端不用它们时什么都不变。新客户端先看 `caps`，电脑没报的不调、不带（0.5.0 没有 `caps`，就是一样都不会）。
+真的调到了旧的电脑端（0.5.0 和更早的）时：
+`/v1/categories`、`/v1/cues`、`/v1/cues/search` 回 403 `NOT_ALLOWED`（当成「这台电脑还不支持」，把入口藏掉）；`/v1/library` 带了 `category` 回 400 `BAD_REQUEST`（旧的电脑端不认的参数整个拒掉），
+所以不筛分类时不要带这个参数（`LibQuery.category` 为 `None` 时不会发出去）。电脑端的版本在 `/v1/info`、`/v1/me` 的 `version` 里。
+
+手机能带什么、看到什么这套规则（加任务只认那几个字段、任务和素材里没有电脑上的路径）在核心库的 `ops::lan`，和后端接口 `captae-api` 的 `Lan` 入口是同一份，见 `docs/DESIGN.md` 第 16 节。
+
 已经包好的 UniFFI 接口（`RemoteHub`）和 App 要接的东西见 `crates/captae-mobile/REMOTE.md`。
+
+## 8. 自己部署的服务器（1.0 第 3 阶段）
+
+同一套 `/v1/*` 也寄在自己部署的服务器程序里（`crates/captae-server`，特性 `host`：`server::Remote::hosted`、`hosted_router`），手机在哪都连得上。
+客户端多一种连法，调接口、实时事件、断点续传是同一份代码。设计见 `docs/DESIGN.md` 17.11（服务器）和 18.9（手机）。
+
+| Rust | 做什么 |
+|---|---|
+| `proto::ServerLink::parse(s)` / `to_uri()` | 服务器网页上「设置 › 手机」的二维码：`captae://server?u=<https 的对外地址>&c=<一次性配对值>&n=<名字>`。地址不是 https、带路径或用户名密码的回 None |
+| `proto::server_origin(s)` | 把对外地址规整成 `https://主机[:端口]`；不合要求回 None |
+| `client::pair_server(&link, &PhoneHello, &ServerOptions)` | 拿配对值换令牌 → `ServerCredentials { name, id, origin, token, device }`。`id` 是服务器自己的编号（地址换了它不变） |
+| `Client::for_server(creds, &ServerOptions)` | 连一台配对过的服务器（不联网）。之后 `me()`、`jobs()`、`library()`、`file_range()`、`download_to()`、`subscribe()`…… 和连电脑时一样用 |
+| `ServerOptions { proxy, platform_tls }` | 手机上设的代理；iOS / Android 上用不用系统的证书校验（Android 要 App 先初始化 `rustls-platform-verifier`） |
+
+和连电脑不一样的地方：
+
+- **证书**：系统的校验（iOS / Android 上是 `rustls-platform-verifier`，别的系统是 reqwest 带的根证书），不钉指纹、看域名。
+  App 可以再加一道：`client::set_server_trust_check(Arc<dyn Fn(证书链的 DER, 主机名) -> bool>)`（整个进程一份，只有第一次设的生效），
+  系统的校验过了以后还要它点头，不点头就是 `CERT_UNTRUSTED`。Android 上用它照 App 的网络安全配置再判一次
+  （`rustls-platform-verifier` 在 Android 上不看那份配置，用户装的根证书它也认），iOS 上不设。
+- **只发 https**，跟着跳转时也是；跳到别的主机（对象存储的限时地址）时不带 `Authorization`。
+- **走代理**（`ServerOptions.proxy`）；连接超时 12 秒（公网，按用量计费的平台上第一下要把实例叫醒）。
+- **实时事件**：用同一个 HTTP 客户端发升级请求（只说 HTTP/1.1 的那一个），升级好的连接交给 tungstenite；关闭码 4001 / 4002 的意思不变。
+- **`/v1/info` 也要令牌**（局域网里不用）；**配对只有一条** `POST /v1/pair {code, name, platform}` → `{token, device, name, id}`，没有 `/v1/pair/start`、`/finish`（403）。
+- **只有服务器自己说的才算被撤销**：回应的 JSON 里 `code` 是 `UNAUTHORIZED` 才回 `Revoked` / `UNAUTHORIZED`。502、503、504（反向代理、平台、服务器上的开关关着）当成 `UNREACHABLE`。
+
+客户端多两个代码（`client::code`）：`CERT_UNTRUSTED`（服务器的证书这台手机不认）、`NOT_CAPTAE`（配对时对面回的不是 Captae 的样子：地址不对，或者服务器太旧没有这个入口）。
+
+**测试**：特性 `test-roots`（只在 dev-dependencies 里开）给 `testing::https(router)`：在本机起一个 https 服务，证书由测试现造的根证书签，同一个进程里连服务器的客户端另外信它。
+`crates/captae-server` 和 `crates/captae-mobile` 的测试用它走真的 TLS。
+

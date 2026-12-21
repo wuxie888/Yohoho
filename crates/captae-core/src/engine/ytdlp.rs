@@ -68,9 +68,9 @@ pub fn tidy_title(extractor: Option<&str>, title: &str) -> String {
     if t.is_empty() { title.to_string() } else { t.to_string() }
 }
 
-/// 存 MP4 时会真下的那个格式有多大。下载时 MP4 按 `-S vcodec:h264,…` 先挑 H.264（剪辑软件、QuickTime 都能打开），
-/// 而 `-J` 顶层的 filesize 是不带这条规则选的（YouTube 上是 4K 的 VP9 / AV1）：不按这里算，界面写约 723 MB、下完只有 268 MB 的 1080p（2026-11-30 实测）。
-/// 不是 MP4、只要声音、格式表里没有 H.264 时返回 None，照旧用顶层的大小
+/// 存 MP4 时会真下的那个格式有多大（Yohoho 加的）。下载时 MP4 按 [`MP4_SORT`] 挑：先比清晰度，同一档里再挑 MP4 容器、H.264；
+/// 而 `-J` 顶层的 filesize 是不带这条规则选的，同一档里可能是更大的 VP9（2026-11-30 实测界面写约 723 MB、下完 268 MB，那时排序还是先挑 H.264）。
+/// 这里按同样的先后挑一遍再算。不是 MP4、只要声音、格式表里挑不出视频时返回 None，照旧用顶层的大小
 pub fn estimate_for(raw: &Value, req: &AddRequest) -> Option<u64> {
     if req.audio_only || !req.format.as_deref().unwrap_or("MP4").eq_ignore_ascii_case("MP4") {
         return None;
@@ -94,10 +94,13 @@ pub fn estimate_for(raw: &Value, req: &AddRequest) -> Option<u64> {
         let c = text(f, "vcodec");
         c.starts_with("avc") || c.starts_with("h264")
     };
+    let has_video = |f: &Value| !matches!(text(f, "vcodec").as_str(), "none" | "") && short(f) > 0.0;
+    // 和 MP4_SORT 一样的先后：清晰度 → MP4 容器 → H.264 → 码率
+    let key = |f: &Value| (short(f), text(f, "ext") == "mp4", h264(f), num(f, "tbr"));
     let video = formats
         .iter()
-        .filter(|f| h264(f) && limit.is_none_or(|l| short(f) <= l))
-        .max_by(|a, b| (short(a), num(a, "tbr")).partial_cmp(&(short(b), num(b, "tbr"))).unwrap_or(std::cmp::Ordering::Equal))?;
+        .filter(|f| has_video(f) && limit.is_none_or(|l| short(f) <= l))
+        .max_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal))?;
     let mut bytes = size(video)?;
     let has_audio = !matches!(text(video, "acodec").as_str(), "none" | "");
     if !has_audio {
@@ -129,6 +132,9 @@ impl Shape {
         }
     }
 }
+
+/// 要 MP4 时给 yt-dlp 的排序（`-S`，从左到右依次比）：清晰度 → 容器 MP4 / M4A → 编码 H.264 → 声音 M4A，见 [`download_args`]
+pub const MP4_SORT: &str = "res,ext:mp4:m4a,vcodec:h264,acodec:m4a";
 
 /// 画质选项 → yt-dlp 格式选择器。清晰度按短边叫：竖屏视频的「1080p」是宽 1080，按宽度选
 pub fn format_selector(req: &AddRequest, no_watermark: bool, vertical: bool) -> String {
@@ -212,9 +218,11 @@ pub fn download_args(req: &AddRequest, out_dir: &Path, tmp: &Path, ffmpeg: Optio
         }
     } else {
         match fmt.as_str() {
-            // 编码未知时 vcodec:h264 分不出先后，再按容器排（Archive.org 只有 mp4 240p 和 ogv 304p，选了 ogv 转不进 MP4，FIXES 第 16 项）
-            "MP4" if remux => a.extend(["-S".into(), "vcodec:h264,ext:mp4:m4a,res,acodec:m4a".into(), "--merge-output-format".into(), "mp4".into(), "--remux-video".into(), "mp4".into()]),
-            "MP4" => a.extend(["-S".into(), "vcodec:h264,ext:mp4:m4a,res,acodec:m4a".into()]),
+            // 先比清晰度，同一档里再挑 MP4 容器、H.264（issue #26）：原来 vcodec:h264 排在 res 前面，YouTube 的 H.264 最高 1080p，
+            // 选了 4K 也下成 1080p。现在 4K 取的是 MP4 里的 AV1（YouTube 的 VP9 4K 只有 WebM），1080p 及以下照旧是 H.264。
+            // 代价：Archive.org 那种只有 mp4 240p 和 ogv 304p 的会选 ogv，转不进 MP4，走 download_as 里「按原格式下完再转」那条兜底（FIXES 第 16 项）
+            "MP4" if remux => a.extend(["-S".into(), MP4_SORT.into(), "--merge-output-format".into(), "mp4".into(), "--remux-video".into(), "mp4".into()]),
+            "MP4" => a.extend(["-S".into(), MP4_SORT.into()]),
             "WEBM" => a.extend(["-S".into(), "ext:webm".into(), "--merge-output-format".into(), "webm".into()]),
             "MKV" => a.extend(["--merge-output-format".into(), "mkv".into()]),
             _ => {}
@@ -347,55 +355,9 @@ pub fn youtube_list_of(url: &str) -> Option<PlaylistRef> {
     Some(PlaylistRef { url: format!("https://www.youtube.com/playlist?list={id}"), id, count: None, index: None })
 }
 
-fn is_bilibili_url(url: &str) -> bool {
-    let Ok(u) = url::Url::parse(url.trim()) else { return false };
-    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
-    host == "bilibili.com" || host.ends_with(".bilibili.com") || host == "b23.tv"
-}
-
-/// B 站多 P 视频：链接里没写 `?p=` 时把各 P 都列出来让用户选（FIXES 第 18 项）；写了就只读那一 P
-pub fn bilibili_parts(url: &str) -> bool {
-    let Ok(u) = url::Url::parse(url.trim()) else { return false };
-    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
-    (host == "bilibili.com" || host.ends_with(".bilibili.com")) && u.path().starts_with("/video/") && !u.query_pairs().any(|(k, _)| k == "p")
-}
-
-/// B 站 `…/video/BV…?p=2`：这一 P 属于哪个分 P 视频（整套的地址就是去掉 p 参数）
-pub fn bilibili_set_of(url: &str) -> Option<PlaylistRef> {
-    let mut u = url::Url::parse(url.trim()).ok()?;
-    let host = u.host_str()?.to_ascii_lowercase();
-    if !(host == "bilibili.com" || host.ends_with(".bilibili.com")) || !u.path().starts_with("/video/") {
-        return None;
-    }
-    let p = u.query_pairs().find(|(k, _)| k == "p").map(|(_, v)| v.to_string())?;
-    let index = p.parse::<u32>().ok()?;
-    let id = u.path().trim_start_matches("/video/").trim_end_matches('/').to_string();
-    let rest: Vec<(String, String)> = u.query_pairs().filter(|(k, _)| k != "p").map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    u.set_query(None);
-    if !rest.is_empty() {
-        u.query_pairs_mut().extend_pairs(rest);
-    }
-    Some(PlaylistRef { id, url: u.to_string(), count: None, index: Some(index) })
-}
-
-/// B 站写了 `?p=` 的链接：再读一次分 P 列表，知道一共几 P（界面上写「第 2 P，共 5 P」，可以去选别的）。
-/// 只有 1 P 的（分享链接常带 `?p=1`）不算分 P 视频；列表读不到时照旧，只是不写共几 P
-pub async fn bilibili_set(http: &reqwest::Client, url: &str) -> Option<PlaylistRef> {
-    let mut set = bilibili_set_of(url)?;
-    let api = format!("https://api.bilibili.com/x/player/pagelist?bvid={}", set.id);
-    let v: Option<Value> = async { http.get(&api).timeout(Duration::from_secs(10)).send().await.ok()?.json::<Value>().await.ok() }.await;
-    set.count = v.as_ref().and_then(pagelist_count);
-    (set.count != Some(1)).then_some(set)
-}
-
-/// B 站分 P 列表接口（`x/player/pagelist`）回来的 JSON → 一共几 P
-pub fn pagelist_count(v: &Value) -> Option<u32> {
-    if v.get("code").and_then(Value::as_i64).unwrap_or(0) != 0 {
-        return None;
-    }
-    let n = v.get("data")?.as_array()?.len() as u32;
-    (n > 0).then_some(n)
-}
+// B 站分 P 的几个函数在 sites/bilibili.rs，这里留着原来的名字
+pub use crate::sites::bilibili::{pagelist_count, parts as bilibili_parts, set as bilibili_set, set_of as bilibili_set_of};
+use crate::sites::bilibili::is_link as is_bilibili_url;
 
 /// YouTube oEmbed：Some(true) 公开视频，Some(false) 不公开或不存在，None 没问到（网络问题）。
 pub async fn youtube_public(http: &reqwest::Client, url: &str) -> Option<bool> {
@@ -427,8 +389,8 @@ async fn run_probe(tools: &Toolbox, url: &str, headers: &BTreeMap<String, String
     };
     let mut c = tools.command(Tool::YtDlp).map_err(|e| errors::from_anyhow(&e, url))?;
     c.arg("-J");
-    // B 站多 P：yt-dlp 把分 P 当播放列表，加了 --no-playlist 就只给第 1 P
-    if !bilibili_parts(url) {
+    // B 站多 P：yt-dlp 把分 P 当播放列表，加了 --no-playlist 就只给第 1 P（哪些链接要当列表读由站点模块说，sites/bilibili.rs）
+    if !crate::sites::keeps_playlist(url) {
         c.arg("--no-playlist");
     }
     match item {
@@ -453,7 +415,7 @@ async fn run_probe(tools: &Toolbox, url: &str, headers: &BTreeMap<String, String
     if !r.ok {
         return Err(errors::classify(&stderr, url));
     }
-    serde_json::from_slice(&r.stdout).map_err(|e| Failure::new(ErrorCode::Tool, tr!("下载组件返回的信息读不了"), format!("{}\n{stderr}", tr!("yt-dlp 返回的 JSON 无法解析：{error}", error = e))))
+    serde_json::from_slice(&r.stdout).map_err(|e| Failure::new(ErrorCode::Tool, tr!("Captae Engine 返回的信息读不了"), format!("{}\n{stderr}", tr!("yt-dlp 返回的 JSON 无法解析：{error}", error = e))))
 }
 
 /// yt-dlp `-J` 的结果里，每个格式的 `cookies` 字段是这个格式适用的 cookies（明文，见 YoutubeDL._calc_headers）。
@@ -513,7 +475,6 @@ fn filter_cookie_field(s: &str, auth: &Auth) -> String {
         .join("; ")
 }
 
-/// 读取视频信息：超时、YouTube 换客户端重试、网络问题重试一次、播放列表列条目、直播判断，都在这里。
 // ------------------------------------------------------------------ 读取结果的缓存（手机端：读取不做两遍）
 //
 // 手机上输入卡先「读取信息」（probe.rs，界面上有流光），用户点下载以后队列的读取阶段又调一次 yt-dlp，YouTube 一次要 20 多秒。
@@ -550,55 +511,28 @@ fn probe_remember(key: String, v: &Probed) {
     c.insert(key, (std::time::Instant::now(), v.clone()));
 }
 
-/// 用 yt-dlp 读一个链接的信息（`-J`）。手机上 10 分钟内读过同一条链接（同样的条目、请求头，没带登录状态）直接用上次的结果，见上面
+/// 读一个链接的信息：按站点解析的登记表依次问（`sites::probe`），最后一个是 yt-dlp（`-J`，[`probe_generic`]）。
+/// 手机上 10 分钟内读过同一条链接（同样的条目、请求头，没带登录状态）直接用上次的结果，见上面
 pub async fn probe_url(tools: &Toolbox, http: &reqwest::Client, r: &ProbeReq<'_>) -> std::result::Result<Probed, Failure> {
+    // 内网地址的检查（要拦时才查，net.rs）：调用方多半已经查过，这里再查一次，以后新加的调用方不会漏。查在缓存前面
+    crate::net::guard_url(tools, r.url).await.map_err(|e| crate::errors::from_anyhow(&e, r.url))?;
     let key = probe_cache_key(tools, r);
     if let Some(v) = key.as_deref().and_then(probe_cached) {
         tracing::info!("10 分钟内读过 {}，直接用上次读到的信息", r.url);
         return Ok(v);
     }
-    let v = match probe_url_uncached(tools, http, r).await {
-        // 小红书的图文笔记：没有 Captae 里的小红书登录状态时交给了 yt-dlp，它只会说是图片帖；登录了 Captae 就能下（xiaohongshu.rs）
-        Err(f) if f.reason.as_deref() == Some("image_post") && (crate::xiaohongshu::note_id(r.url).is_some() || crate::xiaohongshu::is_short(r.url)) => {
-            return Err(errors::by_code(errors::ErrorCode::NeedLogin, r.url, format!("xiaohongshu image note needs sign-in in Captae: {}", f.raw)));
-        }
-        x => x?,
-    };
+    let v = crate::sites::probe(tools, http, r).await?;
     if let Some(k) = key {
         probe_remember(k, &v);
     }
     Ok(v)
 }
 
-async fn probe_url_uncached(tools: &Toolbox, http: &reqwest::Client, r: &ProbeReq<'_>) -> std::result::Result<Probed, Failure> {
-    if errors::is_wechat_channels(r.url) {
-        // 分享链接：借 Captae 里登录的腾讯元宝解析（任务带的就是元宝的登录状态，login::site_of）；网页版地址拿不到视频
-        if crate::channels::is_share(r.url) {
-            let jar = r.auth.map(|a| a.jar()).unwrap_or_else(|| crate::login::Auth::default().jar());
-            return crate::channels::resolve(http, r.url, &jar, r.note).await.map(Probed::Channels);
-        }
-        return Err(errors::wechat_channels(r.url));
-    }
-    // 跳转包装先拆开：YouTube 的 /redirect?q=、lnkd.in 的提示页……（FIXES 第 11 项）
-    let start = match crate::detect::unwrap_remote(http, r.url).await {
-        Some(t) => {
-            (r.note)(tr!("这是跳转链接，目标是 {target}", target = t));
-            t
-        }
-        None => crate::detect::canonical(r.url),
-    };
-    // 小红书的图文笔记：读网页里的笔记数据，读成图集（xiaohongshu.rs）；视频笔记照旧交给 yt-dlp
-    if let Some(res) = crate::xiaohongshu::probe(http, &start, r.auth.map(|a| a.jar()).as_ref()).await {
-        return res.map(Probed::Gallery);
-    }
-    // 抖音的视频、图集：yt-dlp 读不了，从看不见的网页里读（只有桌面端有，见 douyin.rs）
-    if let Some(res) = crate::douyin::probe(http, &start, r.note).await {
-        return res;
-    }
-    // 快手的视频：下载引擎没有快手的提取器，同样从看不见的网页里读（只有桌面端有，见 kuaishou.rs）
-    if let Some(res) = crate::kuaishou::probe(http, &start, r.note).await {
-        return res;
-    }
+/// 登记表的最后一个：交给 yt-dlp 读。`start` 是理顺过的链接。
+/// 超时、YouTube 换客户端重试、网络问题重试一次、播放列表列条目、直播判断，都在这里
+pub async fn probe_generic(cx: &crate::sites::Cx<'_>, start: &str) -> std::result::Result<Probed, Failure> {
+    let (tools, http, r) = (cx.tools, cx.http, cx.req);
+    let start = start.to_string();
     let mut url = start.clone();
     let mut extra: Vec<String> = r.extra.clone();
     let mut tried_clients = extra.iter().any(|a| a.contains("player_client"));
@@ -608,11 +542,11 @@ async fn probe_url_uncached(tools: &Toolbox, http: &reqwest::Client, r: &ProbeRe
     loop {
         let res = run_probe(tools, &url, r.headers, r.item, &extra, r.auth).await;
         // 用的是自动更新的新版：出错时可能当场体检并退回上一个版本，退回了就用旧版再试一次。
-        // 「下载引擎跟不上网站」以前算 unknown，体检照旧把它算作引擎出错（新版把某个提取器改坏了也是这样报）
+        // 「yt-dlp 跟不上网站」以前算 unknown，体检照旧把它算作引擎出错（新版把某个提取器改坏了也是这样报）
         let outcome = res.as_ref().map(|_| ()).map_err(|f| if errors::is_engine_lag(f) { ErrorCode::Unknown } else { f.code });
         if crate::updater::note_result(tools, outcome).await && !rolled_back {
             rolled_back = true;
-            (r.note)(tr!("下载引擎的新版出了问题，已经退回上一个版本，再试一次"));
+            (r.note)(tr!("yt-dlp 的新版出了问题，已经退回上一个版本，再试一次"));
             continue;
         }
         let mut f = match res {
@@ -628,15 +562,13 @@ async fn probe_url_uncached(tools: &Toolbox, http: &reqwest::Client, r: &ProbeRe
                     }
                     let playlist = match youtube_list_of(&start) {
                         Some(p) => Some(p),
-                        None => bilibili_set(http, &start).await,
+                        None => crate::sites::playlist_of(http, &start).await,
                     };
                     return Ok(Probed::Video { info, raw, playlist, extra });
                 }
                 Interp::Done(g @ (Probed::Gallery(_) | Probed::Channels(_))) => return Ok(g),
                 Interp::Done(Probed::List { title, mut entries, id }) => {
-                    if bilibili_parts(&url) {
-                        name_bilibili_parts(http, &url, &mut entries).await;
-                    }
+                    crate::sites::name_entries(http, &url, &mut entries).await;
                     let title = match &channel {
                         Some(c) => Some(tr!("{channel} · 频道里最新的视频", channel = c)),
                         None => title,
@@ -677,7 +609,7 @@ async fn probe_url_uncached(tools: &Toolbox, http: &reqwest::Client, r: &ProbeRe
                 continue;
             }
         }
-        // 网络问题、说不清的，和「下载引擎跟不上网站」（以前算 unknown，照旧再试一次）
+        // 网络问题、说不清的，和「yt-dlp 跟不上网站」（以前算 unknown，照旧再试一次）
         if !tried_again && (f.code.transient() || errors::is_engine_lag(&f)) {
             tried_again = true;
             (r.note)(tr!("读取失败（{reason}），2 秒后自动重试", reason = short(&f)));
@@ -1039,29 +971,8 @@ fn dailymotion_said(code: &str, title: &str, detail: &str, url: &str) -> Option<
 }
 
 /// B 站多 P 的条目（`--flat-playlist` 只有 `?p=N` 的地址）：读一次分 P 列表补上每一 P 的名字和时长
-async fn name_bilibili_parts(http: &reqwest::Client, url: &str, entries: &mut [Entry]) {
-    let Some(bv) = url::Url::parse(url).ok().and_then(|u| u.path_segments().and_then(|mut s| s.nth(1).map(str::to_string))) else { return };
-    let api = format!("https://api.bilibili.com/x/player/pagelist?bvid={bv}");
-    let pages: Option<Vec<Value>> = async { http.get(&api).timeout(Duration::from_secs(10)).send().await.ok()?.json::<Value>().await.ok()?.get("data")?.as_array().cloned() }.await;
-    for e in entries.iter_mut() {
-        let p = pages.as_ref().and_then(|ps| ps.iter().find(|x| x.get("page").and_then(Value::as_u64) == Some(e.n as u64)));
-        let part = p.and_then(|x| x.get("part")).and_then(Value::as_str).filter(|s| !s.is_empty());
-        e.title = match part {
-            Some(t) => format!("P{} {t}", e.n),
-            None if e.title == default_entry_title(e.n) => format!("P{}", e.n),
-            None => e.title.clone(),
-        };
-        if e.dur.is_none() {
-            e.dur = p.and_then(|x| x.get("duration")).and_then(Value::as_f64);
-        }
-        if e.thumb.is_none() {
-            e.thumb = p.and_then(|x| x.get("first_frame")).and_then(Value::as_str).map(str::to_string);
-        }
-    }
-}
-
-/// 没有标题的条目叫什么（「第 3 个」）。`name_bilibili_parts` 拿它认出「这一条没有标题」
-fn default_entry_title(n: u32) -> String {
+/// 没有标题的条目叫什么（「第 3 个」）。`sites::bilibili::name_parts` 拿它认出「这一条没有标题」
+pub(crate) fn default_entry_title(n: u32) -> String {
     tr!("第 {n} 个", n = n)
 }
 
@@ -1241,17 +1152,26 @@ pub fn parse_line(l: &str) -> Line {
 }
 
 pub async fn download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &Path, no_watermark: bool) -> Result<Output> {
+    download_as(ctx, url, info_json, out_dir, no_watermark, false).await
+}
+
+/// 同 [`download`]。`with_id`：文件名在标题后面带上视频编号（「标题 [编号].mp4」）。
+/// 平常的文件名只有标题：保存位置里已经有同名的文件时 yt-dlp 不下、直接给出它（[`Output::reused`]）。那个文件要是另一条视频的
+///（标题一样的两条：Instagram 的标题都是「Video by 某某」，同一个人的第二条就会碰上），调用方就带上编号再下一次
+pub async fn download_as(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &Path, no_watermark: bool, with_id: bool) -> Result<Output> {
+    // 交给 yt-dlp 之前查一次内网地址（要拦时才查）。它自己跟的跳转、网页里写的地址查不到，见 DESIGN 4.4
+    crate::net::guard_url(&ctx.tools, url).await?;
     let snap = ctx.h.snapshot();
     let shape = Shape::of(snap.meta.as_ref());
     let tmp = temp_dir(out_dir, url, snap.req.playlist_item);
     let mp4 = !snap.req.audio_only && !shape.image && snap.req.format.as_deref().unwrap_or("MP4").eq_ignore_ascii_case("MP4");
-    let r = run_download(ctx, url, info_json, out_dir, &tmp, no_watermark, shape, true).await;
+    let r = run_download(ctx, url, info_json, out_dir, &tmp, no_watermark, shape, true, with_id).await;
     let out = match r {
         // 只有 MP4 装不下的格式（Theora 这类）：yt-dlp 转封装失败。按原格式下，再由 Captae 用 ffmpeg 转成 MP4（FIXES 第 16 项）。
         // 录直播不重下（直播回不去了），录到的部分在 run_download 里已经整理过
         Err(e) if mp4 && !snap.live && errors::failure_in(&e).is_some_and(|f| f.raw.to_ascii_lowercase().contains("conversion failed")) => {
             ctx.h.update(|j| j.warn(tr!("这个视频的格式装不进 MP4，先按原格式下完，再转成 MP4")));
-            let mut o = run_download(ctx, url, info_json, out_dir, &tmp, no_watermark, shape, false).await?;
+            let mut o = run_download(ctx, url, info_json, out_dir, &tmp, no_watermark, shape, false, with_id).await?;
             o.format_done = false;
             o
         }
@@ -1291,7 +1211,7 @@ pub fn prepare_info(v: &mut Value) {
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &Path, tmp: &Path, no_watermark: bool, shape: Shape, remux: bool) -> Result<Output> {
+async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &Path, tmp: &Path, no_watermark: bool, shape: Shape, remux: bool, with_id: bool) -> Result<Output> {
     let snap = ctx.h.snapshot();
     let live = snap.live;
     let mut req = snap.req;
@@ -1303,6 +1223,9 @@ async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &
     // 只下一段、没写结束时间：文件名里的结束时间用读取信息时拿到的时长
     if let (Some(sec), Some(i)) = (req.section.filter(|s| s.end.is_none()), args.iter().position(|x| x == "-o")) {
         args[i + 1] = out_template(Some(&sec), snap.meta.as_ref().and_then(|m| m.duration));
+    }
+    if let (true, Some(i)) = (with_id, args.iter().position(|x| x == "-o")) {
+        args[i + 1] = args[i + 1].replacen("%(title).150B", "%(title).150B [%(id)s]", 1);
     }
     // 读取信息时 YouTube 换过客户端：信息过期重新解析时也用那一组
     args.extend(snap.probe_args.iter().cloned());
@@ -1354,7 +1277,7 @@ async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &
                 Ok(l) => l?,
                 Err(_) => {
                     // 没按时收尾：结束整棵进程树，录到的部分下面由 Captae 自己整理
-                    ctx.h.update(|j| j.warn(tr!("下载引擎没有按时收尾，直接结束它，录到的部分由 Captae 整理")));
+                    ctx.h.update(|j| j.warn(tr!("yt-dlp 没有按时收尾，直接结束它，录到的部分由 Captae 整理")));
                     if let Some(p) = pid {
                         crate::tools::kill_tree(p);
                     }
@@ -1446,7 +1369,7 @@ async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &
                 }
                 _ => p,
             };
-            return Ok(Output { path: p, format_done: true });
+            return Ok(Output { path: p, format_done: true, reused: false });
         }
         // 没收好尾（被直接结束、网络断了）：中间目录里写了一半的那个就是录到的部分
         let why = (!ok && stop_by.is_none()).then(|| errors::classify(&stderr, url));
@@ -1457,12 +1380,15 @@ async fn run_download(ctx: &Ctx, url: &str, info_json: Option<&Path>, out_dir: &
     }
     let path = file.ok_or_else(|| anyhow!(tr!("yt-dlp 没有返回文件路径")))?;
     // 同一个链接下到同一个文件夹、成品已经在了：yt-dlp 不重下，直接给出那个文件（0.4.0 起就这样）。
-    // 原来任务记录里什么都没写，零点几秒就「完成」，看着像出错（0.5.0 发版前 Devin Windows BL2）：写一句说清楚。
-    // 用了 --no-mtime，这次写出来的文件修改时间一定在开始之后，所以早于开始的就是原来就在的
-    if !saw_progress && std::fs::metadata(&path).and_then(|m| m.modified()).is_ok_and(|t| t < started) {
-        ctx.h.update(|j| j.log(tr!("保存位置里已经有这个文件（之前下过），没有重新下载，直接用它")));
-    }
-    Ok(Output { path, format_done: true })
+    // 用了 --no-mtime，这次写出来的文件修改时间一定在开始之后，所以早于开始的就是原来就在的。
+    // 是不是同一条视频这里看不出（文件名只有标题），交给调用方核对；是的话它调 [`note_reused`] 写一句
+    let reused = !saw_progress && std::fs::metadata(&path).and_then(|m| m.modified()).is_ok_and(|t| t < started);
+    Ok(Output { path, format_done: true, reused })
+}
+
+/// 任务记录里写一句「直接用了已有的文件」。原来什么都没写，零点几秒就「完成」，看着像出错（0.5.0 发版前 Devin Windows BL2）
+pub fn note_reused(h: &crate::queue::JobHandle) {
+    h.update(|j| j.log(tr!("保存位置里已经有这个文件（之前下过），没有重新下载，直接用它")));
 }
 
 /// 点了「停止并保存」以后，最多等 yt-dlp 自己收尾多久（ffmpeg 写完文件，再把 MPEG-TS 原样转成 MP4；长的录像要多等一会儿）
@@ -1485,7 +1411,7 @@ async fn leftover(ctx: &Ctx, tmp: &Path, out_dir: &Path, why: Option<Failure>) -
     let stem = if snap.untitled { raw.file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").to_string()).unwrap_or_default() } else { snap.title.clone() };
     let path = crate::ffmpeg::tidy_recording(&ctx.tools, &raw, None, out_dir, &stem).await?;
     let _ = tokio::fs::remove_dir_all(tmp).await;
-    Ok(Output { path, format_done: true })
+    Ok(Output { path, format_done: true, reused: false })
 }
 
 /// 用于标题：没读到时用 host 兜住。
@@ -1540,17 +1466,22 @@ mod tests {
     }
 
     #[test]
-    fn mp4_estimate_follows_h264() {
-        // YouTube：4K 只有 VP9，H.264 最高 1080p；存 MP4 时会下 1080p 的 H.264 加 m4a
+    fn mp4_estimate_follows_sort() {
+        // YouTube：4K 有 VP9（WebM）和 AV1（MP4），H.264 最高 1080p。照 MP4_SORT：最清晰下 4K 的 AV1 加 m4a，限 1080p 下 H.264 加 m4a
         let raw = serde_json::json!({"duration": 634.0, "filesize_approx": 723_000_000, "formats": [
-            {"format_id": "313", "vcodec": "vp9", "acodec": "none", "width": 3840, "height": 2160, "filesize": 650_000_000, "tbr": 8200.0},
-            {"format_id": "137", "vcodec": "avc1.640028", "acodec": "none", "width": 1920, "height": 1080, "filesize": 258_000_000, "tbr": 3250.0},
+            {"format_id": "313", "vcodec": "vp9", "ext": "webm", "acodec": "none", "width": 3840, "height": 2160, "filesize": 650_000_000, "tbr": 8200.0},
+            {"format_id": "401", "vcodec": "av01.0.12M.08", "ext": "mp4", "acodec": "none", "width": 3840, "height": 2160, "filesize": 600_000_000, "tbr": 7600.0},
+            {"format_id": "248", "vcodec": "vp9", "ext": "webm", "acodec": "none", "width": 1920, "height": 1080, "filesize": 300_000_000, "tbr": 3800.0},
+            {"format_id": "399", "vcodec": "av01.0.08M.08", "ext": "mp4", "acodec": "none", "width": 1920, "height": 1080, "filesize": 200_000_000, "tbr": 2500.0},
+            {"format_id": "137", "vcodec": "avc1.640028", "ext": "mp4", "acodec": "none", "width": 1920, "height": 1080, "filesize": 258_000_000, "tbr": 3250.0},
             {"format_id": "136", "vcodec": "avc1.4d401f", "acodec": "none", "width": 1280, "height": 720, "filesize": 120_000_000, "tbr": 1500.0},
             {"format_id": "140", "vcodec": "none", "acodec": "mp4a.40.2", "ext": "m4a", "filesize": 10_000_000, "abr": 129.0},
             {"format_id": "251", "vcodec": "none", "acodec": "opus", "ext": "webm", "filesize": 9_000_000, "abr": 140.0}
         ]});
         let mp4 = AddRequest { url: "https://www.youtube.com/watch?v=x".into(), ..Default::default() };
-        assert_eq!(estimate_for(&raw, &mp4), Some(268_000_000));
+        assert_eq!(estimate_for(&raw, &mp4), Some(610_000_000));
+        let p1080 = AddRequest { quality: Some("1080p".into()), ..mp4.clone() };
+        assert_eq!(estimate_for(&raw, &p1080), Some(268_000_000));
         let p720 = AddRequest { quality: Some("720p".into()), ..mp4.clone() };
         assert_eq!(estimate_for(&raw, &p720), Some(130_000_000));
         let webm = AddRequest { format: Some("WebM".into()), ..mp4.clone() };
@@ -1858,8 +1789,9 @@ mod tests {
         assert_eq!(tmp, temp_dir(Path::new("/o"), "https://archive.org/details/Popeye_forPresident", None), "暂停后继续还是同一个目录");
         let a = download_args(&r, Path::new("/o"), &tmp, None, None, false, Shape::default(), true);
         let at = |k: &str| a.iter().position(|x| x == k).map(|i| a[i + 1].clone());
-        // 编码未知时按容器排：mp4 先于 ogv
-        assert_eq!(at("-S").as_deref(), Some("vcodec:h264,ext:mp4:m4a,res,acodec:m4a"));
+        // 先比清晰度（issue #26：4K 不能因为没有 H.264 退成 1080p），同一档里再按容器、编码排
+        assert_eq!(at("-S").as_deref(), Some("res,ext:mp4:m4a,vcodec:h264,acodec:m4a"));
+        assert!(at("-S").unwrap().starts_with("res,"));
         assert_eq!(at("--remux-video").as_deref(), Some("mp4"));
         assert_eq!(at("-P").as_deref(), Some("/o"));
         assert!(a.contains(&format!("temp:{}", tmp.display())));

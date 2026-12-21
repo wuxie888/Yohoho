@@ -244,6 +244,66 @@ pub struct AddJob {
     /// 电脑上的预设名
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
+    /// 只下一段（起止秒数）。1.0 加的：旧的电脑端不认这个字段（整个请求回 BAD_REQUEST），电脑报了 `section` 这项能力才带
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<ClipSection>,
+}
+
+/// 只下一段：从第几秒到第几秒
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClipSection {
+    pub start: f64,
+    /// 不写就下到最后
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<f64>,
+    /// 精确到帧（重新编码，慢）；否则按关键帧切
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub precise: bool,
+}
+
+/// 这台电脑会的事的名字（`GET /v1/info` 的 `caps`，1.0 加的）。0.5.0 的电脑端不报，就是一样都不会：
+/// 新地址一律回 NOT_ALLOWED、带了新参数的请求整个回 BAD_REQUEST，所以手机先看这里再决定调不调、带不带
+pub mod cap {
+    /// `GET /v1/categories`，`/v1/library` 认 `category`
+    pub const CATEGORIES: &str = "categories";
+    /// `GET /v1/cues`
+    pub const CUES: &str = "cues";
+    /// `GET /v1/cues/search`
+    pub const CUES_SEARCH: &str = "cues_search";
+    /// `POST /v1/jobs` 认 `section`
+    pub const SECTION: &str = "section";
+    /// `GET` / `PUT /v1/library/{id}/edl`
+    pub const EDL: &str = "edl";
+    /// 关键帧、时间轴的小图、带范围的波形
+    pub const TIMELINE: &str = "timeline";
+    /// `/v1/exports`：按剪辑方案导出、看进度、取消
+    pub const EXPORT: &str = "export";
+    /// `/v1/library/{id}/playable`、`prepare`、`stream`
+    pub const PLAYABLE: &str = "playable";
+    /// 画面搜索（地址在搜索那一块里，合进来以后电脑端才报）
+    pub const FRAMES_SEARCH: &str = "frames_search";
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// `POST /v1/exports`：按存着的剪辑方案在电脑上导出
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportReq {
+    /// 素材编号
+    pub id: i64,
+    /// 无损（每段从最近的关键帧开始，不重新编码）；否则精确（重新编码）
+    #[serde(default = "yes")]
+    pub lossless: bool,
+    /// 拼成一条；否则每段各自一个文件
+    #[serde(default = "yes")]
+    pub join: bool,
+    /// 只导出这一段（段的 id）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<u32>,
 }
 
 /// `GET /v1/library` 的查询参数
@@ -264,15 +324,127 @@ pub struct LibQuery {
     /// 一个标签
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    /// 分类编号（`/v1/categories` 里的 `id`），0 = 未分类。1.0 加的：旧的电脑端不认这个参数（整个请求回 BAD_REQUEST），不筛分类时不要带
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offset: Option<u32>,
 }
 
+// ------------------------------------------------------------------ 自己部署的服务器（1.0 第 3 阶段）
+
+/// 服务器的配对值多久有效（网页上「设置 › 手机」出的二维码）
+pub const SERVER_PAIR_TTL_MS: i64 = 10 * 60 * 1000;
+
+/// 服务器的对外地址规整成 `https://主机[:端口]`。只认 https，不带用户名密码、路径、查询；主机名转小写，443 不写。
+/// 不合要求的回 None：手机不会往 http 的地址发配对值和令牌
+pub fn server_origin(s: &str) -> Option<String> {
+    let u = url::Url::parse(s.trim()).ok()?;
+    if u.scheme() != "https" || !u.username().is_empty() || u.password().is_some() || u.query().is_some() || u.fragment().is_some() {
+        return None;
+    }
+    if !matches!(u.path(), "" | "/") {
+        return None;
+    }
+    let host = u.host_str().filter(|h| !h.is_empty())?.to_ascii_lowercase();
+    Some(match u.port() {
+        Some(p) => format!("https://{host}:{p}"),
+        None => format!("https://{host}"),
+    })
+}
+
+/// 服务器网页上「设置 › 手机」的二维码：`captae://server?u=<https 的对外地址>&c=<一次性配对值>&n=<名字>`。
+/// 和电脑的二维码（[`PairLink`]）不一样的地方：没有证书指纹（服务器用的是公开签发的证书，手机走系统的证书校验），地址是一个域名
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerLink {
+    /// 规整过的对外地址（[`server_origin`]）
+    pub origin: String,
+    /// 一次性配对值（十分钟内、只能用一次）
+    pub code: String,
+    /// 只用来显示（配对前告诉用户在连哪台）。服务器给的是它的主机名
+    pub name: String,
+}
+
+impl ServerLink {
+    pub fn to_uri(&self) -> String {
+        let mut q = url::form_urlencoded::Serializer::new(String::new());
+        q.append_pair("u", &self.origin);
+        q.append_pair("c", &self.code);
+        if !self.name.is_empty() {
+            q.append_pair("n", &self.name);
+        }
+        format!("captae://server?{}", q.finish())
+    }
+
+    /// 扫到的内容 → 服务器的配对链接。不是这种二维码、地址不是 https、缺东西时 None
+    pub fn parse(s: &str) -> Option<ServerLink> {
+        let u = url::Url::parse(s.trim()).ok()?;
+        if u.scheme() != "captae" || u.host_str() != Some("server") {
+            return None;
+        }
+        let (mut origin, mut code, mut name) = (None, None, String::new());
+        for (k, v) in u.query_pairs() {
+            match &*k {
+                "u" => origin = server_origin(&v),
+                "c" => code = Some(v.to_string()),
+                "n" => name = v.chars().filter(|c| !c.is_control()).take(80).collect(),
+                _ => {}
+            }
+        }
+        let origin = origin?;
+        let code = code.filter(|c| !c.is_empty() && c.len() <= 128)?;
+        if name.trim().is_empty() {
+            name = server_host(&origin);
+        }
+        Some(ServerLink { origin, code, name })
+    }
+}
+
+/// 对外地址里的主机名（带着不是 443 的端口）：服务器没有自己的名字，界面上用它
+pub fn server_host(origin: &str) -> String {
+    origin.strip_prefix("https://").unwrap_or(origin).trim_end_matches('/').to_string()
+}
+
+/// 服务器上 `POST /v1/pair` 成功的回应：和电脑的 [`Paired`] 一样，多一个 `id`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ServerPaired {
+    /// 设备令牌（只这一次给，服务器上只存哈希）
+    pub token: String,
+    /// 服务器给这台手机编的号（在网页上断开用）
+    pub device: String,
+    /// 显示的名字（服务器的主机名）
+    pub name: String,
+    /// 这台服务器自己的编号：地址以后可以换（换域名），它不变。手机按它认「是不是配对过的那台」
+    pub id: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_link_roundtrip() {
+        let l = ServerLink { origin: "https://captae.example.com".into(), code: random_b64(16), name: "captae.example.com".into() };
+        let u = l.to_uri();
+        assert!(u.starts_with("captae://server?u=https%3A%2F%2Fcaptae.example.com&c="), "{u}");
+        assert_eq!(ServerLink::parse(&u), Some(l.clone()));
+        // 电脑的二维码不是它，反过来也不是
+        assert_eq!(PairLink::parse(&u), None);
+        assert_eq!(ServerLink::parse("captae://pair?h=1.2.3.4&p=1&fp=abc&c=x"), None);
+        // 只认 https；带了路径、用户名密码的不认
+        for bad in ["http://captae.example.com", "https://u:p@captae.example.com", "https://captae.example.com/x", "ftp://captae.example.com", "captae.example.com", ""] {
+            assert_eq!(server_origin(bad), None, "{bad}");
+            assert_eq!(ServerLink::parse(&format!("captae://server?u={}&c=abc", url::form_urlencoded::byte_serialize(bad.as_bytes()).collect::<String>())), None, "{bad}");
+        }
+        assert_eq!(server_origin("HTTPS://Captae.Example.com:443/").as_deref(), Some("https://captae.example.com"));
+        assert_eq!(server_origin("https://localhost:8443").as_deref(), Some("https://localhost:8443"));
+        // 没给名字：用主机名
+        let l2 = ServerLink::parse("captae://server?u=https%3A%2F%2Flocalhost%3A8443&c=abc").unwrap();
+        assert_eq!((l2.name.as_str(), l2.origin.as_str()), ("localhost:8443", "https://localhost:8443"));
+        assert_eq!(ServerLink::parse("captae://server?u=https%3A%2F%2Fa.example&c="), None);
+    }
 
     #[test]
     fn pair_link_roundtrip() {

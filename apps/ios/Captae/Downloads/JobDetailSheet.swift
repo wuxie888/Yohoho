@@ -1,4 +1,6 @@
 // 任务详情：系统 sheet（中、大两档，玻璃由系统画），点任务卡打开。
+// 1.0：下载页左右并排时（iPhone Duo 展开横放、iPad）不弹 sheet，同样的内容放在右格里（`JobDetailBody(inPane: true)`）；
+// iPhone Duo 合上时照旧是系统 sheet：它把关闭键放进卡片自己的侧边列，位置和 App 的右侧列一致（S4b 3.2）。
 // 照桌面端右侧详情浮卡 `pages/downloads/Detail.tsx`：封面、标题、来源，操作，分节「进行到哪一步」「清晰度」「会保存为」。
 // 分节内容放白卡（内容层），不给 sheet 加自定义背景。
 // 有封面的任务：顶部一张整宽的封面，`backgroundExtensionEffect()` 把它延伸、模糊成一层光铺到导航栏下面（BRIEF 2.6），
@@ -7,17 +9,48 @@ import CaptaeKit
 import SwiftUI
 
 struct JobDetailSheet: View {
-  /// 打开时的那一条；显示的是它在列表里的最新样子（核心的事件一直在更新，见 `item`）
-  var opened: DownloadItem
-
+  var item: DownloadItem
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      JobDetailBody(item: item) { dismiss() }
+        // 标题「下载详情」；网站和设备写在大标题下面一行（BRIEF 2.8 第 4 条）
+        .navigationTitle("下载详情")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(role: .close) { dismiss() }
+          }
+        }
+    }
+    .presentationDetents([.medium, .large])
+    .presentationDragIndicator(.visible)
+    // 这张 sheet 开着时出的提醒（没能完成、没能发到电脑、存到了「文件」……）弹在它上面：根视图被它盖着，弹不出来
+    .noticeAlert(top: model.detail != nil && !model.detailInPane)
+  }
+}
+
+/// 任务详情的内容：sheet 里和下载页右格里是同一份
+struct JobDetailBody: View {
+  /// 打开时的那一条；显示的是它在列表里的最新样子（核心的事件一直在更新，见 `item`）
+  var opened: DownloadItem
+  /// 在下载页的右格里（不在 sheet 里）：封面是一张圆角卡片，不往标题栏下面铺
+  var inPane = false
+  /// 取消了这条任务以后：sheet 关掉，右格换成别的任务
+  var onClose: () -> Void
+
+  @Environment(AppModel.self) private var model
   @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var choice: Int
   @State private var picked: Set<String> = []
 
-  init(item: DownloadItem) {
+  init(item: DownloadItem, inPane: Bool = false, onClose: @escaping () -> Void = {}) {
     self.opened = item
+    self.inPane = inPane
+    self.onClose = onClose
     _choice = State(initialValue: item.job.vIdx)
   }
 
@@ -37,12 +70,12 @@ struct JobDetailSheet: View {
 
   /// 「放进素材库」下面那行：电脑上的任务存在电脑的「影片 › Captae」，手机上的存相册或「文件」
   private var saveTo: String {
-    if item.placement == .computer { return "\(j.audio ? "音乐" : "影片") › Captae" }
-    return j.audio || model.settings.saveTo == .files ? "「文件」› Captae" : "相册"
+    if item.placement == .computer { return j.audio ? String(localized: "音乐 › Captae") : String(localized: "影片 › Captae") }
+    return j.audio || model.settings.saveTo == .files ? String(localized: "「文件」› Captae") : String(localized: "相册")
   }
 
   var body: some View {
-    NavigationStack {
+    Group {
       // 封面固定在顶部，作为滚动视图的顶栏（`safeAreaBar`）：贴着标题栏，`backgroundExtensionEffect()` 把它
       // 延伸、模糊到标题栏下面（2.6）；下面的内容从它下面滚过时是柔和的渐隐边缘，不切出硬线（2.7）
       ScrollView {
@@ -67,7 +100,8 @@ struct JobDetailSheet: View {
               .frame(maxWidth: .infinity, alignment: .leading)
               .card()
           }
-          if j.state != .failed {
+          // 在电脑上导出的：结果放在原文件旁边，电脑上的路径不给手机看，这一节不摆
+          if j.state != .failed, item.export == nil {
             section("会保存为") { saveAs }
           }
           let log = model.log(of: item)
@@ -76,26 +110,16 @@ struct JobDetailSheet: View {
           }
         }
         .animation(Motion.swap, value: blockKind)
-        .padding(.horizontal, Spacing.page + 4)
-        .padding(.top, hasCover ? 14 : 4)
+        .padding(.horizontal, inPane ? Spacing.page : Spacing.page + 4)
+        .padding(.top, hasCover ? 14 : inPane ? 12 : 4)
         .padding(.bottom, 24)
       }
       // 滚动边缘：柔和的渐隐模糊，不要硬分界线（BRIEF 2.7）
       .scrollEdgeEffectStyle(.soft, for: .all)
-      .safeAreaBar(edge: .top, spacing: 0) {
+      .pinnedTop {
         if hasCover { hero }
       }
-      // 标题「下载详情」；网站和设备写在大标题下面一行（BRIEF 2.8 第 4 条）
-      .navigationTitle("下载详情")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(role: .close) { dismiss() }
-        }
-      }
     }
-    .presentationDetents([.medium, .large])
-    .presentationDragIndicator(.visible)
   }
 
   // MARK: 封面、标题、来源
@@ -104,10 +128,12 @@ struct JobDetailSheet: View {
 
   /// 整宽封面：系统把它延伸、模糊到导航栏下面，成为顶部的一层光
   private var hero: some View {
-    Thumb(name: j.thumb, duration: j.dur, radius: 0)
-      .frame(height: 150)
+    Thumb(name: j.thumb, duration: j.dur, radius: inPane ? Radius.lg : 0)
+      .frame(height: inPane ? 190 : 150)
       .frame(maxWidth: .infinity)
-      .backgroundExtensionEffect()
+      .backgroundExtensionEffect(isEnabled: !inPane)
+      .padding(.horizontal, inPane ? Spacing.page : 0)
+      .padding(.top, inPane ? 8 : 0)
   }
 
   /// 标题：没读到标题时写「还没读到标题」（桌面端 Detail.tsx 的说法，BRIEF 2.8 第 4 条）
@@ -117,8 +143,8 @@ struct JobDetailSheet: View {
 
   /// 标题下面一行：网站 · 在哪台设备（「哔哩哔哩 · 这台 iPhone」「YouTube · Sol 的 MacBook Pro」）
   private var whereLine: String {
-    let device = item.placement == .computer ? (model.computerName ?? String(localized: "电脑")) : model.phoneLabel
-    return "\(j.siteName) · \(device)"
+    let device = item.placement == .computer ? (model.peer(of: item)?.name ?? String(localized: "电脑")) : model.phoneLabel
+    return item.export != nil ? device : "\(j.siteName) · \(device)"
   }
 
   /// 标题 + 网站和设备 + 链接（链接一行，截掉中间）
@@ -129,17 +155,23 @@ struct JobDetailSheet: View {
         .foregroundStyle(j.untitled ? Palette.ink2 : Palette.ink)
         .fixedSize(horizontal: false, vertical: true)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
-        SiteIcon(plat: j.plat, url: j.url)
+        if item.export == nil { SiteIcon(plat: j.plat, url: j.url) }
         Text(verbatim: whereLine)
           .font(.cpMeta)
           .foregroundStyle(Palette.ink3)
-          .lineLimit(2)
+          .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
       }
-      Text(verbatim: j.src)
-        .font(.cpMono(12, relativeTo: .caption))
-        .foregroundStyle(Palette.accentInk)
-        .lineLimit(1)
-        .truncationMode(.middle)
+      if item.export == nil {
+        Text(verbatim: j.src)
+          .font(.cpMono(12, relativeTo: .caption))
+          .foregroundStyle(Palette.accentInk)
+          .lineLimit(1)
+          .truncationMode(.middle)
+      } else {
+        Text(verbatim: j.fmt)
+          .font(.cpMeta)
+          .foregroundStyle(Palette.ink3)
+      }
     }
   }
 
@@ -160,7 +192,8 @@ struct JobDetailSheet: View {
   // MARK: 操作
 
   private var actions: some View {
-    HStack(spacing: 10) {
+    // 两颗放得下就并排（靠左），放不下（「停止并保存」「取消录制」这种长的，或者大字号）就上下排：按钮上的字不截
+    FitRow(alignment: .leading, leading: true) {
       if j.state == .run || j.state == .queue || j.state == .pause {
         if j.recording {
           Button("停止并保存", systemImage: "stop.fill") { act(.stop) }
@@ -172,7 +205,7 @@ struct JobDetailSheet: View {
         // 「取消下载」，录直播时「取消录制」（2.8 第 3 条）
         Button(j.cancelLabel, systemImage: "xmark") {
           act(.cancel)
-          dismiss()
+          onClose()
         }
         .buttonStyle(.secondaryLarge)
       } else if j.state == .done, let path = j.path {
@@ -181,19 +214,17 @@ struct JobDetailSheet: View {
         }
         .buttonStyle(.secondaryLarge)
       }
-      Spacer(minLength: 0)
     }
     .labelStyle(.titleAndIcon)
   }
 
   @ViewBuilder
   private var note: some View {
-    if let info = JobText.note(for: item, computer: model.computerName) {
+    if let info = model.note(for: item) {
       StatusRow(tone: info.tone, icon: info.icon, title: info.title, hint: info.hint, stacked: info.stacked) {
         if let label = info.label {
           Button(label) { act(.note) }
             .buttonStyle(.secondary)
-            .fixedSize()
         }
       }
     }
@@ -203,14 +234,27 @@ struct JobDetailSheet: View {
 
   private var pickSection: some View {
     VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 8) {
-        PickCountdown(
-          until: model.isDemo ? Int64((Date.now.timeIntervalSince1970 + 2.4) * 1000) : j.pickUntil,
-          total: model.isDemo ? 4 : model.settings.pickSeconds,
-          variant: j.vars.indices.contains(choice) ? j.vars[choice].p : j.variantName, ringSize: 18, font: .cpSecondary)
-        Spacer(minLength: 8)
-        Button("马上开始") { act(.pickNow) }
-          .buttonStyle(.primary)
+      // 倒计时那句和「马上开始」：一行放得下就并排；放不下（长的译文、大字号）那句话在上面折行，按钮在下面靠右
+      let countdown = PickCountdown(
+        until: model.isDemo ? Int64((Date.now.timeIntervalSince1970 + 2.4) * 1000) : j.pickUntil,
+        total: model.isDemo ? 4 : model.settings.pickSeconds,
+        variant: j.vars.indices.contains(choice) ? j.vars[choice].p : j.variantName, ringSize: 18, font: .cpSecondary)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          countdown.fixedSize()
+          Spacer(minLength: 8)
+          Button("马上开始") { act(.pickNow) }
+            .buttonStyle(.primary)
+            .fixedSize()
+        }
+        VStack(alignment: .leading, spacing: 10) {
+          countdown.fixedSize(horizontal: false, vertical: true)
+          HStack {
+            Spacer(minLength: 0)
+            Button("马上开始") { act(.pickNow) }
+              .buttonStyle(.primary)
+          }
+        }
       }
       .padding(.leading, 4)
       section("清晰度") {
@@ -292,7 +336,7 @@ struct JobDetailSheet: View {
       .card()
       Button("下载选中的 \(picked.count) 个") {
         model.choose(Array(picked), in: item)
-        dismiss()
+        onClose()
       }
       .buttonStyle(.primaryWide)
       .disabled(picked.isEmpty)
@@ -329,7 +373,7 @@ struct JobDetailSheet: View {
         Text(j.untitled ? "\(formatTo) · 读到以后再定" : "\(formatTo) · \(quality)")
           .font(.cpSecondaryMedium)
           .foregroundStyle(Palette.ink)
-        Text(item.placement == .computer ? "\(model.computerName ?? "电脑") · \(saveTo)" : saveTo)
+        Text(verbatim: item.placement == .computer ? "\(model.computerName ?? String(localized: "电脑")) · \(saveTo)" : saveTo)
           .font(.cpMeta)
           .foregroundStyle(Palette.ink3)
       }
@@ -344,13 +388,13 @@ struct JobDetailSheet: View {
     if j.isHLS { return "MP4" }
     let f = j.fmt.components(separatedBy: " · ").first ?? ""
     if let arrow = f.range(of: "→") { return f[arrow.upperBound...].trimmingCharacters(in: .whitespaces) }
-    return f.replacingOccurrences(of: " 文件", with: "").isEmpty ? "MP4" : f.replacingOccurrences(of: " 文件", with: "")
+    return f.isEmpty ? "MP4" : f
   }
 
   private var quality: String {
-    if j.isHLS { return j.vars.indices.contains(choice) ? j.vars[choice].p : "最清晰" }
+    if j.isHLS { return j.vars.indices.contains(choice) ? j.vars[choice].p : String(localized: "最清晰") }
     let parts = j.fmt.components(separatedBy: " · ")
-    return parts.count > 1 ? parts[1] : "原画质"
+    return parts.count > 1 ? parts[1] : String(localized: "原画质")
   }
 
   private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {

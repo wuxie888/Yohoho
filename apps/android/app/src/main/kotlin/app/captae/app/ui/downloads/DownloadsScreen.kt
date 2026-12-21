@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.captae.app.R
-import app.captae.app.demo.DemoData
 import app.captae.app.demo.DeviceScope
 import app.captae.app.model.Computer
 import app.captae.app.model.DownloadItem
@@ -60,6 +59,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.IntOffset
 import app.captae.app.ui.nav.macStatus
 import app.captae.glass.controls.Dot
+import app.captae.glass.controls.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.captae.glass.icons.Icon
 import app.captae.glass.nav.GlassScaffold
 import app.captae.glass.nav.rememberScrollPosition
@@ -85,8 +87,12 @@ fun DownloadsScreen(
   trailing: @Composable RowScope.() -> Unit,
   onOpen: (DownloadItem) -> Unit,
   onConnect: () -> Unit,
-  onSubmit: (url: String, macId: String?, FmtChoice) -> Unit = { _, _, _ -> },
+  onSubmit: (url: String, macId: String?, FmtChoice, SectionRange?) -> Unit = { _, _, _, _ -> },
+  /** 发到这台电脑时能不能只下一段（1.0） */
+  sectionAllowed: (macId: String?) -> Boolean = { false },
   onTry: (url: String) -> Unit = {},
+  /** 正在把上一条发给电脑：空页面里那张输入卡的发送钮先点不了 */
+  sending: Boolean = false,
 ) {
   // 每台电脑一组（BRIEF 2.1）；演示数据的电脑任务没有设备 id，算第一台的
   val mac = macs.firstOrNull()
@@ -99,7 +105,7 @@ fun DownloadsScreen(
   }
   if (shown.isEmpty()) {
     GlassScaffold(navigation = navigation, trailing = trailing, topEdgeEffect = false) { padding ->
-      EmptyDownloads(macs, padding, onConnect, onSubmit, onTry)
+      EmptyDownloads(macs, padding, onConnect, onSubmit, onTry, sectionAllowed, sending)
     }
     return
   }
@@ -135,11 +141,11 @@ fun DownloadsScreen(
         val onMac = shown.filter { it.where == Where.Computer && devOf(it) == m.id }
         if (onMac.isEmpty()) continue
         if (grouped) item(key = "h-mac-" + m.id) { GroupHeader(m.name, status = macStatus(m), online = m.online) }
-        items(onMac, key = { cardKey(it, m.id) }) { JobCard(it, m.name, onOpen = { onOpen(it) }, modifier = Modifier.animateItem(fadeInSpec = enter, placementSpec = if (many) null else place, fadeOutSpec = exit).enterFromAbove(seen, cardKey(it, m.id), reduced).padding(horizontal = 16.dp, vertical = 5.dp)) }
+        items(onMac, key = { cardKey(it, m.id) }) { JobCard(it, m.name, onOpen = { onOpen(it) }, modifier = Modifier.animateItem(fadeInSpec = enter, placementSpec = if (many) null else place, fadeOutSpec = exit).enterFromAbove(seen, cardKey(it, m.id), reduced).padding(horizontal = 16.dp, vertical = 5.dp), server = m.server) }
       }
       if (onPhone.isNotEmpty()) {
         if (grouped) item(key = "h-phone") { GroupHeader(str(R.string.device_phone), status = null, online = null) }
-        items(onPhone, key = { cardKey(it, null) }) { JobCard(it, mac?.name, onOpen = { onOpen(it) }, modifier = Modifier.animateItem(fadeInSpec = enter, placementSpec = if (many) null else place, fadeOutSpec = exit).enterFromAbove(seen, cardKey(it, null), reduced).padding(horizontal = 16.dp, vertical = 5.dp)) }
+        items(onPhone, key = { cardKey(it, null) }) { JobCard(it, mac?.name, onOpen = { onOpen(it) }, modifier = Modifier.animateItem(fadeInSpec = enter, placementSpec = if (many) null else place, fadeOutSpec = exit).enterFromAbove(seen, cardKey(it, null), reduced).padding(horizontal = 16.dp, vertical = 5.dp), server = mac?.server == true) }
       }
     }
     }
@@ -182,7 +188,7 @@ private fun GroupHeader(title: String, status: String?, online: Boolean?) {
  所以是白卡不是玻璃）、「试试这些链接」三个胶囊。
  */
 @Composable
-private fun EmptyDownloads(macs: List<Computer>, padding: PaddingValues, onConnect: () -> Unit, onSubmit: (String, String?, FmtChoice) -> Unit, onTry: (String) -> Unit) {
+private fun EmptyDownloads(macs: List<Computer>, padding: PaddingValues, onConnect: () -> Unit, onSubmit: (String, String?, FmtChoice, SectionRange?) -> Unit, onTry: (String) -> Unit, sectionAllowed: (String?) -> Boolean, sending: Boolean) {
   Box(
     Modifier
       .fillMaxSize()
@@ -200,7 +206,7 @@ private fun EmptyDownloads(macs: List<Computer>, padding: PaddingValues, onConne
       Spacer(Modifier.height(6.dp))
       Text(str(R.string.empty_sub), style = CaptaeType.subheadline, color = Palette.ink3, textAlign = TextAlign.Center)
       Spacer(Modifier.height(24.dp))
-      ComposerCard(macs = macs, inSheet = false, onConnect = onConnect, onSubmit = onSubmit)
+      ComposerCard(macs = macs, inSheet = false, onConnect = onConnect, onSubmit = onSubmit, sectionAllowed = sectionAllowed, sending = sending)
       Spacer(Modifier.height(16.dp))
       Text(str(R.string.empty_tries), style = CaptaeType.footnote, color = Palette.ink3)
       Spacer(Modifier.height(8.dp))
@@ -208,7 +214,7 @@ private fun EmptyDownloads(macs: List<Computer>, padding: PaddingValues, onConne
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        for (t in DemoData.tries) TryChip(t) { onTry(t.url) }
+        for (t in TRIES) TryChip(t) { onTry(t.url) }
       }
     }
   }
@@ -216,18 +222,30 @@ private fun EmptyDownloads(macs: List<Computer>, padding: PaddingValues, onConne
 
 /** 「试试这些链接」的一个（桌面端 .cp-try、iOS 同款：灰色凹面胶囊、不描边不投影，站点图标或类型图标 + 名字） */
 @Composable
-private fun TryChip(t: DemoData.Try, onClick: () -> Unit) {
+private fun TryChip(t: Try, onClick: () -> Unit) {
+  // 实心的小胶囊：按下缩到 .97（MOTION 1.2）
+  val source = remember { MutableInteractionSource() }
   Row(
     Modifier
+      .pressScale(source, 0.97f)
       .heightIn(min = 36.dp)
-      .clip(CircleShape)
+      .clip(RoundedCornerShape(18.dp))
       .background(Palette.well)
-      .clickable(role = Role.Button, onClick = onClick)
+      .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
       .padding(horizontal = 13.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     if (t.site != null) SiteMark(t.site, size = 14.dp) else if (t.sf != null) Icon(t.sf, size = 15.dp, tint = Palette.ink2)
-    Text(t.label, style = CaptaeType.footnote.weight(FontWeight.Medium), color = Palette.ink, maxLines = 1)
+    Text(str(t.label), style = CaptaeType.footnote.weight(FontWeight.Medium), color = Palette.ink, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
   }
 }
+
+/** 空页面「试试这些链接」的一条（同桌面端 pages/Downloads.tsx 的 TRIES：Blender 开放电影）。正式页面上的内容，不是演示数据 */
+private class Try(@androidx.annotation.StringRes val label: Int, val url: String, val sf: String?, val site: String?)
+
+private val TRIES = listOf(
+  Try(R.string.try_bunny, "https://www.youtube.com/watch?v=aqz-KE-bpKQ", null, "youtube"),
+  Try(R.string.try_sintel, "https://download.blender.org/durian/trailer/sintel_trailer-1080p.mp4", "film", null),
+  Try(R.string.try_m3u8, "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", "list.and.film", null),
+)

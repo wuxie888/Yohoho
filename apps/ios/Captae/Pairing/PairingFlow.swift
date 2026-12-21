@@ -1,5 +1,6 @@
 // 配对：扫码是全屏弹出（相机画面）；扫不了就输电脑上显示的 6 位数（计划 3.1、5.3）。
-// 输入配对码不在这里：它在「管理电脑」sheet 里推进去，导航标题是电脑名（BRIEF 2.8 第 6 条），见 `PairCodeView`。
+// 扫码页认两种码（1.0）：电脑上「设置 › 手机」里的，和自己部署的服务器网页上「设置 › 手机」里的；RemoteHub.parsePairLink 说是哪一种。
+// 输入配对码不在这里：它在「管理设备」sheet 里推进去，导航标题是电脑名（BRIEF 2.8 第 6 条），见 `PairCodeView`。
 // 扫码用 VisionKit 的 DataScannerViewController（只认二维码）；用不了相机的设备（模拟器、没给相机权限）用「从相册选二维码图片」，
 // 用 CoreImage 认图里的二维码。扫到的内容先交给 RemoteHub.parsePairLink，是 Captae 的二维码就问一句「要连这台电脑吗」，
 // 确认以后 pairQr（AppModel+Remote.swift）。画面上不放玻璃，关闭按钮在系统工具栏里（玻璃由系统画）。
@@ -9,10 +10,21 @@ import SwiftUI
 import VisionKit
 
 struct PairingFlow: View {
+  /// 是根视图弹出来的那一张（开没开着看 `model.pairing`）；「管理设备」里那一张是那张 sheet 自己弹的
+  var fromRoot = false
   /// 点了「输入 6 位数配对」：由弹出它的地方关掉扫码、推进输入配对码
   var useCode: () -> Void
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
+  /// 这一页打开时已经配对过的那几台
+  @State private var known: Set<String>?
+
+  /// 提醒弹不弹在这一页上：它是全屏的，开着的时候最上面就是它。两种时候不算：根视图已经让它收起了；
+  /// 刚配上一台新的、这一页马上要关（下面的 onChange）。这时出的那句「连上了…」交给下面那一层，等这一页收完再弹
+  private var showsNotice: Bool {
+    if fromRoot && model.pairing == nil { return false }
+    return known.map { $0 == Set(model.computers.map(\.id)) } ?? true
+  }
 
   var body: some View {
     NavigationStack {
@@ -27,19 +39,27 @@ struct PairingFlow: View {
     .preferredColorScheme(.dark)
     // 扫到配对二维码：先问一句连哪台（parsePairLink 不联网）
     .alert(
-      Text(verbatim: cjk(String(localized: "连接"), model.pairLink?.name ?? "") + String(localized: "？")),
+      Text(verbatim: named(model.pairLink?.name ?? "") { String(localized: "连接\($0)？") }),
       isPresented: Binding(get: { model.pairLink != nil }, set: { if !$0 { model.pairLink = nil } }),
       presenting: model.pairLink
     ) { _ in
       Button("连接") { Task { await model.pairScanned() } }
       Button("取消", role: .cancel) { model.pairLinkText = nil }
     } message: { info in
-      Text(info.known ? "这台电脑配对过，会换一个新的令牌" : "配好以后，链接可以直接发给这台电脑下，也能看它的素材库")
+      if info.server {
+        Text(info.known ? "这台服务器配对过，会换一个新的令牌" : "配好以后，在哪都能把链接发给这台服务器下，也能看它的素材库")
+      } else {
+        Text(info.known ? "这台电脑配对过，会换一个新的令牌" : "配好以后，链接可以直接发给这台电脑下，也能看它的素材库")
+      }
     }
     // 配上了：关掉扫码（AppModel.paired 会刷新电脑列表）
     .onChange(of: model.computers.map(\.id)) { old, new in
       if new.count > old.count || Set(new) != Set(old) { dismiss() }
     }
+    // 只记一次：从相册选完回来这类「又出现了一回」不重记
+    .onAppear { if known == nil { known = Set(model.computers.map(\.id)) } }
+    // 这一页开着时出的提醒（这不是配对二维码、图里没认出二维码、没能配对）弹在它上面：根视图被它盖着，弹不出来
+    .noticeAlert(top: showsNotice)
   }
 }
 
@@ -48,6 +68,7 @@ struct PairingFlow: View {
 private struct ScanStep: View {
   var useCode: () -> Void
   @Environment(AppModel.self) private var model
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var photo: PhotosPickerItem?
 
   /// 这台设备能用相机扫码（模拟器不能；没给相机权限时 isAvailable 是 false）
@@ -56,7 +77,8 @@ private struct ScanStep: View {
   var body: some View {
     ZStack {
       if canScan && !model.isDemo {
-        QRScanner { model.scanned($0) }
+        // 在问「连接…？」、正在配对、在弹提醒的时候不认新的；这些都过去了，同一张码才可以再认
+        QRScanner(held: model.pairLink != nil || model.pairingBusy || model.notice != nil) { model.scanned($0) }
           .ignoresSafeArea()
       } else {
         Palette.camera.ignoresSafeArea()
@@ -65,19 +87,23 @@ private struct ScanStep: View {
         Spacer(minLength: 0)
         ViewfinderCorners(arm: 0.2, radius: 22)
           .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-          .frame(width: 250, height: 250)
+          // 辅助功能的大字号下取景框让出地方给说明和按钮（不然说明被截断、两颗按钮只剩「…」）
+          .frame(width: typeSize.isAccessibilitySize ? 120 : 250, height: typeSize.isAccessibilitySize ? 120 : 250)
           .accessibilityHidden(true)
-        Text(canScan || model.isDemo ? "对准电脑上 Captae「设置 › 手机」里的二维码" : "这台设备用不了相机扫码。可以把电脑上的二维码截图，从相册里选")
+        Text(canScan || model.isDemo ? "对准电脑上 Captae「设置 › 手机」里的二维码，或者服务器网页上「设置 › 手机」里的" : "这台设备用不了相机扫码。可以把电脑上或者服务器网页上的二维码截图，从相册里选")
           .font(.cpSecondary)
           .foregroundStyle(.white)
           .multilineTextAlignment(.center)
-          .padding(.horizontal, 40)
-          .padding(.top, 28)
+          // 大字号下这一段有七八行：放不下时缩一点，不截断（下面两颗按钮先拿地方，见下）
+          .minimumScaleFactor(0.5)
+          .padding(.horizontal, typeSize.isAccessibilitySize ? 24 : 40)
+          .padding(.top, typeSize.isAccessibilitySize ? 16 : 28)
         if model.pairingBusy {
           ProgressView().tint(.white).padding(.top, 16)
         }
         Spacer(minLength: 0)
-        HStack(spacing: 10) {
+        // 两颗按钮放得下就并排，放不下（英文、德文这些长的，或者大字号）就上下排：按钮上的字不截
+        FitRow {
           PhotosPicker(selection: $photo, matching: .images) {
             Label("从相册选", systemImage: "photo")
           }
@@ -85,7 +111,10 @@ private struct ScanStep: View {
           Button("输入 6 位数配对", action: useCode)
             .buttonStyle(.secondaryLarge)
         }
+        .padding(.horizontal, Spacing.page)
         .padding(.bottom, 24)
+        // 这一页不滚动：地方不够时先保住两颗按钮上的字，上面那段说明缩小
+        .layoutPriority(1)
       }
     }
     .navigationTitle("扫码配对")
@@ -115,8 +144,11 @@ nonisolated enum QRReader {
   }
 }
 
-/// 相机扫码（VisionKit）：认到一个二维码就交出来，同一个内容只交一次
+/// 相机扫码（VisionKit）：认到一个二维码就交出来。同一个内容不重复交；提醒框关掉以后（取消了、配对没成）
+/// 同一张码重新进到取景框里、或者点一下它，可以再认。什么时候交、什么时候不交的规矩在 Pairing/ScanGate.swift
 private struct QRScanner: UIViewControllerRepresentable {
+  /// 提醒框开着、正在配对：这时候认到的不交出去
+  var held: Bool
   var onFound: (String) -> Void
 
   func makeCoordinator() -> Coordinator { Coordinator(onFound: onFound) }
@@ -125,11 +157,14 @@ private struct QRScanner: UIViewControllerRepresentable {
     let vc = DataScannerViewController(
       recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, isHighlightingEnabled: true)
     vc.delegate = context.coordinator
+    context.coordinator.setHeld(held)
     try? vc.startScanning()
     return vc
   }
 
-  func updateUIViewController(_ vc: DataScannerViewController, context: Context) {}
+  func updateUIViewController(_ vc: DataScannerViewController, context: Context) {
+    context.coordinator.setHeld(held)
+  }
 
   static func dismantleUIViewController(_ vc: DataScannerViewController, coordinator: Coordinator) {
     vc.stopScanning()
@@ -137,15 +172,42 @@ private struct QRScanner: UIViewControllerRepresentable {
 
   final class Coordinator: NSObject, DataScannerViewControllerDelegate {
     let onFound: (String) -> Void
-    private var last: String?
+    private var gate = ScanGate()
+    /// 现在取景框里认着的几张码（系统给每张一个编号）和它们的内容
+    private var visible: [RecognizedItem.ID: String] = [:]
 
     init(onFound: @escaping (String) -> Void) { self.onFound = onFound }
 
+    func setHeld(_ on: Bool) { gate.setHeld(on, now: .now) }
+
     func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-      for case let .barcode(code) in addedItems {
-        guard let text = code.payloadStringValue, text != last else { continue }
-        last = text
+      for item in addedItems {
+        guard case let .barcode(code) = item, let text = code.payloadStringValue else { continue }
+        visible[item.id] = text
+        offer(text)
+      }
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController, didRemove removedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+      for item in removedItems { visible[item.id] = nil }
+    }
+
+    /// 点了画面上认出来的那张码：马上再认一次（码一直在取景框里时系统不会重新报它，点它是最直接的办法）
+    func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: RecognizedItem) {
+      guard case let .barcode(code) = item, let text = code.payloadStringValue else { return }
+      offer(text, tapped: true)
+    }
+
+    private func offer(_ text: String, tapped: Bool = false) {
+      if gate.offer(text, tapped: tapped, now: .now) {
         onFound(text)
+      } else if let at = gate.retryAt(text) {
+        // 提醒框刚关掉的那几秒里又认到同一张码：先不交，到点了它还在取景框里再交
+        Task { [weak self] in
+          try? await Task.sleep(for: .seconds(max(0, at.timeIntervalSinceNow) + 0.05))
+          guard let self, self.visible.values.contains(text), self.gate.offer(text, now: .now) else { return }
+          self.onFound(text)
+        }
       }
     }
   }
@@ -153,7 +215,7 @@ private struct QRScanner: UIViewControllerRepresentable {
 
 // MARK: 输 6 位数
 
-/// 输入配对码：「管理电脑」sheet 里推进去的一页（BRIEF 2.8 第 6 条）。电脑图标、「输入配对码」、
+/// 输入配对码：「管理设备」sheet 里推进去的一页（BRIEF 2.8 第 6 条）。电脑图标、「输入配对码」、
 /// 「在电脑上看到的 6 位数」、6 个格子、下面一行说明；配对码过期时换成状态行 +「重新扫码」
 struct PairCodeView: View {
   var expired: Bool
@@ -192,7 +254,6 @@ struct PairCodeView: View {
           StatusRow(tone: .err, icon: "exclamationmark.circle.fill", title: String(localized: "配对码过期了，在电脑上重新打开二维码"), hint: String(localized: "配对码 5 分钟有效，用一次就作废")) {
             Button("重新扫码", action: rescan)
               .buttonStyle(.secondary)
-              .fixedSize()
           }
           .padding(.top, 22)
         } else if let failure {
@@ -200,7 +261,7 @@ struct PairCodeView: View {
             .padding(.top, 22)
             .transition(.statusSwap(reduce: reduce))
         } else {
-          Text("在电脑上打开 Captae › 设置 › 手机，打开「让手机连接」就能看到")
+          Text("在电脑上打开 Captae › 设置 › 手机，打开「让手机连接这台电脑」就能看到")
             .font(.cpMeta)
             .foregroundStyle(Palette.ink3)
             .multilineTextAlignment(.center)
@@ -270,6 +331,6 @@ struct PairCodeView: View {
     .onTapGesture { focused = true }
     .accessibilityElement()
     .accessibilityLabel("配对码")
-    .accessibilityValue(code.isEmpty ? "还没输入" : code.map(String.init).joined(separator: " "))
+    .accessibilityValue(code.isEmpty ? String(localized: "还没输入") : code.map(String.init).joined(separator: " "))
   }
 }

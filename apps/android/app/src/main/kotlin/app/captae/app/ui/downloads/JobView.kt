@@ -47,6 +47,17 @@ fun viewOf(j: Job): JobView = if (j.choose && j.state != JobState.Failed && j.st
   }
 }
 
+/**
+ 别处给的站点名换成这边界面语言里的叫法。素材的来源、出错说明里的站点名是核心给的字，电脑上的素材和任务是那台电脑（或服务器）按它自己的语言给的：
+ 中文的电脑给「哔哩哔哩」，英文的手机上该显示 Bilibili（繁體是「嗶哩嗶哩」）。只有哔哩哔哩、抖音两家各语言叫法不一样，认它们的几种写法；别的原样。
+ 和 iOS 的 Site.known(named:) 同一个做法（1.0 第 5 阶段 E2，协调人转 E1 的提醒）。
+ */
+fun localSiteName(name: String): String = when (name.trim().lowercase()) {
+  "哔哩哔哩", "嗶哩嗶哩", "bilibili", "b站", "b 站" -> Str.get(R.string.site_bilibili)
+  "抖音", "douyin" -> Str.get(R.string.site_douyin)
+  else -> name
+}
+
 /** 网站名字（桌面端 lib/detect.ts siteLabel 的手机版：认得的写名字，认不出写主机名） */
 fun siteLabel(j: Job): String = when (j.plat?.lowercase()) {
   "youtube" -> "YouTube"
@@ -54,7 +65,8 @@ fun siteLabel(j: Job): String = when (j.plat?.lowercase()) {
   "x" -> "X"
   "vimeo" -> "Vimeo"
   "douyin" -> Str.get(R.string.site_douyin)
-  "tiktok" -> "TikTok"
+  // 核心给抖音和 TikTok 的 plat 都是 tiktok（两家共用一个图标，crates/captae-core/src/detect.rs 的 PLAT）：是哪一家再看链接
+  "tiktok" -> if ("douyin.com" in j.url.lowercase()) Str.get(R.string.site_douyin) else "TikTok"
   "instagram" -> "Instagram"
   else -> j.src.substringBefore('/').removePrefix("www.")
 }
@@ -80,7 +92,7 @@ fun saveDirOf(item: DownloadItem): String = when (item.where) {
 fun formatTo(j: Job): String = when {
   j.eng == app.captae.app.model.Engine.Hls -> "MP4"
   "→" in j.fmt -> j.fmt.substringAfter("→").substringBefore(" · ").trim()
-  else -> j.fmt.substringBefore(" · ").removeSuffix(" 文件").ifEmpty { "MP4" }
+  else -> j.fmt.substringBefore(" · ").ifEmpty { "MP4" }
 }
 
 private class Flow(val names: List<String>, val subs: List<String?>, val at: Map<Phase, Int>)
@@ -151,20 +163,53 @@ fun pickLeftOf(item: DownloadItem, now: Long): Int =
 fun elapsedOf(item: DownloadItem, now: Long): String? =
   item.elapsed ?: item.job.probeAt?.let { String.format(java.util.Locale.ROOT, "%.1fs", (now - it).coerceAtLeast(0) / 1000.0) }
 
-/** 出错时的说明和下一步（桌面端 failInfo）。手机上要登录的：电脑上有登录状态，下一步是「在电脑上下」（PLAN 1） */
-data class FailInfo(val title: String, val hint: String?, val tone: Tone, val sf: String, val action: String?)
+/** 出错状态行右边那颗按钮点了做什么。说明、按钮上的字、点了做什么都出自 [failInfo] 这一处，三样不会对不上 */
+enum class FailAct {
+  /** 再试一次（这台手机上的任务在这里重试，电脑 / 服务器上的让那一头重试） */
+  Retry,
+  /** 把这台手机上的这一条交给配对着的电脑 / 服务器下 */
+  HandOver,
+  /** 去配对（打开「管理设备」） */
+  Pair,
+  /** 打开设置（看 Captae Engine 的状态） */
+  Settings,
+}
 
-fun failInfo(item: DownloadItem, macName: String?): FailInfo {
+/**
+ 出错时的说明和下一步（桌面端 failInfo 的手机版）：15 个错误码各自一种，[action] 是按钮上的字，[act] 是点了做什么。
+ 分三种情况写：这台手机上的任务、配对着电脑 / 服务器时能交过去的、已经在电脑 / 服务器上的（手机上只能让它重试，登录、换位置都要去那一头做）。
+ macName：这一条要用到的那台电脑 / 服务器的名字（没配对时为空）；server：它是不是自己部署的服务器（句子里说「电脑」还是「服务器」）。
+ */
+data class FailInfo(val title: String, val hint: String?, val tone: Tone, val sf: String, val action: String?, val act: FailAct? = null)
+
+fun failInfo(item: DownloadItem, macName: String?, server: Boolean = false): FailInfo {
   val j = item.job
   val f = j.fail
   val title = f?.message ?: j.err ?: Str.get(R.string.fail_generic)
-  val site = f?.site ?: siteLabel(j)
+  val site = f?.site?.let(::localSiteName) ?: siteLabel(j)
+  val here = item.where == Where.Phone
+  val retry = Str.get(R.string.job_retry)
+  val err = Sym.exclamationmarkCircle
+  // 这台手机上做不了、交给另一头：配对着就给「在电脑上下」，没配对就给「去配对」
+  fun handOver(tone: Tone, sf: String, paired: String, unpaired: String) =
+    if (macName != null) FailInfo(title, paired, tone, sf, Str.get(if (server) R.string.ctx_on_server else R.string.ctx_on_mac), FailAct.HandOver)
+    else FailInfo(title, unpaired, tone, sf, Str.get(R.string.fail_pair_action), FailAct.Pair)
   return when (f?.code?.action) {
+    // 手机上不做登录窗口（PLAN 1）。已经在电脑 / 服务器上的：要去那一头登录，这里只能重试
     FailAction.Login, FailAction.Verify ->
-      if (item.where == Where.Phone && macName != null) {
-        FailInfo(title, Str.fmt(R.string.fail_login_on_mac_hint, site, macName), Tone.Warn, Sym.lock, Str.get(R.string.ctx_on_mac))
+      if (!here) {
+        val hint = when {
+          server -> Str.get(R.string.fail_login_there_server)
+          f.code.action == FailAction.Verify -> Str.get(R.string.fail_verify_there)
+          else -> Str.fmt(R.string.fail_login_there, site)
+        }
+        FailInfo(title, hint, Tone.Warn, Sym.lock, retry, FailAct.Retry)
       } else {
-        FailInfo(title, Str.fmt(R.string.fail_login_hint, site), Tone.Warn, Sym.lock, Str.fmt(R.string.fail_login_action, site))
+        handOver(
+          Tone.Warn, Sym.lock,
+          paired = if (server) Str.get(R.string.fail_login_hand_server) else Str.fmt(R.string.fail_login_on_mac_hint, site, macName.orEmpty()),
+          unpaired = Str.fmt(R.string.fail_login_pair_hint, site),
+        )
       }
     FailAction.None -> FailInfo(title, if (f.code == ErrorCode.Drm) Str.get(R.string.fail_drm_hint) else null, Tone.Err, Sym.xmarkCircle, null)
     FailAction.Retry -> FailInfo(
@@ -172,15 +217,50 @@ fun failInfo(item: DownloadItem, macName: String?): FailInfo {
       when (f.code) {
         ErrorCode.Geo -> Str.get(R.string.fail_geo_hint)
         ErrorCode.Network -> Str.get(R.string.fail_network_hint)
+        ErrorCode.Blocked -> Str.get(R.string.fail_blocked_hint)
         else -> null
       },
       Tone.Err,
-      if (f.code == ErrorCode.Network) Sym.wifiSlash else Sym.exclamationmarkCircle,
-      Str.get(R.string.job_retry),
+      if (f.code == ErrorCode.Network) Sym.wifiSlash else err,
+      retry,
+      FailAct.Retry,
     )
-    FailAction.AutoRetry -> FailInfo(title, Str.get(R.string.fail_rate_hint), Tone.Warn, Sym.clock, Str.get(R.string.job_retry))
-    FailAction.ChangeDir -> FailInfo(title, Str.get(R.string.fail_disk_hint), Tone.Err, Sym.exclamationmarkCircle, Str.get(R.string.fail_disk_action))
-    FailAction.Repair -> FailInfo(title, Str.get(R.string.fail_tool_hint), Tone.Err, Sym.exclamationmarkCircle, Str.get(R.string.fail_tool_action))
-    else -> FailInfo(title, Str.get(R.string.fail_unknown_hint), Tone.Err, Sym.exclamationmarkCircle, Str.get(R.string.job_retry))
+    FailAction.AutoRetry -> FailInfo(title, Str.get(R.string.fail_rate_hint), Tone.Warn, Sym.clock, retry, FailAct.Retry)
+    // 手机上存到哪是定死的（相册、音乐），没有「换保存位置」
+    FailAction.ChangeDir -> FailInfo(
+      title,
+      Str.get(if (here) R.string.fail_disk_hint else if (server) R.string.fail_disk_there_server else R.string.fail_disk_there),
+      Tone.Err, err, retry, FailAct.Retry,
+    )
+    // 完整版手机上的引擎和电脑上是同一个，交过去也读不了：剩下的办法是电脑上的浏览器插件
+    FailAction.UseExtension -> FailInfo(title, if (!here && server) null else Str.get(R.string.fail_unsupported_hint), Tone.Err, err, null)
+    FailAction.WaitLive -> FailInfo(
+      title,
+      f.startsAt?.let { Str.fmt(R.string.fail_live_upcoming_at, startTime(it)) } ?: Str.get(R.string.fail_live_upcoming_hint),
+      Tone.Warn, Sym.clock, retry, FailAct.Retry,
+    )
+    // 录直播要在电脑上点「从现在开始录」，手机上没有这一步
+    FailAction.RecordLive ->
+      if (!here) FailInfo(title, Str.get(if (server) R.string.fail_live_there_server else R.string.fail_live_there), Tone.Warn, Sym.clock, null)
+      else handOver(
+        Tone.Warn, Sym.clock,
+        paired = Str.get(if (server) R.string.fail_live_hand_server else R.string.fail_live_hand),
+        unpaired = Str.get(R.string.fail_live_pair_hint),
+      )
+    FailAction.Repair ->
+      if (here) FailInfo(title, Str.get(R.string.fail_tool_hint), Tone.Err, err, Str.get(R.string.fail_tool_action), FailAct.Settings)
+      else FailInfo(title, Str.get(if (server) R.string.fail_tool_there_server else R.string.fail_tool_there), Tone.Err, err, retry, FailAct.Retry)
+    // 认不出来的错：长按这一条能复制错误信息
+    else -> FailInfo(title, Str.get(R.string.fail_unknown_hint), Tone.Err, err, retry, FailAct.Retry)
   }
+}
+
+/** 直播几点开始（毫秒时间戳）：今天的只写钟点，别的日子带上日期。跟系统的 12 / 24 小时制和语言走 */
+private fun startTime(ms: Long): String {
+  val date = java.util.Date(ms)
+  val today = java.util.Calendar.getInstance()
+  val day = java.util.Calendar.getInstance().apply { time = date }
+  val sameDay = today.get(java.util.Calendar.YEAR) == day.get(java.util.Calendar.YEAR) && today.get(java.util.Calendar.DAY_OF_YEAR) == day.get(java.util.Calendar.DAY_OF_YEAR)
+  val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(date)
+  return if (sameDay) time else java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(date) + " " + time
 }

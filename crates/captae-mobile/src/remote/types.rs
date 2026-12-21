@@ -60,6 +60,10 @@ pub struct MobileDevice {
     /// 电脑的地址（按最近连上的排）和端口
     pub hosts: Vec<String>,
     pub port: u16,
+    /// 是自己部署的服务器（1.0）：扫服务器网页上「设置 › 手机」的二维码配的，在哪都连得上。这时 `id` 是 `srv-<服务器的编号>`，
+    /// `hosts` 只有它的主机名。界面上和电脑并列，图标和几句说明不一样（没有「同一个 Wi-Fi」这回事）
+    #[uniffi(default = false)]
+    pub server: bool,
 }
 
 /// 二维码内容解析出来的样子（扫到以后先给用户看「要连 Sol 的 MacBook Pro 吗」）
@@ -72,6 +76,9 @@ pub struct PairLinkInfo {
     pub fingerprint: String,
     /// 这台电脑已经配对过（再扫一次会换一个新令牌）
     pub known: bool,
+    /// 扫到的是服务器的二维码（1.0）：`name` 是它的主机名，`hosts` 只有这一个，`fingerprint` 是空的
+    #[uniffi(default = false)]
+    pub server: bool,
 }
 
 /// App 用 NWBrowser / NSD 发现的一个 `_captae._tcp` 服务
@@ -111,6 +118,17 @@ pub struct SendOptions {
     pub preset: Option<String>,
     /// 手机这边已经知道的标题（读取过信息时），只在「等电脑上线」里显示，不发给电脑
     pub title: Option<String>,
+    /// 只下一段（1.0）。电脑端要会这件事（`Capability::Section`）：不会的在线时直接报 `too_old`，不发请求
+    #[uniffi(default = None)]
+    pub section: Option<ClipRange>,
+}
+
+/// 只下一段：从第几秒到第几秒
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct ClipRange {
+    pub start: f64,
+    /// 不给就下到最后
+    pub end: Option<f64>,
 }
 
 /// 「等电脑上线」队列里的一条：电脑不在线时加的任务，存在手机的数据目录里，连上后自动发过去
@@ -125,6 +143,9 @@ pub struct PendingTask {
     pub format: Option<String>,
     pub audio_only: bool,
     pub preset: Option<String>,
+    /// 只下一段
+    #[uniffi(default = None)]
+    pub section: Option<ClipRange>,
     pub created_at: i64,
     /// 电脑收到以后拒绝了（链接不对这类）：不再自动发，等用户重试、改到手机或删掉
     pub error: Option<MobileFailure>,

@@ -16,6 +16,8 @@ import type { LoginBarState } from "./lib/types";
 import { openDialog, type DialogName } from "./shell/actions";
 import { LoginBar } from "./shell/LoginBar";
 import { Window } from "./shell/Window";
+// D2 网页版：只引用几个常量，登录前的页面用到时才加载（见 start 里的那一段）
+import { WEB, WEB_PAGE } from "./web/env";
 
 setCatalogs(import.meta.glob("./i18n/locales/*/*.json", { import: "default" }));
 
@@ -26,7 +28,7 @@ async function start() {
     console.error(e);
     return false;
   });
-  if (location.hash.startsWith("#/login-bar")) {
+  if (!WEB && location.hash.startsWith("#/login-bar")) {
     // 工具条和主界面用同一种语言：状态里带着（后端那边的当前语言）
     const st = await invoke<LoginBarState | null>("login_bar_state").catch(() => null);
     await loadAndSetLang(parseLang(st?.lang) ?? parseLang(navigator.language) ?? "en").catch((e) => console.error(e));
@@ -37,6 +39,24 @@ async function start() {
     );
     return;
   }
+  // —— D2 网页版 开始：登录前的独立页面（认领、设通行密钥、填代理、登录……，见 web/first/index.tsx）。
+  // 不取启动快照、不挂主界面；界面语言按浏览器的（服务器在容器里，它的系统语言是英文）。演示构建可以用 &lang= 换
+  // 只在演示构建里：真的网页版里这几页是单独的一份产物（dist-web/_login，入口 web/first/entry.tsx），桌面端用不到。
+  // 不挡的话这几页和它们的头图会被打进桌面端的安装包（check-bundle 第 4 项「图片只有上手引导的剧照」因此不过）
+  if (import.meta.env.MODE === "mock" && WEB_PAGE && WEB_PAGE !== "main") {
+    const first = await import("./web/first");
+    if (first.isFirstPage(WEB_PAGE)) {
+      const forced = mocked ? new URLSearchParams(location.search).get("lang") : null;
+      await loadAndSetLang(parseLang(forced) ?? parseLang(navigator.language) ?? "en").catch((e) => console.error(e));
+      createRoot(document.getElementById("root")!).render(
+        <StrictMode>
+          <first.FirstRun page={WEB_PAGE} />
+        </StrictMode>,
+      );
+      return;
+    }
+  }
+  // —— D2 网页版 结束
   await Promise.race([boot(), new Promise((r) => setTimeout(r, 4000))]);
   // 演示数据截图用：?mock&open=settings 打开时直接弹出设置
   if (mocked) {
@@ -48,6 +68,8 @@ async function start() {
       <Root />
     </StrictMode>,
   );
+  // 网页版：事件连接跟着标签页看不看得见开合（web/link.ts）。桌面端的事件是 Tauri 进程里的，没有这回事
+  if (WEB) void import("./web/link").then((m) => m.startWebLink());
 }
 
 function Root() {

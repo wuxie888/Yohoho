@@ -24,6 +24,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import app.captae.glass.controls.pressScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -56,9 +61,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import app.captae.app.R
+import app.captae.app.demo.DemoData
 import app.captae.glass.controls.Radius
 import app.captae.glass.icons.Icon
 import app.captae.glass.icons.Sym
@@ -97,17 +108,8 @@ fun CaptaeLogo(size: Dp = 44.dp, modifier: Modifier = Modifier) {
   }
 }
 
-/** 演示剧照：`still:<名字>` → res/drawable-nodpi/still_<名字>.jpg。真数据（文件路径、网址）走 [rememberCover] */
-fun stillRes(thumb: String?): Int? = when (thumb) {
-  "still:bbb_frank" -> R.drawable.still_bbb_frank
-  "still:ed_emo_proog" -> R.drawable.still_ed_emo_proog
-  "still:ed_platform" -> R.drawable.still_ed_platform
-  "still:sintel_1" -> R.drawable.still_sintel_1
-  "still:sintel_3" -> R.drawable.still_sintel_3
-  "still:tos_01" -> R.drawable.still_tos_01
-  "still:tos_05" -> R.drawable.still_tos_05
-  else -> null
-}
+/** 演示剧照（`still:<名字>`）对应的图：只有 debug 包里有（[DemoData.stillRes]），release 包里一律没有。真数据（文件路径、网址）走 [rememberCover] */
+fun stillRes(thumb: String?): Int? = DemoData.stillRes(thumb)
 
 /** 网站图标（Simple Icons，CC0；gen-icons.mts 从桌面端转的 VectorDrawable）：按 plat 找，找不到返回空（同桌面端 siteIconOf） */
 fun siteRes(plat: String?): Int? {
@@ -219,7 +221,7 @@ fun WaveformCover(modifier: Modifier = Modifier, dur: String = "", corner: Dp = 
 }
 
 /** 状态行的语气：要登录（橙）、失败（红）、成功（绿） */
-enum class Tone(val color: Color) { Warn(Palette.warn), Err(Palette.err), Ok(Palette.ok) }
+enum class Tone(val color: Color) { Warn(Palette.warn), Err(Palette.err), Ok(Palette.ok), /** 只是说明，不是出错（放不了、连不上）：灰色图标 */ Plain(Palette.ink3) }
 
 /**
  状态行（桌面端规矩第 4 条）：浅灰凹面 + 上了色的小图标 + 一句话 + 右边一个下一步按钮。不用彩色大底块。
@@ -227,36 +229,57 @@ enum class Tone(val color: Color) { Warn(Palette.warn), Err(Palette.err), Ok(Pal
  */
 @Composable
 fun StatusLine(text: String, tone: Tone, sf: String, modifier: Modifier = Modifier, sub: String? = null, action: String? = null, onAction: () -> Unit = {}) {
-  Row(
+  val measurer = rememberTextMeasurer()
+  val actionStyle = CaptaeType.footnote.weight(FontWeight.SemiBold)
+  BoxWithConstraints(
     modifier
       .clip(RoundedCornerShape(Radius.md))
       .background(Palette.well)
       .heightIn(min = 44.dp)
       .padding(start = 12.dp, end = if (action != null) 6.dp else 12.dp, top = if (sub != null) 10.dp else 6.dp, bottom = if (sub != null) 10.dp else 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    contentAlignment = Alignment.CenterStart,
   ) {
-    if (sub == null) {
-      Icon(sf, size = 16.dp, weight = FontWeight.Medium, tint = tone.color)
-      Text(text, style = CaptaeType.footnote, color = Palette.ink, modifier = Modifier.weight(1f))
-    } else {
-      Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(sf, size = 16.dp, weight = FontWeight.Medium, tint = tone.color, modifier = Modifier.padding(top = 1.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // 系统字号调大、译文长（「Auf dem Computer herunterladen」）时，右边的按钮把那一句话挤成一个词一行（中、日、韩是三四个字一行）：
+    // 那一句在剩下的宽度里要折到两行以上时，按钮换到下面一行、靠右。按钮上的字和状态都不截（1.0 第 5 阶段 E2）。
+    // 只看行数、不看按钮占多宽：常规字号下「两行字 + 右边按钮」的样子和原来一样
+    val max = constraints.maxWidth
+    val (pad, iconAndGaps) = with(LocalDensity.current) { 24.dp.roundToPx() to 32.dp.roundToPx() }
+    val stacked = action != null && remember(action, text, max) {
+      val left = max - (measurer.measure(action, actionStyle, maxLines = 1).size.width + pad) - iconAndGaps
+      left <= 0 || measurer.measure(text, CaptaeType.footnote, constraints = Constraints(maxWidth = left)).lineCount > 2
+    }
+    val message: @Composable (Modifier) -> Unit = { m ->
+      Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = if (sub == null) Alignment.CenterVertically else Alignment.Top) {
+        Icon(sf, size = 16.dp, weight = FontWeight.Medium, tint = tone.color, modifier = Modifier.padding(top = if (sub == null) 0.dp else 1.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(text, style = CaptaeType.footnote, color = Palette.ink)
-          Text(sub, style = CaptaeType.caption, color = Palette.ink3)
+          if (sub != null) Text(sub, style = CaptaeType.caption, color = Palette.ink3)
         }
       }
     }
-    if (action != null) {
+    val button: @Composable () -> Unit = {
+      // 按下缩到 .97（实心的小按钮，MOTION 1.2），不是整块变淡
+      val source = remember { MutableInteractionSource() }
       Box(
         Modifier
-          .clip(CircleShape)
+          .pressScale(source, 0.97f)
+          .clip(RoundedCornerShape(16.dp))
           .background(Palette.card)
-          .clickable(role = Role.Button, onClick = onAction)
+          .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onAction)
           .padding(horizontal = 12.dp, vertical = 7.dp),
       ) {
-        Text(action, style = CaptaeType.footnote.weight(FontWeight.SemiBold), color = Palette.ink, maxLines = 1)
+        Text(action.orEmpty(), style = actionStyle, color = Palette.ink, maxLines = if (stacked) 3 else 1)
+      }
+    }
+    if (stacked) {
+      Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        message(Modifier.fillMaxWidth().padding(end = 6.dp))
+        Box(Modifier.align(Alignment.End)) { button() }
+      }
+    } else {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        message(Modifier.weight(1f))
+        if (action != null) button()
       }
     }
   }
@@ -309,6 +332,18 @@ fun MetaLine(text: String, plat: String?, modifier: Modifier = Modifier, showSit
   }
 }
 
+/** 一段的小标题：「下载 · 2 个」「字幕 · 76 句 · 点一句跳到那里」。detail 太长时自己换行 */
+@Composable
+fun SectionLabel(title: String, detail: String, modifier: Modifier = Modifier) {
+  Row(modifier.semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(title, style = CaptaeType.footnote.weight(FontWeight.SemiBold), color = Palette.ink2, maxLines = 1)
+    if (detail.isNotEmpty()) {
+      Text("·", style = CaptaeType.footnote, color = Palette.ink4)
+      Text(detail, style = CaptaeType.footnote.monospacedDigit(), color = Palette.ink3)
+    }
+  }
+}
+
 /** 中圆点分隔（桌面端「 · 」） */
 fun dotJoin(vararg parts: String?): String = parts.filterNot { it.isNullOrEmpty() }.joinToString(" · ")
 
@@ -356,9 +391,12 @@ fun CoverGlow(thumb: String?, modifier: Modifier = Modifier, height: Dp = 320.dp
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MetaFlow(parts: List<String>, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = CaptaeType.footnote, color: Color = Palette.ink3) {
-  androidx.compose.foundation.layout.FlowRow(modifier) {
+  val shown = parts.filter { it.isNotEmpty() }
+  // 读屏：几段是一句话，合成一个落点念（不然「哔哩哔哩 ·」「MP4 ·」各停一次，还把分隔点念出来）
+  // 只给读屏念、不上屏：用半角逗号隔开（原来是中文的全角逗号，英文等界面的读屏名字里夹着一个中文标点）
+  val spoken = shown.joinToString(", ")
+  androidx.compose.foundation.layout.FlowRow(modifier.clearAndSetSemantics { contentDescription = spoken }) {
     // 分隔点挂在上一段末尾：换行时是「mango.blender.org ·」换行「M3U8 → MP4」，下一行不以点开头
-    val shown = parts.filter { it.isNotEmpty() }
     shown.forEachIndexed { i, p ->
       Text(if (i < shown.size - 1) "$p · " else p, style = style, color = color, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

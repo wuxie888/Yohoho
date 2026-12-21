@@ -67,25 +67,14 @@
   "代理地址": "Dirección del proxy",
   "http://127.0.0.1:7890 或 socks5://127.0.0.1:1080": "http://127.0.0.1:7890 o socks5://127.0.0.1:1080",
   "要写成 协议://地址:端口，比如 http://127.0.0.1:7890": "Usa el formato protocolo://dirección:puerto, p. ej., http://127.0.0.1:7890",
-  "下载引擎": "Motor de descarga",
-  "没找到下载组件，重新安装 Captae 可以修好": "No se encontraron los componentes de descarga; reinstalar Captae lo soluciona",
   "正在检查…": "Comprobando…",
-  "用的是你在设置里指定的 yt-dlp，不会自动更新": "Se usa el yt-dlp que indicaste en los ajustes, que no se actualiza automáticamente",
   "正在检查更新…": "Buscando actualizaciones…",
-  "有新版{version}": "Nueva versión disponible: {version}",
   "上次没检查成：{error}": "La última comprobación falló: {error}",
   "已经是最新的 · 上次检查：{when}": "Actualizado · Última comprobación: {when}",
-  "网站改版以后，要新版的下载引擎才读得到视频": "Cuando los sitios cambian, hace falta un motor de descarga más reciente para leer sus vídeos",
-  "下载引擎已更新到{version}": "Motor de descarga actualizado a {version}",
   "之后的下载都用新版本": "Las próximas descargas usarán la nueva versión",
   "这次没有检查": "Esta vez no se comprobó",
   "没有更新": "No se actualizó",
   "检查更新": "Buscar actualizaciones",
-  "自动更新下载引擎": "Actualizar el motor de descarga automáticamente",
-  "网站改版后旧版本会读不到视频。每天查一次，核对官方签名后才换，新版出问题会自动换回旧版": "Cuando los sitios cambian, las versiones antiguas no pueden leer los vídeos. Se comprueba una vez al día, solo se cambia tras verificar la firma oficial y, si la nueva versión da problemas, se vuelve a la anterior automáticamente",
-  "没找到": "No encontrado",
-  "读取 YouTube 用": "Se usa para YouTube",
-  "YouTube 可能读不了": "Puede que YouTube no funcione",
   "字幕": "Subtítulos",
   "可以用 · 在这台电脑上识别，不上传": "Listo · Funciona en este equipo, sin subir nada",
   "「{name}」模型还没下载 · {size}": "El modelo “{name}” aún no se ha descargado · {size}",
@@ -122,9 +111,8 @@
   "上次连接：{when}": "Última conexión: {when}",
   "{day}配对": "Vinculado: {day}",
   "用手机扫这个二维码": "Escanea este código QR con tu teléfono",
-  "在手机上打开 Captae › 管理电脑 › 添加电脑": "En tu teléfono, abre Captae › Gestionar equipos › Añadir equipo",
+  "在手机上打开 Captae › 管理设备 › 添加电脑": "En tu teléfono, abre Captae › Gestionar dispositivos › Añadir equipo",
   "或者在手机上输入配对码": "O escribe el código de vinculación en tu teléfono",
-  "配对码": "Código de vinculación",
   "配对码输错 5 次，已经作废。二维码还能用，也可以换一个": "El código de vinculación se escribió mal 5 veces y ya no es válido. El código QR sigue funcionando, o puedes generar uno nuevo",
   "{time} 后换新的": "Se renueva en {time}",
   "换一个§换一个新的配对码": "Nuevo código",
@@ -165,5 +153,25 @@
   "收起说明": "Ocultar notas",
   "{version} 有什么新内容": "Novedades de {version}",
   "用显卡加速转换": "Usar la tarjeta gráfica para convertir",
-  "转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码": "Al convertir e incrustar subtítulos se usa la tarjeta gráfica: mucho más rápido, con archivos algo más grandes. Si no puede, Captae vuelve a la codificación normal"
+  "转换格式、把字幕嵌进画面时用显卡编码，快很多，文件稍大；显卡编不了时自动换回普通编码": "Al convertir e incrustar subtítulos se usa la tarjeta gráfica: mucho más rápido, con archivos algo más grandes. Si no puede, Captae vuelve a la codificación normal",
+  "socks 代理下，直链用 Captae 自己的下载器（不走 aria2 加速）；「只下一段」和录一部分直播不支持 socks，要用的话换成 http 代理": "Con un proxy SOCKS, los enlaces directos se descargan con el descargador propio de Captae (sin la aceleración de aria2). “Descargar solo una parte” y la grabación de algunos directos no funcionan con SOCKS; para eso, cambia a un proxy HTTP",
+  "{site} {n} 个§导入 cookies.txt 以后：这个网站导入了几个 cookie": {
+    "one": "{site} ({n} cookie)",
+    "other": "{site} ({n} cookies)"
+  },
+  "另外{n}个网站 Captae 不认得，没有导入": {
+    "one": "Captae no reconoce {n} sitio más, así que no se importó",
+    "other": "Captae no reconoce otros {n} sitios, así que no se importaron"
+  },
+  "导入了{n}个网站的登录状态": {
+    "one": "Se importó la sesión de {n} sitio",
+    "other": "Se importaron las sesiones de {n} sitios"
+  },
+  "没有导入": "No se importó",
+  "选一个 Netscape 格式的 cookies.txt（浏览器扩展、yt-dlp 导出的都行）。只导入 Captae 认得的网站，登录状态只存在这台电脑上": "Elige un cookies.txt en formato Netscape (exportado con una extensión del navegador o con yt-dlp). Solo se importan los sitios que Captae reconoce, y la sesión se queda en este equipo",
+  "导入 cookies.txt…": "Importar cookies.txt…",
+  "{n}个过期的 cookie 没有导入": {
+    "one": "{n} cookie caducada no se importó",
+    "other": "{n} cookies caducadas no se importaron"
+  }
 }

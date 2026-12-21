@@ -30,6 +30,9 @@ import { useSubsNew } from "@/pages/subs/store";
 import { Checklist } from "@/dialogs/Onboarding";
 import { downloadSniffed, openDialog } from "./actions";
 import { UpdateRow } from "./AppUpdate";
+// D2 网页版：没有红绿灯；底部「AI 助手」那一行换成服务器的状态
+import { WEB } from "@/web/env";
+import { ServerRow } from "@/web/MainParts";
 
 const SNIFF_ICON: Record<string, HugeIcon> = { list: PlayListIcon, film: FileVideoIcon, music: MusicNote01Icon, image: Image01Icon };
 /** Yohoho：侧栏导航和「浏览器里发现的」用软陶图标 */
@@ -88,6 +91,8 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
     ["agent", AiBrain01Icon, t("AI 助手"), ""],
     ["extension", PuzzleIcon, t("浏览器插件"), ""],
   ];
+  // 网页版 1.0 不做 AI 助手连服务器：侧栏里没有这一项（预设还在下面那一组里，「管理」去的是只有预设的那一页，pages/Agent.tsx）
+  const navShown = WEB ? nav.filter(([id]) => id !== "agent") : nav;
 
   // 「AI 助手」那一行的真实连接状态（mcp_status，30 秒看一次）
   const mcpOn = settings?.mcpOn ?? true;
@@ -101,7 +106,7 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
   return (
     <aside className="cp-side" aria-label={t("侧栏")}>
       {/* macOS：红绿灯 + 收起侧栏；Windows、Linux 的这两样在窗口最上面的标题条里（WindowControls.tsx 的 TitleBar） */}
-      {platform === "mac" && (
+      {platform === "mac" && !WEB && (
         <div className="cp-side-top" data-tauri-drag-region>
           <WindowDots />
           <span className="end">
@@ -117,11 +122,12 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
           </button>
           <span className="end">
             <IconButton icon={Search01Icon} label={t("搜索素材 {key}", { key: shortcut("K") })} size="sm" onClick={() => go("library", { search: true })} />
+            {WEB && <IconButton icon={SidebarLeftIcon} label={t("收起侧栏")} size="sm" onClick={onToggle} />}
           </span>
         </div>
 
         <nav className="cp-nav" aria-label={t("页面")}>
-          {nav.map(([id, icon, label, count]) => (
+          {navShown.map(([id, icon, label, count]) => (
             <button
               key={id}
               className="cp-nav-item"
@@ -228,15 +234,19 @@ export function Sidebar({ onToggle }: { onToggle: () => void }) {
       </div>
 
       <Checklist />
-      <UpdateRow />
+      {!WEB && <UpdateRow />}
 
       <div className="cp-side-foot">
-        <button className="cp-side-row" title={mcpTip} onClick={() => go("agent")}>
-          <span className="cp-live" data-off={!mcpOn || live?.length === 0 || undefined} />
-          {/* 这一行很窄（名字 + 连接状态只有约 134px）：名字单独一条，别的语言可以译得比导航里的页面名短 */}
-          <span className="t">{t("AI 助手§侧栏底部那一行的名字，后面跟着连接状态，地方很窄，尽量短")}</span>
-          <span className="trail">{mcpText}</span>
-        </button>
+        {WEB ? (
+          <ServerRow />
+        ) : (
+          <button className="cp-side-row" title={mcpTip} onClick={() => go("agent")}>
+            <span className="cp-live" data-off={!mcpOn || live?.length === 0 || undefined} />
+            {/* 这一行很窄（名字 + 连接状态只有约 134px）：名字单独一条，别的语言可以译得比导航里的页面名短 */}
+            <span className="t">{t("AI 助手§侧栏底部那一行的名字，后面跟着连接状态，地方很窄，尽量短")}</span>
+            <span className="trail">{mcpText}</span>
+          </button>
+        )}
         <IconButton icon={Settings02Icon} label={t("设置")} size="sm" onClick={() => openDialog("settings")} />
       </div>
     </aside>

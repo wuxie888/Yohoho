@@ -5,16 +5,19 @@
 
 pub mod agent;
 pub mod brand;
-pub mod kuaishou;
 pub mod categorize;
-pub mod channels;
+pub use sites::channels;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
 pub mod api;
 pub mod clipboard;
 pub mod config;
 pub mod detect;
-pub mod douyin;
+pub use sites::douyin;
+pub use sites::kuaishou;
+// 剪辑方案（一条素材留下哪几段）、按方案导出；时间轴要的关键帧、小图、波形
+pub mod edl;
+pub mod edl_export;
 pub mod engine;
 pub mod errors;
 pub mod ffmpeg;
@@ -24,36 +27,51 @@ pub mod library;
 pub mod live_photo;
 pub mod llm;
 pub mod login;
+// 服务器上的登录状态存储（上传的 cookies.txt、插件交的 cookies），crates/captae-server 用
+pub mod login_server;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
 pub mod mcp;
 pub mod mcp_prompts;
 pub mod model;
+// 加入 Apple Music：认歌、找歌词、写标签、加进 macOS「音乐」（加进去那一步只有 Mac 桌面端能做，见 music::host）
+pub mod music;
 // 只有桌面端用（desktop feature），手机端不编进去，见 Cargo.toml
 #[cfg(feature = "desktop")]
 pub mod native_host;
 pub mod net;
+// 各个入口（Tauri 命令、captae-api、captae-remote）共用的操作和后台工作，不依赖 desktop 特性
+pub mod ops;
 pub mod presets;
 pub mod probe;
 pub mod queue;
 pub mod recordings;
 pub mod sample;
 pub mod share;
+// Captae Engine 的站点解析：接口、登记表、各站点的模块（视频号、小红书、抖音、哔哩哔哩，最后是 yt-dlp）
+pub mod sites;
 // 复刻整站的本机回放服务（axum），只有桌面端用
 #[cfg(feature = "desktop")]
 pub mod site;
 pub mod sniff;
+// 服务器模式下设置、队列、登录记录、预设存进素材库（别的模式照旧是文件）
+pub mod state;
+// 「存到哪」：本地卷，或者 S3 兼容的对象存储（服务器模式下由环境变量打开）
+pub mod storage;
 pub mod subs;
 pub mod subtitle;
 pub mod tasks;
+pub mod timeline;
 pub mod tools;
 pub mod updater;
 pub mod util;
+// 搜画面（1.0 第 2 阶段 C 块）：本机的图文向量模型、抽帧和建索引的后台队列、按文字查画面。算向量的那部分在 vision 特性后面
+pub mod vision;
 // 插件交来的存网页、复刻整站入库（经插件宿主和本机控制接口），只有桌面端用
 #[cfg(feature = "desktop")]
 pub mod web;
 pub mod webpage;
-pub mod xiaohongshu;
+pub use sites::xiaohongshu;
 pub mod whisper_setup;
 
 pub use config::{Paths, Settings};

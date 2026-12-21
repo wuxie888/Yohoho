@@ -7,22 +7,25 @@ import { toast } from "sonner";
 import { joinList, N_, t, type Key } from "@/i18n";
 import { copyText, errText, invoke, openUrl, reveal } from "@/lib/bridge";
 import { COPIED_FILES_TIP, REVEAL, TRASH } from "@/lib/os";
+import { WEB } from "@/web/env";
+import { openInTab, saveToDevice } from "@/web/server";
 import { notify } from "@/lib/notify";
 import { go } from "@/lib/route";
 import { addJob, getState, onEvent, useApp } from "@/lib/store";
-import type { TaskStatus } from "@/lib/types";
+import type { MusicAddOpts, MusicDone, TaskStatus } from "@/lib/types";
 import { copyWithToast } from "@/shell/actions";
-import { setHidden } from "./data";
-import { fileName, sourceUrl, type Asset, type NewFile, type SubResult } from "./model";
+import { setHidden, setHiddenMany } from "./data";
+import { fileName, sourceUrl, type Asset, type Embed, type NewFile, type SubResult, type SubStyle } from "./model";
 
 /** 「在访达中显示」这一类的说法和「废纸篓 / 回收站」按系统换，定义在 lib/os.ts（下载页、AI 助手页、插件页也用），这里接着导出 */
 export { REVEAL, TRASH };
 /** 「移到废纸篓」（菜单项、按钮、确认弹窗都用这一句） */
-export const moveToTrash = () => t("移到{trash}", { trash: t(TRASH) });
+// D2 网页版：服务器上没有废纸篓，直接删（Library.tsx 里照样先确认）
+export const moveToTrash = () => (WEB ? t("删除") : t("移到{trash}", { trash: t(TRASH) }));
 
 /* ---------------- 进度 ---------------- */
 
-export type OpKind = "convert" | "subtitle" | "trim" | "share" | "concat";
+export type OpKind = "convert" | "subtitle" | "trim" | "share" | "concat" | "music";
 export type Op = {
   st: "queued" | "run" | "ok" | "err";
   /** 0–100 */
@@ -90,7 +93,7 @@ export function useOps(): Record<string, Op> {
 export const opOf = (all: Record<string, Op>, id: number, k: OpKind): Op | undefined => all[opKey(id, k)];
 
 /** 后端 task 事件的 kind → 这里的种类 */
-const KIND: Record<string, OpKind> = { convert: "convert", subtitle: "subtitle", trim: "trim", share: "share", concat: "concat" };
+const KIND: Record<string, OpKind> = { convert: "convert", subtitle: "subtitle", trim: "trim", share: "share", concat: "concat", music: "music" };
 
 /** 这一条素材这种处理的进度：这个页面发起的（ops），或者别处发起、还在跑的后台任务（AI 助手、预设、上次打开时开始的……）。
  *  别处发起的不知道步骤，只有百分比；转换的目标格式从任务标题「xx → ProRes 422」里取 */
@@ -166,6 +169,8 @@ const STOP_NOTE: Record<OpKind, [Key, Key | null]> = {
   trim: [N_("已取消导出片段"), N_("没导出完的文件已经删掉")],
   concat: [N_("已取消拼接"), N_("没拼完的文件已经删掉")],
   share: [N_("已取消"), null],
+  // M4 加入 Apple Music：停在加进「音乐」以前（最后一步不响应取消，PLAN 2.2），准备好的文件后端删掉
+  music: [N_("已停止加入 Apple Music"), N_("没做完的文件已经删掉")],
 };
 
 /** 取消一个处理：排着队的（批量转换）直接从队里拿掉；在跑的叫后端停下（task_cancel），
@@ -205,6 +210,11 @@ export function cancelOp(a: Asset, k: OpKind, op: Op) {
 /* ---------------- 打开、显示、复制 ---------------- */
 
 export function openFile(a: Asset) {
+  // D2 网页版：没有「默认程序」，在新标签页里打开服务器上的这个文件
+  if (WEB && a.type !== "site") return openInTab(a.path);
+  // 网页版里复刻的整站回放不了（回放要把录下的原网站的脚本放出来跑，放在服务器自己的地址下面等于让别人的脚本用主人的登录；1.0 不做）：
+  // 按钮和菜单项都藏了，双击走到这里时说一句
+  if (WEB) return notify(t("网页版还不能回放复刻的网站"), t("有定格版的话，可以在右边的详情里打开"));
   // 复刻的整站：Captae 起回放服务，用默认浏览器打开（site.rs）
   if (a.type === "site") {
     invoke("site_open", { id: a.id }).catch((e) => notify(t("复刻的网站没能打开"), errText(e)));
@@ -221,9 +231,19 @@ export function revealProject(dir: string) {
 }
 /** 复刻的整站里第一页的定格版（存网页那样的单个 .html，原站的代码回放不了时看它）。路径由 site_snapshot 给（真有这个文件才给，见 Detail.tsx 的 SiteButtons） */
 export function openSnapshot(path: string) {
+  // 网页版：定格版是服务器上的一个 .html，在新标签页打开
+  if (WEB) return openInTab(path);
   invoke("open_path", { path }).catch((e) => notify(t("这个复刻没有定格版"), errText(e)));
 }
 export function revealFile(a: Asset) {
+  // D2 网页版：没有访达，「显示」换成下载到这台设备。复刻的整站在服务器上是一个文件夹，下载不了整个；存了定格版（单个 .html）的下载定格版
+  if (WEB && a.type === "site") {
+    invoke<string | null>("site_snapshot", { id: a.id })
+      .then((p) => (p ? saveToDevice(p, fileName(p)) : notify(t("这个复刻下载不了"), t("复刻的整站在服务器上是一个文件夹；这一条没有存下定格版"))))
+      .catch((e) => notify(t("这个复刻下载不了"), errText(e)));
+    return;
+  }
+  if (WEB) return saveToDevice(a.path, fileName(a.path) || a.title);
   reveal(a.path).catch((e) => notify(t("打不开文件夹"), errText(e)));
 }
 export function copyLink(a: Asset) {
@@ -304,7 +324,8 @@ export async function tagMany(L: Asset[], tag: string): Promise<boolean> {
  * 窗口在这期间关了，文件和记录都还在（宁可没删，也不误删） */
 
 const UNDO_MS = 6000;
-const waiting = new Map<number, { timer: number; doIt: () => Promise<unknown> }>();
+/** 还在等着真删的：单条按素材编号，多选的一批按「batch:第几批」 */
+const waiting = new Map<number | string, { timer: number; doIt: () => Promise<unknown> }>();
 
 function later(a: Asset, title: string, doIt: () => Promise<unknown>, failTitle: string, onUndo?: () => void) {
   setHidden(a.id, true);
@@ -339,9 +360,87 @@ function later(a: Asset, title: string, doIt: () => Promise<unknown>, failTitle:
 
 /** 移到废纸篓（确认之后调） */
 export function trash(a: Asset, onUndo?: () => void) {
+  // D2 网页版：直接删。几秒内同样可以撤销（真的删是等提示条走了以后才做）
+  if (WEB) return later(a, t("已删除"), () => invoke("library_trash", { id: a.id }), t("没有删除"), onUndo);
   const trashName = t(TRASH);
   later(a, t("已移到{trash}", { trash: trashName }), () => invoke("library_trash", { id: a.id }), t("没有移到{trash}", { trash: trashName }), onUndo);
 }
+/** 一批删除的结果：桌面端 library_trash_many 回的；网页版一条条调完拼成同样的形状 */
+type ManyResult = { done: number[]; failed: { id: number; err: string }[] };
+let batchSeq = 0;
+
+/** 网页版：一条条调 library_trash（服务器上是直接删），同时最多 4 条。
+ *  不做成一条批量命令：几百个文件、存在对象存储里时一次请求可能要一两分钟，中间的代理（Nginx 默认 60 秒、Cloudflare 100 秒）会把它掐断 */
+async function deleteEach(ids: number[]): Promise<ManyResult> {
+  const r: ManyResult = { done: [], failed: [] };
+  let k = 0;
+  const worker = async () => {
+    while (k < ids.length) {
+      const id = ids[k++];
+      await invoke("library_trash", { id }).then(
+        () => r.done.push(id),
+        (e) => r.failed.push({ id, err: errText(e) }),
+      );
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, ids.length) }, worker));
+  return r;
+}
+
+/** 多选以后一起移到废纸篓（确认之后调，GitHub issue #21）。和单条一样先藏起来、6 秒后才真的做；
+ *  一张提示条、一个「撤销」管这一批（几百条也只有一张，不刷屏）。桌面端一次交给后端（library_trash_many：
+ *  后台线程里一条条移，只发一个 library 事件，窗口中途关了也照样做完）；网页版见 deleteEach。
+ *  没移成的放回网格，提示几项没移成和第一条的原因；文件已经不在了的只去掉记录（和单条一样） */
+export function trashMany(L: Asset[], onUndo?: () => void) {
+  if (!L.length) return;
+  // 只有一项：和单条完全一样（提示条上写它的标题）
+  if (L.length === 1) return trash(L[0], onUndo);
+  const ids = L.map((a) => a.id);
+  const key = `batch:${++batchSeq}`;
+  const trashName = t(TRASH);
+  setHiddenMany(ids, true);
+  toast(WEB ? t("已删除") : t("已移到{trash}", { trash: trashName }), {
+    description: t("{n}项素材", { n: ids.length }),
+    duration: UNDO_MS,
+    action: {
+      label: t("撤销"),
+      onClick: () => {
+        const w = waiting.get(key);
+        if (w) clearTimeout(w.timer);
+        waiting.delete(key);
+        setHiddenMany(ids, false);
+        onUndo?.();
+      },
+    },
+  });
+  const doIt = () => (WEB ? deleteEach(ids) : invoke<ManyResult>("library_trash_many", { ids }));
+  const timer = window.setTimeout(() => {
+    waiting.delete(key);
+    doIt()
+      .then(
+        (r) => {
+          if (!r.failed.length) return;
+          // 没移成的马上放回来，用户看得到是哪几条
+          setHiddenMany(
+            r.failed.map((f) => f.id),
+            false,
+          );
+          const n = r.failed.length;
+          notify(WEB ? t("有{n}项没有删除", { n }) : t("有{n}项没移到{trash}", { n, trash: trashName }), r.failed[0].err);
+        },
+        (e) => {
+          setHiddenMany(ids, false);
+          notify(WEB ? t("没有删除") : t("没有移到{trash}", { trash: trashName }), errText(e));
+        },
+      )
+      .finally(() => {
+        // 后端会发 library 事件，列表刷新后移成的自己就没了；这里只是不再藏着
+        window.setTimeout(() => setHiddenMany(ids, false), 1500);
+      });
+  }, UNDO_MS);
+  waiting.set(key, { timer, doIt });
+}
+
 /** 只从素材库里去掉记录，文件留在原处（文件已经不在了时也用它） */
 export function removeFromLibrary(a: Asset, onUndo?: () => void) {
   later(a, t("已从素材库移除"), () => invoke("library_remove", { id: a.id }), t("没有移除"), onUndo);
@@ -399,10 +498,20 @@ export async function convertMany(L: Asset[], skipped: string) {
 
 /* ---------------- 字幕 ---------------- */
 
-export type SubOpts = { source: "platform" | "whisper"; language: string | null; format: string; translate_to: string | null; /** 原文 + 译文（双语）：SRT / VTT 一句两行，嵌进画面时两种样式 */ bilingual?: boolean };
+export type SubOpts = {
+  source: "platform" | "whisper";
+  language: string | null;
+  format: string;
+  translate_to: string | null;
+  /** 原文 + 译文（双语）：SRT / VTT 一句两行，放进视频时译文在上、原文在下小一号 */
+  bilingual?: boolean;
+  /** 译文不用 AI 翻，下网站上的这一条（字幕列表里的代码：界面语言的人工字幕、YouTube 自动翻译），按时间对到原文上 */
+  translate_track?: string | null;
+};
 
-export async function subtitle(a: Asset, opts: SubOpts, burn: boolean, steps: string[]) {
-  const r = await run<SubResult>(a, "subtitle", "task_subtitle", { id: a.id, opts, burn }, { steps });
+/** embed：字幕轨 / 烧进画面 / 不放；style：烧进画面（和 MKV 字幕轨）的样子。burn 照旧带上（老的网页版服务器只认它） */
+export async function subtitle(a: Asset, opts: SubOpts, embed: Embed | null, style: SubStyle, steps: string[]) {
+  const r = await run<SubResult>(a, "subtitle", "task_subtitle", { id: a.id, opts, burn: embed === "burn", embed: embed ?? "none", style }, { steps });
   if (r === STOPPED) return;
   if (r)
     notify(
@@ -433,4 +542,28 @@ export async function concat(L: Asset[]) {
   if (r === STOPPED) return;
   if (r) notify(t("拼接好了"), t("已经放进素材库"), { label: t("查看"), run: () => showAsset(r.assetId) });
   else notify(t("拼接没有完成"), getOp(L[0].id, "concat")?.err);
+}
+
+/* ---------------- M4 加入 Apple Music（work/apple-music/PLAN.md 1.1） ---------------- */
+
+/** 在「音乐」里选中加进去的那一首（music_reveal：后端按这条素材记下的 persistent ID 找到、reveal 加 activate） */
+export function revealInMusic(id: number) {
+  invoke("music_reveal", { id }).catch((e) => notify(t("在「音乐」里没找到这一首"), errText(e)));
+}
+
+/** 加进「音乐」：任务种类 music，进度画在卡片底边和弹窗的步骤线上。
+ *  open() 说的是弹窗还开不开着：开着时结果画在弹窗里，关掉了（点了「在后台继续」）才用提示条说 */
+export async function addToMusic(a: Asset, opts: MusicAddOpts, steps: string[], open: () => boolean): Promise<MusicDone | null | "stopped"> {
+  const r = await run<MusicDone>(a, "music", "task_music_add", { id: a.id, opts }, { steps });
+  if (r === STOPPED) return "stopped";
+  if (open()) return r;
+  if (r)
+    notify(
+      r.viaFolder ? t("已放进「自动添加到音乐」文件夹") : t("已加入 Apple Music"),
+      [r.title, r.artist].filter(Boolean).join(" · "),
+      r.viaFolder ? undefined : { label: t("在「音乐」中显示"), run: () => revealInMusic(a.id) },
+    );
+  // 原因整句给（M2：「『音乐』没有回应：那边可能有窗口在等你处理…」这类），句子长，提示条多留一会儿
+  else notify(t("没加进 Apple Music"), getOp(a.id, "music")?.err, undefined, { duration: 12000 });
+  return r;
 }

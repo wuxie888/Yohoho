@@ -18,6 +18,8 @@ pub const HOST_NAME: &str = "app.yohoho.bridge";
 pub const CHROME_EXTENSION_ID: &str = "hbdkoallpanfnmpncoeceabmfbndhnnk";
 /// 写进 Claude Desktop、Cursor 这些 AI 助手配置里的那一项的名字
 pub const MCP_KEY: &str = "yohoho";
+/// 对外请求带的 User-Agent 里写的项目地址（LRCLIB、MusicBrainz 要求认得出是谁）
+pub const REPO: &str = "https://github.com/wuxie888/Yohoho";
 
 /// 界面文字里的 Captae 换成品牌名
 pub fn brandify(s: String) -> String {
