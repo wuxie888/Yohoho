@@ -21,12 +21,29 @@ trap 'ssh -o ControlPath="$cm/c" -O exit "$SSH_USER@$SSH_HOST" 2>/dev/null; rm -
 ssh_() { ssh "${opts[@]}" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$@"; }
 scp_() { scp -q "${opts[@]}" -P "$SSH_PORT" "$@"; }
 echo "上传 Yohoho ${ver}"
-# 服务器上已经有、大小一样的就不再传（上次传到一半断了，重跑时只补没传完的）
+# 断点续传：服务器上已经有一截的，只补后面的部分（这台 Mac 往服务器传大文件常断，1.0.2、1.0.3 都断过）；
+# 传完用 SHA256 核对整份，对不上就删掉服务器上那份、停下（重跑会从头传）
+up() {
+  local f="$1" name remote have size
+  name="$(basename "$f")"
+  remote="/srv/yohoho/dl/$name"
+  size="$(stat -f %z "$f")"
+  have="$(ssh_ "stat -c %s '$remote' 2>/dev/null || echo 0")"
+  if (( have > size )); then ssh_ "rm -f '$remote'"; have=0; fi
+  if (( have < size )); then
+    if (( have > 0 )); then echo "  接着传 ${name}（已有 $((have / 1048576)) MB，共 $((size / 1048576)) MB）"; else echo "  传 ${name}（$(du -h "$f" | cut -f1)）"; fi
+    tail -c +"$((have + 1))" "$f" | ssh_ "cat >> '$remote'" || return 1
+  fi
+  if [[ "$(ssh_ "sha256sum '$remote' | cut -d' ' -f1")" != "$(shasum -a 256 "$f" | cut -d' ' -f1)" ]]; then
+    ssh_ "rm -f '$remote'"
+    echo "  ${name} 传上去的和本机的不一样，已删掉服务器上那份，重跑会从头传" >&2
+    exit 1
+  fi
+  (( have == size )) && echo "  已在服务器上：${name}"
+  return 0
+}
 for f in "${pkgs[@]}" ${dmg:+"$dmg"}; do
-  have="$(ssh_ "stat -c %s /srv/yohoho/dl/$(basename "$f") 2>/dev/null || echo 0")"
-  if [[ "$have" == "$(stat -f %z "$f")" ]]; then echo "  已在服务器上：$(basename "$f")"; continue; fi
-  echo "  传 $(basename "$f")（$(du -h "$f" | cut -f1)）"
-  scp_ "$f" "$SSH_USER@$SSH_HOST:/srv/yohoho/dl/"
+  up "$f" || { echo "传 $(basename "$f") 时断了，重跑会接着传" >&2; exit 1; }
 done
 # 清单先传成临时文件再改名，读的人不会读到半个文件
 scp_ "$D/latest.json" "$SSH_USER@$SSH_HOST:/srv/yohoho/dl/latest.json.new"
